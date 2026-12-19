@@ -1,0 +1,4 @@
+PySide6
+requests
+psutil
+python-xlib; sys_platform == "linux"

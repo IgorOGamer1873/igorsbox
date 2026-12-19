@@ -1,0 +1,101 @@
+# Igor's Box (contains MineBox)
+
+App = Igor's Box; the Minecraft launcher part is called MineBox. Linux (Arch first) and Windows. The python package is still `minebox`. Python 3.12 + PySide6 + requests.
+Sections: Launcher, Datapack Editor, Server Manager, Apps (with Games as a sub-tab), Desper. Version in `minebox/__init__.py`.
+
+## Language
+- The app UI source language is **English**; **Portuguese (Brasil)** is in `minebox/lang/pt.json` (English text is the key). Wrap every UI string in `_tr("...")` (`from .i18n import _tr`); f-strings become `_tr("... {}").format(x)`. Every new string needs a pt.json entry with the same `{}` placeholders (`python3 tests/check_i18n.py`). Language is chosen at start-up (`i18n.detect_language`: env IGORSBOX_LANG, saved setting, system locale), so module-level `_tr()` works. Never wrap NBT/JSON keys, state strings (`"starting"`), paths or commands.
+- Talk to the user in **Portuguese (PT-BR)**, casual tone. The user has aphantasia: prefer text over diagrams and images.
+- Be honest about what is untested. Never claim something works if it was not run.
+
+## Layout
+- `minebox/` package: `ui.py` (main window, launcher), `ui_instance.py` (instance window), `ui_logview.py`, `ui_settings.py`,
+  `ui_datapacks.py` + `ui_dpextra.py`, `ui_servers.py` + `ui_servers_extra.py`, and logic modules without Qt
+  (`core, instances, installer, sources, modrinth, modfiles, worldfiles, gamelog, modpacks, servers, datapacks, cmdtree, ...`).
+- `theme.py` builds colours and the style sheet (dark/light + accent). `core.py` has the settings defaults (`DEFAULTS`).
+- Packaging: `PKGBUILD` (Arch), `install.sh`/`update.sh`/`uninstall.sh` (user install), Windows scripts live in the Windows zip only.
+- User data is outside the program folder: `~/.local/share/igorsbox`, `~/.config/igorsbox` (old name `minebox` is migrated by `rebrand.py`). Updates must never touch it.
+  If the on-disk layout changes, bump `DATA_VERSION` and add a step in `migrate.py`.
+
+## Hard rules
+- Do NOT automate the playit tunnel (or UPnP) unless it is 100% certain to work. If unsure, do not try.
+- Microsoft login uses the normal Microsoft account flow (like Prism). Never hard-code an Azure client secret.
+- Upload of logs (mclo.gs) only after asking the user. The server EULA is accepted only after the user agrees.
+- No destructive deletion without a confirmation dialog.
+- Zip/mrpack extraction must stay protected against path traversal.
+
+## Qt gotchas (these caused real bugs)
+- Never name methods or attributes like Qt ones in QWidget/QDialog subclasses: `done`, `fail`, `find`, `render`, `font`, `update`...
+  (`done` caused the infinite "Reading profile" login).
+- Create widgets BEFORE calling methods that use them (`__init__` order).
+- `tests/check_attrs.py <files>` lists `self.x` read but never assigned; everything it shows should be a Qt inherited name.
+
+## Testing
+- `QT_QPA_PLATFORM=offscreen python3 tests/test_ui_real.py` builds the real UI and exercises most features (needs PySide6).
+- `python3 tests/test_new1.py` tests logic modules. `tests/shots.py dark|light` writes screenshots to /tmp.
+- Simulate Windows paths: `MINEBOX_FORCE_OS=windows LOCALAPPDATA=/tmp/x python3 tests/test_ui_real.py`.
+- Run these before delivering. Real network, Microsoft login, the real game and real Windows scripts still need manual testing.
+
+## MineBox Versions
+`versions.py` + `ui_versions.py`. Presets are plain Fabric instances plus Modrinth mods resolved live. Fabric mods can NOT run on
+Horizon (Rust rewrite): it has its own `.hmod` system and no documented CLI, so MineBox only opens its launcher. Do not claim otherwise.
+Check each new component supports the preset's Minecraft version before adding it. Currently 26.3 only.
+
+## Transfer
+`transfer.py` + `ui_transfer.py`: copy-only moves of worlds/mods/packs/settings between instances and servers, with version warnings.
+Never delete or overwrite the source; anything replaced at the destination is renamed aside (".before-transfer"). Untested with real Paper layouts.
+
+## Not done yet
+Server version change, go-to-definition and hover docs in the editor, 3D skin preview, embedding apps on Windows (HWND reparenting, untestable here) and on native Wayland (impossible), AppImage/.exe packaging of Igor's Box itself, a real update server.
+
+## Horizon runtime (1.8.0)
+`horizon_runtime.py` downloads the official launcher (sha256 vs SHA256SUMS) and drives its documented CLI only. Never fetch game builds directly or bypass its signing/account/registration checks. No compat layer. Tested only with a fake launcher.
+1.9.0: `ui_horizon.py` (HorizonDialog). Detect external launcher, never delete it; delete only `horizon_runtime.home()` after confirmation.
+
+## Igor's Box 2.0.0
+- Brand colour is red (`theme.ACCENTS["red"]`); `migrate._v4` turns an old saved green accent into red. Logo is `assets/igorsbox.svg` (png/ico generated from it).
+- `rebrand.py`: move/copy old MineBox data, rewrite absolute paths in small json files, `merge_legacy()` never overwrites. Prompt is in `__main__.ask_transfer` and runs BEFORE `paths.ensure()`.
+- `games.py` + `ui_games.py`: Steam (read-only vdf/acf, opened via steam://rungameid) and local games (native, or Windows via umu-run/wine). No store logins, no downloads. Do not add Epic.
+- Shell/PowerShell scripts install as `igorsbox`; careful with apostrophes inside single-quoted shell/PKGBUILD strings (this broke the PKGBUILD once).
+
+## 2.1.0
+- Tagline: "IgorOGamer1873's tools for gaming and more!". Full EN/PT UI (~970 strings). Test the pt UI with `IGORSBOX_LANG=pt QT_QPA_PLATFORM=offscreen python3 tests/test_ui_real.py`. Language change applies after restart.
+
+## 2.2.0 Desper
+- `desper.py` (logic, psutil) + `ui_desper.py` (sidebar page 5, tabs Processes / Awaken) + `desper_tui.py` (`igorsbox --desper`, curses). New dependency: psutil (requirements, PKGBUILD, install.sh).
+- The original "desper" project source was not available, so this is a fresh implementation of the idea (eye logo, sort by CPU/RAM, go to top = Ctrl+Home, remove junk processes).
+- Safety rules: suggestions only list the user's own non-critical, non-game processes and are never pre-ticked; every end needs a confirmation; `end()` refuses pid 1, itself, other users and kernel tasks, and checks (pid, create_time) to avoid pid reuse. Never add automatic killing or "kill all" without confirmation.
+- Linux can only LOWER priority (nice) without root; the UI says so.
+- Untested: real Windows, the TUI beyond start/keys/quit in a pty, ending real desktop programs.
+
+## 2.3.0 Apps
+- The Games sidebar entry became **Apps** (page 4; `win.apps`, `win.games` is the GamesPage inside it). Sub-tabs: Apps, Games, Install, Running.
+- `apps.py` (logic) + `ui_apps.py`: scans .desktop files (user, system, flatpak exports) or Windows Start Menu .lnk; Open (own window), "Run in Igor's Box" (window embedded, see 2.3.1) or "Run command with output" (QProcess with captured output).
+- AppImage: own installer (copies to `DATA/appimages`, extracts the .desktop/icon with `--appimage-extract`, writes `igorsbox-appimage-*.desktop`). Hostile symlinks are rejected (`_safe_file`); remove only deletes files inside our own folders. Gear Lever is only OPENED (`flatpak run it.mijorus.gearlever`); its CLI is deliberately not driven because it could not be verified.
+- Flatpak: `flatpak install --user --noninteractive --bundle|--from FILE`. Tested only with a fake `flatpak`. .exe: Windows `os.startfile`; Linux via `games.build_plan` (umu-run/wine) with a shared prefix `prefixes/apps`. Tested only with a fake `wine`.
+- Untested for real: flatpak, wine/umu, real AppImages (only fake scripts), Windows Start Menu scan.
+
+## 2.3.1 Embedded apps (Linux, X11/XWayland)
+- `xembed.py` (python-xlib, no Qt) finds the new top-level window of a started app (process tree first, then WM_CLASS hints; skips splash/menus/tooltips) and `ui_apps.py` reparents it with `QWindow.fromWinId` + `createWindowContainer` into the Running tab. Apps start with X11 env vars (`xembed.child_env`, WAYLAND_DISPLAY removed); flatpak gets `--nosocket=wayland`.
+- Igor's Box itself must be an xcb client: setting `x11_mode` makes `__main__._apply_x11_mode` set QT_QPA_PLATFORM=xcb on Wayland sessions (needs DISPLAY). Without it the button offers to turn it on.
+- Stop on an embedded app first sends WM_DELETE_WINDOW (polite), a second Stop terminates the process.
+- Tested with Xvfb and a Qt client (`xvfb-run -a python3 tests/test_embed.py`; needs libxcb-cursor0 on Debian/Ubuntu). NOT tested: real window managers/XWayland, Electron/GTK/Firefox/flatpak apps, keyboard focus and HiDPI. Windows embedding is not implemented.
+
+## 2.3.2 Manage apps
+- `apps.uninstall_plan(app)` only DESCRIBES what uninstall means (flatpak / appimage / menu / package / windows / none); the UI runs it after confirmation. Flatpak: `flatpak uninstall --user|--system -y --noninteractive APPID` (+ `--delete-data` if asked), shown in the Running tab. System packages are NEVER removed by the app (only `pacman -Qo`, `dpkg -S`, `rpm -qf` are run to find the owner; the remove command is displayed to copy). `remove_menu_entry` deletes only a .desktop file inside the user's own applications folder.
+- State in `DATA/apps.json`: launches, favorites, hidden, options (extra args + env per app id). Launch options apply to Open, Run in Igor's Box and Run command.
+- Tested with fake flatpak/pacman scripts only; real flatpak uninstall (including --system with polkit) is untested.
+
+## 2.3.3 Forge fix + Java choice
+- `installer.ignore_jar`: Forge/NeoForge `-DignoreList` ends with `${version_name}.jar` but our classpath holds the BASE version jar (`1.20.1.jar`); the real jar name is appended to the list, otherwise BootstrapLauncher makes it a second "minecraft" module (error: "Module minecraft contains package com.mojang.blaze3d.platform"). Based on the user's crash log; NOT verified against a real Forge run here (no network).
+- `java.ensure_java(custom, major, prog, auto)`: user path > installed Java of EXACTLY the required major (16 -> 17) > download (if `auto_java`) > closest newer Java only as an offline last resort. Never silently pick a newer Java first.
+
+## 2.4.0 3D skin preview
+- `skin3d.py`: boxes per body part, orthographic camera, faces are parallelograms so an affine QTransform maps the texture exactly; back-face culling + painter's sort. NO OpenGL/Qt3D on purpose (works on any machine). Pure geometry (`parts`, `project`, `legacy_to_modern`) is unit-tested in test_new1.py; look checked only on synthetic skins rendered offscreen, not on real skins on the user's screen.
+- 64x32 skins: left limbs are built mirrored (`legacy_to_modern`), always classic arms.
+- Widget attrs avoid Qt names (`load_skin`, `clear_skin`, `tick`, `reset_view`).
+
+## Repository and site
+- Folder: `~/Projetos/igorsbox`. GitHub: `IgorOGamer1873/igorsbox`. Site: plain HTML in `docs/` (GitHub Pages, branch main, folder /docs), in Portuguese.
+- Site screenshots use sample data only: `python3 tools/site_shots.py` rewrites `docs/img/*.webp`. Never use screenshots of the user's real data.
+- Keep the site honest: do not announce something that only passed with fake programs as working.

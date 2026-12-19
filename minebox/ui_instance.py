@@ -1,0 +1,716 @@
+"""Prism-style instance window: mods, packs, shaders, worlds, screenshots, log, notes and settings."""
+import shutil
+import threading
+import time
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QSize, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
+                               QLineEdit, QListView, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit,
+                               QPushButton, QSpinBox, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+                               QInputDialog, QHeaderView)
+
+from .i18n import _tr
+from . import gamelog, modfiles, modpacks, paths, sources, worldfiles
+from .ui import EscDialog, ProgressDialog, run_async, err_text, ui_call
+from .ui_logview import LogView
+
+KIND_TITLES = {"mods": "Mods", "resourcepacks": "Resource packs", "shaderpacks": "Shader packs"}
+MODRINTH_TYPE = {"mods": "mod", "resourcepacks": "resourcepack", "shaderpacks": "shader"}
+
+
+def human_size(n):
+    for u in ("B", "KB", "MB", "GB"):
+        if n < 1024 or u == "GB":
+            return f"{n:.0f} {u}" if u == "B" else f"{n:.1f} {u}"
+        n /= 1024
+
+
+def fmt_time(sec):
+    h, m = divmod(int(sec) // 60, 60)
+    return f"{h}h {m}m" if h else f"{m}m"
+
+
+def urls_to_paths(mime):
+    return [u.toLocalFile() for u in mime.urls() if u.isLocalFile()]
+
+
+class DropZone(QLabel):
+    """A dashed area that accepts files dragged from the file manager, or a click to browse."""
+    dropped = Signal(list)
+    clicked = Signal()
+
+    def __init__(self, text):
+        super().__init__(text)
+        self.setObjectName("drop")
+        self.setAlignment(Qt.AlignCenter)
+        self.setAcceptDrops(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setMinimumHeight(54)
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+            self.setObjectName("dropActive")
+            self.style().unpolish(self)
+            self.style().polish(self)
+
+    def dragLeaveEvent(self, e):
+        self.setObjectName("drop")
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def dropEvent(self, e):
+        self.dragLeaveEvent(e)
+        files = urls_to_paths(e.mimeData())
+        if files:
+            e.acceptProposedAction()
+            self.dropped.emit(files)
+
+    def mousePressEvent(self, e):
+        self.clicked.emit()
+
+
+class FilesTab(QWidget):
+    """Mods / resource packs / shader packs of one instance."""
+
+    def __init__(self, win, inst, kind, folder_name=None):
+        super().__init__()
+        self.win, self.inst, self.kind, self.folder_name = win, inst, kind, folder_name
+        self.files, self.updates = [], {}
+        self.folder = inst.game_dir / (folder_name or kind)
+        lay = QVBoxLayout(self)
+        self.tree = QTreeWidget()
+        self.tree.setRootIsDecorated(False)
+        self.tree.setAlternatingRowColors(True)
+        self.tree.setSelectionMode(QTreeWidget.ExtendedSelection)
+        self.tree.setHeaderLabels([_tr('Name'), _tr('Version'), _tr('Type'), _tr('Size'), _tr('File')])
+        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.tree.itemChanged.connect(self.toggled)
+        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self.menu)
+        self.status = QLabel("")
+        self.status.setObjectName("muted")
+        self.drop = DropZone(_tr('Drop {} here, or click to add files…').format(KIND_TITLES[kind].lower()))
+        self.drop.dropped.connect(self.add)
+        self.drop.clicked.connect(self.pick)
+        row = QHBoxLayout()
+        self.btn_add = QPushButton(_tr('Add files…'))
+        self.btn_add.clicked.connect(self.pick)
+        self.btn_modrinth = QPushButton(_tr('Download from Modrinth…'))
+        self.btn_modrinth.clicked.connect(self.browse)
+        self.btn_toggle = QPushButton(_tr('Enable / disable'))
+        self.btn_toggle.clicked.connect(self.toggle_selected)
+        self.btn_remove = QPushButton(_tr('Remove'))
+        self.btn_remove.clicked.connect(self.remove_selected)
+        self.btn_check = QPushButton(_tr('Check for updates'))
+        self.btn_check.clicked.connect(self.check)
+        self.btn_update = QPushButton(_tr('Update all'))
+        self.btn_update.setEnabled(False)
+        self.btn_update.clicked.connect(self.update_all)
+        self.btn_folder = QPushButton(_tr('Open folder'))
+        self.btn_folder.clicked.connect(self.open_folder)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(_tr('Filter…'))
+        self.search.textChanged.connect(self.apply_filter)
+        for w in (self.btn_add, self.btn_modrinth, self.btn_toggle, self.btn_remove, self.btn_check, self.btn_update):
+            row.addWidget(w)
+        row.addStretch()
+        row.addWidget(self.search)
+        row.addWidget(self.btn_folder)
+        lay.addLayout(row)
+        lay.addWidget(self.tree, 1)
+        lay.addWidget(self.drop)
+        lay.addWidget(self.status)
+        if kind != "mods":
+            self.btn_check.hide()
+            self.btn_update.hide()
+        self.reload()
+
+    def reload(self):
+        self.files = modfiles.list_files(self.folder, self.kind)
+        self.tree.blockSignals(True)
+        self.tree.clear()
+        for mf in self.files:
+            it = QTreeWidgetItem([mf.name, mf.version, mf.loader or "", human_size(mf.size) if mf.size else "", mf.filename])
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(0, Qt.Checked if mf.enabled else Qt.Unchecked)
+            it.setData(0, Qt.UserRole, str(mf.path))
+            self.tree.addTopLevelItem(it)
+        self.tree.blockSignals(False)
+        for c in (1, 2, 3):
+            self.tree.resizeColumnToContents(c)
+        off = sum(1 for f in self.files if not f.enabled)
+        self.status.setText(_tr('{} files').format(len(self.files)) + (_tr(', {} disabled').format(off) if off else ""))
+        self.apply_filter()
+
+    def apply_filter(self, *_):
+        t = self.search.text().lower()
+        for i in range(self.tree.topLevelItemCount()):
+            it = self.tree.topLevelItem(i)
+            it.setHidden(bool(t) and t not in (it.text(0) + it.text(4)).lower())
+
+    def mf_of(self, it):
+        p = it.data(0, Qt.UserRole)
+        return next((f for f in self.files if str(f.path) == p), None)
+
+    def selected(self):
+        return [m for m in (self.mf_of(i) for i in self.tree.selectedItems()) if m]
+
+    def toggled(self, it, col):
+        if col != 0:
+            return
+        mf = self.mf_of(it)
+        if not mf:
+            return
+        try:
+            modfiles.set_enabled(mf, it.checkState(0) == Qt.Checked)
+        except OSError as e:
+            QMessageBox.warning(self, "MineBox", err_text(e))
+        self.reload()
+
+    def toggle_selected(self):
+        sel = self.selected()
+        for mf in sel:
+            try:
+                modfiles.set_enabled(mf, not mf.enabled)
+            except OSError as e:
+                QMessageBox.warning(self, "MineBox", err_text(e))
+        self.reload()
+
+    def remove_selected(self):
+        sel = self.selected()
+        if not sel:
+            return
+        if QMessageBox.question(self, _tr('Remove'), _tr('Delete {} file(s) from this instance?').format(len(sel))) != QMessageBox.Yes:
+            return
+        for mf in sel:
+            try:
+                modfiles.remove(mf)
+            except OSError as e:
+                QMessageBox.warning(self, "MineBox", err_text(e))
+        self.reload()
+
+    def pick(self):
+        fl = {"mods": _tr('Mods (*.jar)'), "resourcepacks": _tr('Resource packs (*.zip)'), "shaderpacks": _tr('Shader packs (*.zip)')}
+        files, _ = QFileDialog.getOpenFileNames(self, _tr('Add {}').format(KIND_TITLES[self.kind].lower()), str(Path.home() / _tr('Downloads')),
+                                                fl[self.kind] + ";;" + _tr("All files") + " (*)")
+        if files:
+            self.add(files)
+
+    def add(self, files):
+        modfiles.add_files(files, self.folder)
+        self.reload()
+        self.status.setText(_tr('Added {} file(s). ').format(len(files)) + self.status.text())
+
+    def open_folder(self):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.folder)))
+
+    def browse(self):
+        from .ui import ModsDialog
+        ModsDialog(self, self.inst, MODRINTH_TYPE[self.kind], self.folder_name).exec()
+        self.reload()
+
+    def menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        if not self.tree.itemAt(pos):
+            return
+        m = QMenu(self)
+        m.addAction(_tr('Enable / disable')).triggered.connect(self.toggle_selected)
+        m.addAction(_tr('Remove')).triggered.connect(self.remove_selected)
+        m.addAction(_tr('Copy file name')).triggered.connect(
+            lambda: QGuiApplication.clipboard().setText("\n".join(f.filename for f in self.selected())))
+        m.exec(self.tree.mapToGlobal(pos))
+
+    # --- updates (Modrinth, by file hash)
+    def check(self):
+        self.btn_check.setEnabled(False)
+        self.status.setText(_tr('Checking Modrinth for updates…'))
+
+        def ok(res):
+            self.btn_check.setEnabled(True)
+            self.updates = res
+            for i in range(self.tree.topLevelItemCount()):
+                it = self.tree.topLevelItem(i)
+                u = res.get(Path(it.data(0, Qt.UserRole)))
+                if u:
+                    it.setText(1, f"{it.text(1)} → {u[0].get('version_number', '?')}")
+            self.btn_update.setEnabled(bool(res))
+            self.status.setText(_tr('{} update(s) available').format(len(res)) if res else _tr('Everything is up to date (for mods Modrinth knows).'))
+
+        def fail(e):
+            self.btn_check.setEnabled(True)
+            self.status.setText(_tr('Update check failed: ') + err_text(e))
+
+        run_async(modfiles.check_updates, ok, fail, list(self.files), self.inst.mc, self.inst.loader)
+
+    def update_all(self):
+        todo = []
+        for p, (_ver, f) in self.updates.items():
+            mf = next((x for x in self.files if x.path == p), None)
+            if mf:
+                todo.append((mf, f))
+        self.btn_update.setEnabled(False)
+        self.status.setText(_tr('Updating {} mod(s)…').format(len(todo)))
+
+        def work():
+            for mf, f in todo:
+                modfiles.apply_update(mf, f)
+
+        def ok(_):
+            self.updates = {}
+            self.reload()
+            self.status.setText(_tr('Updated.'))
+
+        run_async(work, ok, lambda e: self.status.setText(_tr('Update failed: ') + err_text(e)))
+
+
+class WorldsTab(QWidget):
+    def __init__(self, win, inst, owner):
+        super().__init__()
+        self.win, self.inst, self.owner, self.worlds = win, inst, owner, []
+        lay = QVBoxLayout(self)
+        self.tree = QTreeWidget()
+        self.tree.setRootIsDecorated(False)
+        self.tree.setAlternatingRowColors(True)
+        self.tree.setHeaderLabels([_tr('World'), _tr('Mode'), _tr('Last played'), _tr('Version'), _tr('Size'), _tr('Folder')])
+        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.status = QLabel("")
+        self.status.setObjectName("muted")
+        self.drop = DropZone(_tr('Drop a world (.zip or folder) here to import it, or click to choose…'))
+        self.drop.dropped.connect(self.import_files)
+        self.drop.clicked.connect(self.pick)
+        row = QHBoxLayout()
+        for text, fn in ((_tr('Play this world'), self.play), (_tr('Import world…'), self.pick), (_tr('Export .zip…'), self.export),
+                         (_tr('Duplicate'), self.duplicate), (_tr('Delete'), self.delete), (_tr('Open folder'), self.open_folder)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        row.addStretch()
+        lay.addLayout(row)
+        lay.addWidget(self.tree, 1)
+        lay.addWidget(self.drop)
+        lay.addWidget(self.status)
+        self.reload()
+
+    MODES = {0: _tr("Survival"), 1: _tr("Creative"), 2: _tr("Adventure"), 3: _tr("Spectator")}
+
+    def reload(self):
+        self.worlds = worldfiles.list_worlds(self.inst.game_dir)
+        self.tree.clear()
+        for w in self.worlds:
+            it = QTreeWidgetItem([w.name + (" (hardcore)" if w.hardcore else ""), self.MODES.get(w.game_mode, "?"),
+                                  worldfiles.ago(w.last_played), w.version, human_size(w.size), w.folder])
+            self.tree.addTopLevelItem(it)
+        self.status.setText(_tr('{} world(s)').format(len(self.worlds)))
+
+    def current(self):
+        r = self.tree.indexOfTopLevelItem(self.tree.currentItem()) if self.tree.currentItem() else -1
+        return self.worlds[r] if r >= 0 else None
+
+    def need(self):
+        w = self.current()
+        if not w:
+            self.status.setText(_tr('Select a world first.'))
+        return w
+
+    def play(self):
+        w = self.need()
+        if w:
+            self.owner.play_world(w.folder)
+
+    def pick(self):
+        f = QFileDialog.getOpenFileNames(self, _tr('Import world'), str(Path.home() / _tr('Downloads')), _tr('World zip (*.zip)'))[0]
+        if f:
+            self.import_files(f)
+
+    def import_files(self, files):
+        bad = []
+        for f in files:
+            try:
+                worldfiles.import_world(f, self.inst.game_dir)
+            except Exception as e:  # noqa: BLE001
+                bad.append(f"{Path(f).name}: {err_text(e)}")
+        self.reload()
+        if bad:
+            QMessageBox.warning(self, _tr('Import world'), "\n".join(bad))
+
+    def export(self):
+        w = self.need()
+        if not w:
+            return
+        dst = QFileDialog.getSaveFileName(self, _tr('Export world'), str(Path.home() / f"{w.folder}.zip"), _tr('Zip (*.zip)'))[0]
+        if not dst:
+            return
+        self.status.setText(_tr('Exporting…'))
+        run_async(worldfiles.export_world, lambda _: self.status.setText(_tr('Exported to {}').format(dst)),
+                  lambda e: self.status.setText(_tr('Export failed: ') + err_text(e)), w.path, dst)
+
+    def duplicate(self):
+        w = self.need()
+        if w:
+            self.status.setText(_tr('Copying…'))
+            run_async(worldfiles.duplicate_world, lambda _: (self.reload(), self.status.setText(_tr('Duplicated.'))),
+                      lambda e: self.status.setText(_tr('Copy failed: ') + err_text(e)), w.path)
+
+    def delete(self):
+        w = self.need()
+        if w and QMessageBox.question(self, _tr('Delete world'), _tr('Permanently delete “{}”? This cannot be undone. Consider exporting a backup first.').format(w.name)) == QMessageBox.Yes:
+            shutil.rmtree(w.path, ignore_errors=True)
+            self.reload()
+
+    def open_folder(self):
+        d = self.inst.game_dir / "saves"
+        d.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(d)))
+
+
+class ShotsTab(QWidget):
+    def __init__(self, win, inst):
+        super().__init__()
+        self.inst, self.shots = inst, []
+        lay = QVBoxLayout(self)
+        self.list = QListWidget()
+        self.list.setViewMode(QListView.IconMode)
+        self.list.setIconSize(QSize(200, 112))
+        self.list.setGridSize(QSize(220, 140))
+        self.list.setResizeMode(QListView.Adjust)
+        self.list.setMovement(QListView.Static)
+        self.list.setSelectionMode(QListWidget.ExtendedSelection)
+        self.list.itemDoubleClicked.connect(self.view)
+        self.status = QLabel("")
+        self.status.setObjectName("muted")
+        row = QHBoxLayout()
+        for text, fn in ((_tr('Open'), self.view), (_tr('Copy image'), self.copy), (_tr('Delete'), self.delete),
+                         (_tr('Reload'), self.reload), (_tr('Open folder'), self.open_folder)):
+            b = QPushButton(text)
+            b.clicked.connect(lambda _=False, fn=fn: fn())
+            row.addWidget(b)
+        row.addStretch()
+        lay.addLayout(row)
+        lay.addWidget(self.list, 1)
+        lay.addWidget(self.status)
+        self.reload()
+
+    def reload(self):
+        self.shots = worldfiles.screenshots(self.inst.game_dir)
+        self.list.clear()
+        for f in self.shots[:200]:
+            pm = QPixmap(str(f))
+            it = QListWidgetItem(QIcon(pm.scaled(200, 112, Qt.KeepAspectRatio, Qt.SmoothTransformation)), f.stem[:19])
+            it.setData(Qt.UserRole, str(f))
+            self.list.addItem(it)
+        self.status.setText(_tr('{} screenshot(s)').format(len(self.shots)) + (_tr(' (showing the newest 200)') if len(self.shots) > 200 else ""))
+
+    def view(self, *_):
+        it = self.list.currentItem()
+        if it:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(it.data(Qt.UserRole)))
+
+    def copy(self):
+        it = self.list.currentItem()
+        if it:
+            QGuiApplication.clipboard().setPixmap(QPixmap(it.data(Qt.UserRole)))
+            self.status.setText(_tr('Image copied to the clipboard.'))
+
+    def delete(self):
+        sel = self.list.selectedItems()
+        if sel and QMessageBox.question(self, _tr('Delete'), _tr('Delete {} screenshot(s)?').format(len(sel))) == QMessageBox.Yes:
+            for it in sel:
+                Path(it.data(Qt.UserRole)).unlink(missing_ok=True)
+            self.reload()
+
+    def open_folder(self):
+        d = self.inst.game_dir / "screenshots"
+        d.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(d)))
+
+
+class LogTab(QWidget):
+    def __init__(self, win, inst):
+        super().__init__()
+        self.inst = inst
+        lay = QVBoxLayout(self)
+        self.log = LogView(win.settings, inst.id)
+        self.source = QComboBox()
+        self.source.currentIndexChanged.connect(self.load)
+        refresh = QPushButton(_tr('Reload'))
+        refresh.clicked.connect(self.fill)
+        folder = QPushButton(_tr('Open logs folder'))
+        folder.clicked.connect(self.open_folder)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(_tr('Show:')))
+        row.addWidget(self.source, 1)
+        row.addWidget(refresh)
+        row.addWidget(folder)
+        lay.addLayout(row)
+        lay.addWidget(self.log, 1)
+        self.sources = []
+        self.fill()
+
+    def fill(self, select=None):
+        self.source.blockSignals(True)
+        self.source.clear()
+        self.sources = [(_tr('Last launch (MineBox console output)'), None)] + gamelog.list_log_files(self.inst.game_dir)
+        for label, p in self.sources:
+            self.source.addItem(label, str(p) if p else "")
+        if select:
+            i = self.source.findData(str(select))
+            if i >= 0:
+                self.source.setCurrentIndex(i)
+        self.source.blockSignals(False)
+        self.load()
+
+    def load(self, *_):
+        p = self.source.currentData()
+        try:
+            text = gamelog.read_text(p) if p else gamelog.load_launch_log(self.inst.id)
+        except Exception as e:  # noqa: BLE001
+            text = _tr('Could not read the file: {}').format(err_text(e))
+        self.log.set_text(text or "(empty)")
+
+    def open_folder(self):
+        d = self.inst.game_dir / "logs"
+        d.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(d)))
+
+
+class NotesTab(QWidget):
+    def __init__(self, win, inst):
+        super().__init__()
+        self.inst = inst
+        lay = QVBoxLayout(self)
+        self.text = QPlainTextEdit(inst.notes)
+        self.text.setPlaceholderText(_tr('Notes about this instance (mod list, server addresses, to-dos…)'))
+        lay.addWidget(self.text)
+
+    def commit(self):
+        if self.text.toPlainText() != self.inst.notes:
+            self.inst.notes = self.text.toPlainText()
+            self.inst.save()
+
+
+class SettingsTab(QWidget):
+    """Per-instance settings. Empty / 0 / 'Default' means: use the global setting."""
+
+    def __init__(self, win, inst, owner):
+        super().__init__()
+        self.win, self.inst, self.owner = win, inst, owner
+        lay = QVBoxLayout(self)
+        g1 = QGroupBox(_tr('General'))
+        f1 = QFormLayout(g1)
+        self.name = QLineEdit(inst.name)
+        self.group = QComboBox()
+        self.group.setEditable(True)
+        groups = sorted({i.group for i in win.instances if i.group})
+        self.group.addItems([""] + groups)
+        self.group.setCurrentText(inst.group)
+        self.icon = QLineEdit(inst.icon)
+        self.icon.setPlaceholderText(_tr('Default (MineBox icon)'))
+        pick = QPushButton(_tr('Choose image…'))
+        pick.clicked.connect(self.pick_icon)
+        ir = QHBoxLayout()
+        ir.addWidget(self.icon, 1)
+        ir.addWidget(pick)
+        info = QLabel(_tr('{} • Minecraft {}').format(sources.LOADERS[inst.loader], inst.mc) +
+                      (f" • {inst.loader_version}" if inst.loader_version else "") +
+                      _tr('  •  Played {}').format(fmt_time(inst.play_seconds)))
+        info.setObjectName("muted")
+        f1.addRow("", info)
+        f1.addRow(_tr('Name'), self.name)
+        f1.addRow(_tr('Group'), self.group)
+        f1.addRow(_tr('Icon'), ir)
+        g2 = QGroupBox(_tr('Java and memory (leave on Default to use the global settings)'))
+        f2 = QFormLayout(g2)
+        self.java = QLineEdit(inst.java_path)
+        self.java.setPlaceholderText(_tr('Default'))
+        jb = QPushButton(_tr('Browse…'))
+        jb.clicked.connect(lambda: self.java.setText(QFileDialog.getOpenFileName(self, _tr('Select java'))[0] or self.java.text()))
+        jr = QHBoxLayout()
+        jr.addWidget(self.java, 1)
+        jr.addWidget(jb)
+        self.mn, self.mx = QSpinBox(), QSpinBox()
+        for sp, val in ((self.mn, inst.min_mem), (self.mx, inst.max_mem)):
+            sp.setRange(0, 131072)
+            sp.setSingleStep(256)
+            sp.setSpecialValueText(_tr('Default'))
+            sp.setSuffix(" MB")
+            sp.setValue(val)
+        self.jvm = QLineEdit(inst.jvm_args)
+        self.jvm.setPlaceholderText(_tr('Added after the global JVM arguments'))
+        f2.addRow("Java", jr)
+        f2.addRow(_tr('Min memory'), self.mn)
+        f2.addRow(_tr('Max memory'), self.mx)
+        f2.addRow(_tr('JVM arguments'), self.jvm)
+        g3 = QGroupBox(_tr('Game window and launch'))
+        f3 = QFormLayout(g3)
+        self.w, self.h = QSpinBox(), QSpinBox()
+        for sp, val in ((self.w, inst.win_w), (self.h, inst.win_h)):
+            sp.setRange(0, 16384)
+            sp.setSpecialValueText(_tr('Default'))
+            sp.setSuffix(" px")
+            sp.setValue(val)
+        self.full = QCheckBox(_tr('Start in fullscreen'))
+        self.full.setChecked(inst.fullscreen)
+        self.args = QLineEdit(inst.game_args)
+        self.args.setPlaceholderText(_tr('Extra game arguments'))
+        self.server = QLineEdit(inst.join_server)
+        self.server.setPlaceholderText(_tr('Join a server on launch, e.g. play.example.com:25565 (empty = off)'))
+        f3.addRow(_tr('Width'), self.w)
+        f3.addRow(_tr('Height'), self.h)
+        f3.addRow("", self.full)
+        f3.addRow(_tr('Game arguments'), self.args)
+        f3.addRow(_tr('Auto-join server'), self.server)
+        for g in (g1, g2, g3):
+            lay.addWidget(g)
+        row = QHBoxLayout()
+        save = QPushButton(_tr('Save settings'))
+        save.setDefault(True)
+        save.clicked.connect(self.save)
+        self.msg = QLabel("")
+        self.msg.setObjectName("muted")
+        row.addWidget(save)
+        row.addWidget(self.msg, 1)
+        lay.addLayout(row)
+        lay.addStretch()
+
+    def pick_icon(self):
+        f = QFileDialog.getOpenFileName(self, _tr('Instance icon'), str(Path.home()), _tr('Images (*.png *.jpg *.jpeg *.svg)'))[0]
+        if f:
+            dst = self.inst.dir / ("icon" + Path(f).suffix.lower())
+            try:
+                shutil.copyfile(f, dst)
+                self.icon.setText(str(dst))
+            except OSError as e:
+                QMessageBox.warning(self, "MineBox", err_text(e))
+
+    def save(self):
+        i = self.inst
+        i.name = self.name.text().strip() or i.name
+        i.group, i.icon = self.group.currentText().strip(), self.icon.text().strip()
+        i.java_path, i.min_mem, i.max_mem = self.java.text().strip(), self.mn.value(), self.mx.value()
+        i.jvm_args, i.win_w, i.win_h = self.jvm.text().strip(), self.w.value(), self.h.value()
+        i.fullscreen, i.game_args, i.join_server = self.full.isChecked(), self.args.text().strip(), self.server.text().strip()
+        i.save()
+        self.msg.setText(_tr('Saved.'))
+        self.owner.setWindowTitle(_tr('{} — MineBox').format(i.name))
+        self.win.refresh()
+
+
+class InstanceWindow(QDialog):
+    """Non-modal window for one instance. Drop files anywhere on it."""
+
+    def __init__(self, win, inst, start_tab=None):
+        super().__init__(win)
+        self.win, self.inst = win, inst
+        QShortcut(QKeySequence(Qt.Key_Escape), self).activated.connect(self.close)
+        self.setWindowTitle(_tr('{} — MineBox').format(inst.name))
+        self.resize(960, 640)
+        self.setAcceptDrops(True)
+        lay = QVBoxLayout(self)
+        head = QHBoxLayout()
+        title = QLabel(f"<b style='font-size:15pt'>{inst.name}</b>")
+        sub = QLabel(f"{sources.LOADERS[inst.loader]} {inst.mc}")
+        sub.setObjectName("muted")
+        self.play = QPushButton(_tr('▶  Launch'))
+        self.play.setDefault(True)
+        self.play.clicked.connect(lambda: win.launch(inst))
+        head.addWidget(title)
+        head.addWidget(sub)
+        head.addStretch()
+        head.addWidget(self.play)
+        lay.addLayout(head)
+        self.tabs = QTabWidget()
+        self.mods = FilesTab(win, inst, "mods")
+        self.res = FilesTab(win, inst, "resourcepacks")
+        self.shaders = FilesTab(win, inst, "shaderpacks")
+        self.worlds = WorldsTab(win, inst, self)
+        self.shots = ShotsTab(win, inst)
+        self.logtab = LogTab(win, inst)
+        self.notes = NotesTab(win, inst)
+        self.set = SettingsTab(win, inst, self)
+        if inst.loader != "vanilla":
+            self.tabs.addTab(self.mods, _tr('Mods'))
+        self.tabs.addTab(self.res, _tr('Resource packs'))
+        self.tabs.addTab(self.shaders, _tr('Shader packs'))
+        self.tabs.addTab(self.worlds, _tr('Worlds'))
+        self.tabs.addTab(self.shots, _tr('Screenshots'))
+        self.tabs.addTab(self.logtab, _tr('Log'))
+        self.tabs.addTab(self.notes, _tr('Notes'))
+        self.tabs.addTab(self.set, _tr('Settings'))
+        lay.addWidget(self.tabs, 1)
+        self.hint = QLabel(_tr('Tip: drag mods, resource packs, shaders or world .zip files straight onto this window.'))
+        self.hint.setObjectName("muted")
+        lay.addWidget(self.hint)
+        if start_tab:
+            self.go(start_tab)
+
+    def go(self, name):
+        w = {"mods": self.mods, "resourcepacks": self.res, "shaderpacks": self.shaders, "worlds": self.worlds,
+             "log": self.logtab, "settings": self.set}.get(name)
+        if w is not None and self.tabs.indexOf(w) >= 0:
+            self.tabs.setCurrentWidget(w)
+
+    def play_world(self, folder):
+        self.win.launch(self.inst, world=folder)
+
+    # --- drag and drop anywhere
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        files = urls_to_paths(e.mimeData())
+        if not files:
+            return
+        e.acceptProposedAction()
+        self.route(files)
+
+    def route(self, files):
+        groups, unknown = {}, []
+        for f in files:
+            k = modfiles.classify(f)
+            if k == "unknown":
+                unknown.append(f)
+            else:
+                groups.setdefault(k, []).append(f)
+        msgs = []
+        if "mods" in groups:
+            if self.inst.loader == "vanilla":
+                msgs.append(_tr('Mods need Fabric, Forge, NeoForge or Quilt; this instance is Vanilla.'))
+            else:
+                self.mods.add(groups["mods"])
+                self.go("mods")
+        if "resourcepacks" in groups:
+            self.res.add(groups["resourcepacks"])
+            self.go("resourcepacks")
+        if "shaderpacks" in groups:
+            self.shaders.add(groups["shaderpacks"])
+            self.go("shaderpacks")
+        if "world" in groups:
+            self.worlds.import_files(groups["world"])
+            self.go("worlds")
+        if "datapack" in groups:
+            ws = worldfiles.list_worlds(self.inst.game_dir)
+            if not ws:
+                msgs.append(_tr('Datapacks go into a world; create or import a world first.'))
+            else:
+                names = [w.name for w in ws]
+                name, ok = QInputDialog.getItem(self, _tr('Install datapack'), _tr('Install into which world?'), names, 0, False)
+                if ok:
+                    dst = ws[names.index(name)].path / "datapacks"
+                    modfiles.add_files(groups["datapack"], dst)
+                    msgs.append(_tr('Datapack installed into “{}”.').format(name))
+        if "modpack" in groups:
+            msgs.append(_tr('A modpack creates a new instance. Close this window and use Add Instance → Import modpack.'))
+        for f in unknown:
+            msgs.append(_tr("Don't know what “{}” is, so I did not copy it. Use the Add files… button of the right tab.").format(Path(f).name))
+        if msgs:
+            QMessageBox.information(self, "MineBox", "\n".join(msgs))
+
+    def closeEvent(self, e):
+        self.notes.commit()
+        self.win.instance_windows = [w for w in getattr(self.win, "instance_windows", []) if w is not self]
+        super().closeEvent(e)

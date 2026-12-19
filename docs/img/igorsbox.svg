@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8F8F"/><stop offset="1" stop-color="#EF4B4B"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DD2F3A"/><stop offset="1" stop-color="#A81523"/></linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B71C2B"/><stop offset="1" stop-color="#6E0E18"/></linearGradient>
+  </defs>
+  <polygon points="48,82 128,128 128,220 48,174" fill="url(#left)"/>
+  <polygon points="208,82 208,174 128,220 128,128" fill="url(#right)"/>
+  <polygon points="128,36 208,82 128,128 48,82" fill="url(#top)"/>
+  <polygon points="128,52 184,84 128,116 72,84" fill="#4A0A12"/>
+  <polygon points="128,64 160,82 128,100 96,82" fill="#FFD166"/>
+  <polygon points="128,64 160,82 128,82" fill="#FFE59A"/>
+  <g transform="matrix(80,46,0,92,48,82)" fill="#FFF1F0"><rect x="0.212" y="0.097" width="0.115" height="0.115"/><rect x="0.327" y="0.097" width="0.115" height="0.115"/><rect x="0.443" y="0.097" width="0.115" height="0.115"/><rect x="0.557" y="0.097" width="0.115" height="0.115"/><rect x="0.672" y="0.097" width="0.115" height="0.115"/><rect x="0.443" y="0.212" width="0.115" height="0.115"/><rect x="0.443" y="0.328" width="0.115" height="0.115"/><rect x="0.443" y="0.443" width="0.115" height="0.115"/><rect x="0.443" y="0.557" width="0.115" height="0.115"/><rect x="0.443" y="0.673" width="0.115" height="0.115"/><rect x="0.212" y="0.788" width="0.115" height="0.115"/><rect x="0.327" y="0.788" width="0.115" height="0.115"/><rect x="0.443" y="0.788" width="0.115" height="0.115"/><rect x="0.557" y="0.788" width="0.115" height="0.115"/><rect x="0.672" y="0.788" width="0.115" height="0.115"/></g>
+  <polyline points="48,82 128,36 208,82 208,174 128,220 48,174 48,82" fill="none" stroke="#3B0509" stroke-width="3" stroke-linejoin="round" opacity=".55"/>
+</svg>

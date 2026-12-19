@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Igor's Box</title>
+<meta name="description" content="Launcher de Minecraft Java, editor de datapacks e gerenciador de servidores num app só, para Linux.">
+<meta property="og:title" content="Igor's Box">
+<meta property="og:description" content="Launcher, editor de datapacks e servidores de Minecraft num app só, para Linux.">
+<meta property="og:image" content="https://igorogamer1873.github.io/igorsbox/img/editor.webp">
+<meta name="theme-color" content="#c4202e">
+<link rel="icon" href="img/igorsbox.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Rubik:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--red:#c4202e;--deep:#4a0a12;--night:#170c0e;--gold:#ffd166;--ink:#fff1f0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--night);color:var(--ink);font:17px/1.6 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Pixelify Sans",Rubik,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0 0 18px;text-wrap:balance}
+h1{font-size:clamp(38px,5.4vw,60px)}h2{font-size:clamp(30px,4vw,42px)}
+h3{margin:0 0 6px;font-size:19px}
+p{margin:0 0 16px;max-width:62ch}
+a{color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.band{padding:clamp(48px,7vw,96px) max(5vw,18px)}
+.in{max-width:1180px;margin:auto}
+.top{background:var(--red);overflow:hidden}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;padding:16px max(5vw,18px)}
+nav b{margin-right:auto;font:600 24px "Pixelify Sans",Rubik,sans-serif}
+nav a{color:var(--ink);text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:32px;padding:24px max(5vw,18px) 56px;max-width:1320px;margin:auto}
+.hero p{font-size:20px}
+.hero svg{width:118%;height:auto;display:block}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.go a{padding:13px 22px;border-radius:6px;font-weight:600;text-decoration:none;background:var(--gold);color:#2c0509}
+.go a+a{background:var(--deep);color:var(--ink)}
+.go a:hover{filter:brightness(1.1)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.row+.row{margin-top:clamp(56px,8vw,110px)}
+.row:nth-child(even){grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.row:nth-child(even) img{order:-1}
+.row img{width:100%;height:auto;display:block;border-radius:8px;box-shadow:14px 14px 0 var(--deep)}
+.two{background:var(--deep)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px)}
+.cols p:last-child{margin:0}
+pre{background:#2b1418;padding:18px;border-radius:8px;overflow-x:auto;font:15px/1.7 ui-monospace,"DejaVu Sans Mono",monospace;margin:0 0 14px}
+code{font-family:ui-monospace,"DejaVu Sans Mono",monospace;font-size:.92em}
+.status{background:var(--gold);color:#2c0509}.status a{color:inherit}
+.status ul{margin:0;padding-left:20px}.status li+li{margin-top:8px}
+footer{padding:36px max(5vw,18px);font-size:15px}
+@media(max-width:760px){.hero,.row,.row:nth-child(even),.cols{grid-template-columns:minmax(0,1fr)}.hero svg{width:78%;margin:auto}.row:nth-child(even) img{order:0}.row img{box-shadow:8px 8px 0 var(--deep)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+<nav aria-label="Principal"><b>Igor's Box</b><a href="#ferramentas">Ferramentas</a><a href="#instalar">Instalar</a><a href="https://github.com/IgorOGamer1873/igorsbox">GitHub</a></nav>
+<div class="hero">
+<div>
+<h1>Teu Minecraft inteiro numa caixa só</h1>
+<p>Igor's Box junta launcher, editor de datapacks e gerenciador de servidores de Minecraft Java num app para Linux, em português e inglês.</p>
+<div class="go"><a href="#instalar">Instalar no Linux</a><a href="https://github.com/IgorOGamer1873/igorsbox">Ver o código</a></div>
+</div>
+<svg viewBox="30 10 226 226" role="img" aria-label="Uma caixa vermelha aberta, com a letra I na frente e uma luz dourada dentro">
+<defs>
+<linearGradient id="t" x2="1" y2="1"><stop stop-color="#ff9c9c"/><stop offset="1" stop-color="#f25757"/></linearGradient>
+<linearGradient id="l" x2="0" y2="1"><stop stop-color="#e8404b"/><stop offset="1" stop-color="#a81523"/></linearGradient>
+<linearGradient id="r" x2="0" y2="1"><stop stop-color="#a01825"/><stop offset="1" stop-color="#5c0b14"/></linearGradient>
+<linearGradient id="b" x2="0" y1="1" y2="0"><stop stop-color="#ffd166" stop-opacity=".75"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></linearGradient>
+</defs>
+<polygon points="128,220 208,174 256,202 256,236 156,236" fill="#8f1420"/>
+<polygon points="48,82 128,128 128,220 48,174" fill="url(#l)"/>
+<polygon points="208,82 208,174 128,220 128,128" fill="url(#r)"/>
+<polygon points="128,36 208,82 128,128 48,82" fill="url(#t)"/>
+<polygon points="128,52 184,84 128,116 72,84" fill="#4a0a12"/>
+<polygon points="128,64 160,82 128,100 96,82" fill="#ffd166"/>
+<polygon points="96,82 128,100 160,82 184,10 72,10" fill="url(#b)"/>
+<g transform="matrix(80,46,0,92,48,82)" fill="#fff1f0"><path d="M.212.097h.576v.115h-.23v.576h.23v.115H.212V.788h.231V.212H.212z"/></g>
+</svg>
+</div>
+</header>
+<main>
+<section class="band" id="ferramentas"><div class="in">
+<div class="row"><div><h2>Cada mundo com a sua versão</h2><p>Crie instâncias separadas de Vanilla, Fabric, Quilt, Forge ou NeoForge. Instale mods do Modrinth, importe modpacks .mrpack e instâncias do Prism, e veja tua skin em 3D.</p></div><img src="img/launcher.webp" width="1100" height="640" alt="Launcher com quatro instâncias de Minecraft"></div>
+<div class="row"><div><h2>Datapacks com ajuda de verdade</h2><p>O editor sugere comandos, blocos e itens da versão escolhida e aponta erros. Quando terminar, manda o datapack direto para um mundo ou servidor.</p></div><img src="img/editor.webp" width="1100" height="640" loading="lazy" alt="Editor de datapacks com uma função aberta"></div>
+<div class="row"><div><h2>Servidor no teu PC</h2><p>Vanilla, Paper, Fabric, Forge ou NeoForge, com console ao vivo, jogadores, plugins e backups. Para gente de fora da tua rede entrar, ainda é preciso abrir a porta no roteador ou usar um túnel.</p></div><img src="img/servidor.webp" width="1100" height="640" loading="lazy" alt="Configurações de um servidor Paper"></div>
+</div></section>
+<section class="band two"><div class="in cols">
+<div><h2>Apps e jogos</h2><p>Abra teus programas e jogos da Steam, e instale AppImage ou Flatpak. No X11 dá para rodar um app dentro da própria Igor's Box.</p></div>
+<div><h2>Desper</h2><p>Mostra o que está comendo CPU e memória e sugere o que fechar. Nada é encerrado sem tua confirmação.</p></div>
+</div></section>
+<section class="band" id="instalar"><div class="in cols">
+<div><h2>Instalar no Arch</h2><p>Vira um pacote normal do pacman.</p>
+<pre>git clone https://github.com/IgorOGamer1873/igorsbox.git
+cd igorsbox
+makepkg -si</pre><p>Para atualizar: <code>git pull</code> e <code>makepkg -si</code> de novo.</p></div>
+<div><h2>Outras distros</h2><p>Instala só para o teu usuário. Precisa de Python 3 com PySide6, requests, psutil e python-xlib.</p>
+<pre>git clone https://github.com/IgorOGamer1873/igorsbox.git
+cd igorsbox
+./install.sh</pre><p>Para remover: <code>igorsbox-uninstall</code>.</p></div>
+</div></section>
+<section class="band status"><div class="in cols">
+<div><h2>Ainda em construção</h2><p>É um projeto pessoal, feito com ajuda de IA. Achou um bug? <a href="https://github.com/IgorOGamer1873/igorsbox/issues">Conta no GitHub</a>.</p></div>
+<ul><li>Não há AppImage nem .exe da Igor's Box por enquanto.</li><li>Flatpak, Wine e Horizon só foram testados com programas falsos.</li><li>Faça backup dos mundos importantes antes de testar.</li></ul>
+</div></section>
+</main>
+<footer><div class="in">Feito por IgorOGamer1873. Código livre sob a <a href="https://github.com/IgorOGamer1873/igorsbox/blob/main/LICENSE">GPLv3</a>. Projeto não oficial, sem ligação com a Mojang ou a Microsoft. Minecraft é marca da Microsoft.</div></footer>
+</body>
+</html>

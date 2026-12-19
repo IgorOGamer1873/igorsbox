@@ -1,0 +1,796 @@
+"""MineBox Server Manager page (PySide6)."""
+import shutil
+import threading
+import time
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QObject, QProcess, QSize, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QFont
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QInputDialog,
+                               QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
+                               QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QStyle,
+                               QTabWidget, QToolBar, QVBoxLayout, QWidget)
+
+from . import datapacks as dpmod, java as javamod, paths, servers, sources
+from .i18n import _tr
+from .core import Cancelled, Progress
+from .ui import EscDialog, ProgressDialog, hide_console, run_async, ui_call, err_text
+from .ui_logview import LogView
+from .ui_servers_extra import BackupsTab, PlayersTab, ModsHolder, track_players
+
+STATE_ICON = {"stopped": "○", "starting": "◐", "running": "●", "stopping": "◑"}
+GAMEMODES = ["survival", "creative", "adventure", "spectator"]
+DIFFICULTIES = ["peaceful", "easy", "normal", "hard"]
+
+
+class ServerRunner(QObject):
+    """One server process: keeps its log and state, even while another server is shown."""
+    output = Signal(str)
+    changed = Signal()
+    crashed = Signal()
+    stopped_ok = Signal()
+
+    def __init__(self, srv):
+        super().__init__()
+        self.srv, self.state, self.log, self.proc = srv, "stopped", [], None
+        self.online, self.user_stop, self.crash_times = set(), False, []
+
+    def running(self):
+        return self.proc is not None and self.state in ("starting", "running", "stopping")
+
+    def add(self, line):
+        self.log.append(line)
+        del self.log[:-5000]
+        track_players(self, line)
+        if self.state == "starting" and "Done (" in line:
+            self.state = "running"
+            self.changed.emit()
+        self.output.emit(line)
+
+    def launch(self, cmd):
+        self.proc = QProcess(self)
+        self.proc.setWorkingDirectory(str(self.srv.dir))
+        hide_console(self.proc)
+        self.proc.setProcessChannelMode(QProcess.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(self.read_output)
+        self.proc.finished.connect(self.process_finished)
+        self.proc.errorOccurred.connect(self.process_error)
+        self.state, self.user_stop = "starting", False
+        self.online.clear()
+        self.add("[MineBox] " + " ".join(cmd))
+        self.proc.start(cmd[0], cmd[1:])
+        self.changed.emit()
+
+    def read_output(self):
+        for line in bytes(self.proc.readAllStandardOutput()).decode(errors="replace").splitlines():
+            self.add(line)
+
+    def process_finished(self, code=0, _status=None):
+        was_user = self.user_stop or self.state == "stopping"
+        self.state = "stopped"
+        self.online.clear()
+        self.add(_tr('[MineBox] Server stopped (exit code {})').format(code))
+        self.changed.emit()
+        if was_user or code == 0:
+            self.stopped_ok.emit()
+        else:
+            self.crashed.emit()
+
+    def process_error(self, err):
+        if err == QProcess.FailedToStart:
+            self.state = "stopped"
+            self.add(_tr('[MineBox] The server could not be started (is Java installed?)'))
+            self.changed.emit()
+
+    def send_command(self, text):
+        if self.running() and text.strip():
+            self.proc.write((text.strip() + "\n").encode())
+            self.add("> " + text.strip())
+
+    def request_stop(self):
+        if self.running() and self.state != "stopping":
+            self.user_stop = True
+            self.state = "stopping"
+            self.send_command("stop")
+            QTimer.singleShot(30000, self.force_kill_if_stuck)
+            self.changed.emit()
+
+    def force_kill_if_stuck(self):
+        if self.state == "stopping":
+            self.force_kill()
+
+    def force_kill(self):
+        self.user_stop = True
+        if self.proc is not None:
+            self.proc.kill()
+
+
+class NewServerDialog(EscDialog):
+    def __init__(self, parent, used_ports):
+        super().__init__(parent)
+        self.setWindowTitle(_tr('New server'))
+        self.setMinimumWidth(540)
+        self.used, self.data, self.versions, self.supported = set(used_ports), None, [], None
+        self.form = QFormLayout(self)
+        self.name = QLineEdit(_tr('My server'))
+        self.kind = QComboBox()
+        for k, label in servers.KINDS.items():
+            self.kind.addItem(label, k)
+        self.mc = QComboBox()
+        self.loader = QComboBox()
+        self.port = QSpinBox()
+        self.port.setRange(1024, 65535)
+        st = getattr(parent, "win", None) and parent.win.settings
+        base = int(st["server_port"]) if st else 25565
+        self.port.setValue(next((p for p in range(base, base + 100) if p not in self.used and servers.port_free(p)), base))
+        self.ram = QSpinBox()
+        self.ram.setRange(512, 65536)
+        self.ram.setSingleStep(512)
+        self.ram.setSuffix(" MB")
+        self.ram.setValue(int(st["server_ram"]) if st else 2048)
+        self.eula = QCheckBox(_tr('I agree to the Minecraft EULA'))
+        link = QLabel(_tr("<a href='{}'>Read the Minecraft EULA</a>").format(servers.EULA_URL))
+        link.setOpenExternalLinks(True)
+        self.status = QLabel(_tr('Loading versions…'))
+        self.status.setObjectName("muted")
+        self.status.setWordWrap(True)
+        self.form.addRow(_tr('Name'), self.name)
+        self.form.addRow(_tr('Software'), self.kind)
+        self.form.addRow(_tr('Minecraft version'), self.mc)
+        self.form.addRow(_tr('Loader version'), self.loader)
+        self.form.addRow(_tr('Port'), self.port)
+        self.form.addRow(_tr('Memory'), self.ram)
+        self.form.addRow("", self.eula)
+        self.form.addRow("", link)
+        self.form.addRow("", self.status)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        self.form.addRow(bb)
+        self.loader.setVisible(False)
+        self.form.labelForField(self.loader).setVisible(False)
+        self.kind.currentIndexChanged.connect(self.on_kind)
+        self.mc.currentIndexChanged.connect(self.on_mc)
+        run_async(sources.minecraft_versions, self.got_versions, self.show_error)
+
+    def show_error(self, e):
+        self.status.setText(_tr('Error: {}').format(err_text(e)))
+
+    def got_versions(self, versions):
+        self.versions = [v["id"] for v in versions if v["type"] == "release"]
+        self.status.setText(_tr('{} Minecraft versions').format(len(self.versions)))
+        self.on_kind()
+
+    def needs_loader(self):
+        return self.kind.currentData() in ("fabric", "forge", "neoforge")
+
+    def on_kind(self, *_):
+        k = self.kind.currentData()
+        self.loader.clear()
+        self.loader.setVisible(self.needs_loader())
+        self.form.labelForField(self.loader).setVisible(self.needs_loader())
+        self.supported = None
+        if k == "paper":
+            self.status.setText(_tr('Loading Paper versions…'))
+            run_async(servers.paper_versions, lambda vs, k=k: self.set_supported(k, set(vs)), self.show_error)
+        elif self.needs_loader():
+            self.status.setText(_tr('Loading {} versions…').format(servers.KINDS[k]))
+            run_async(sources.supported_mc, lambda sup, k=k: self.set_supported(k, sup), self.show_error, k)
+        else:
+            self.fill_mc()
+
+    def set_supported(self, kind, sup):
+        if self.kind.currentData() == kind:
+            self.supported = sup
+            self.fill_mc()
+
+    def fill_mc(self):
+        keep = self.mc.currentText()
+        self.mc.blockSignals(True)
+        self.mc.clear()
+        for v in self.versions:
+            if self.supported is None or v in self.supported:
+                self.mc.addItem(v)
+        idx = self.mc.findText(keep)
+        self.mc.setCurrentIndex(idx if idx >= 0 else 0)
+        self.mc.blockSignals(False)
+        self.on_mc()
+
+    def on_mc(self, *_):
+        k, mc = self.kind.currentData(), self.mc.currentText()
+        if not self.needs_loader() or not mc:
+            return
+        self.loader.clear()
+        self.loader.addItem(_tr('Loading…'), "")
+
+        def got(vs, k=k, mc=mc):
+            if self.kind.currentData() != k or self.mc.currentText() != mc:
+                return
+            self.loader.clear()
+            for v in vs:
+                self.loader.addItem(v["label"] + ("" if v["stable"] else "  (unstable)"), v["id"])
+            self.loader.setCurrentIndex(next((i for i, v in enumerate(vs) if v["stable"]), 0))
+
+        run_async(sources.loader_versions, got, self.show_error, k, mc)
+
+    def accept(self):
+        k, mc, name = self.kind.currentData(), self.mc.currentText(), self.name.text().strip()
+        lv = self.loader.currentData() if self.needs_loader() else ""
+        if not name or not mc:
+            return QMessageBox.warning(self, _tr('New server'), _tr('Give the server a name and pick a Minecraft version.'))
+        if self.needs_loader() and not lv:
+            return QMessageBox.warning(self, _tr('New server'), _tr('Pick a loader version.'))
+        if self.port.value() in self.used:
+            return QMessageBox.warning(self, _tr('New server'), _tr('Another MineBox server already uses that port.'))
+        self.data = {"name": name, "kind": k, "mc": mc, "loader_version": lv or "", "port": self.port.value(),
+                     "max_mem": self.ram.value(), "eula": self.eula.isChecked()}
+        super().accept()
+
+
+class ServerPage(QWidget):
+    def __init__(self, win):
+        super().__init__()
+        self.win, self.servers, self.runners, self.restart_ids = win, [], {}, set()
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        self.tb = QToolBar()
+        self.tb.setMovable(False)
+        self.tb.setIconSize(QSize(26, 26))
+        self.tb.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        SP, st = QStyle.StandardPixmap, self.style()
+
+        self.mono = []
+
+        def act(text, icon, fn, keys=None):
+            a = self.tb.addAction(st.standardIcon(icon), text)
+            if icon in (SP.SP_MediaPlay, SP.SP_MediaStop):
+                self.mono.append((a, st.standardIcon(icon)))
+            a.triggered.connect(lambda _=False: fn())
+            if keys:
+                a.setShortcut(keys)
+                a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
+
+        act(_tr('New Server'), SP.SP_FileDialogNewFolder, self.new_server, "Ctrl+N")
+        act(_tr('Import Server'), SP.SP_DialogOpenButton, self.import_server)
+        act(_tr('Start'), SP.SP_MediaPlay, self.start_server, "F5")
+        act(_tr('Stop'), SP.SP_MediaStop, self.stop_server, "Shift+F5")
+        act(_tr('Restart'), SP.SP_BrowserReload, self.restart_server)
+        self.tb.addSeparator()
+        act(_tr('Open Folder'), SP.SP_DirOpenIcon, self.open_folder)
+        act(_tr('Delete'), SP.SP_TrashIcon, self.delete_server)
+        lay.addWidget(self.tb)
+        self.stack = QStackedWidget()
+        lay.addWidget(self.stack, 1)
+        # empty state
+        empty = QWidget()
+        el = QVBoxLayout(empty)
+        el.setAlignment(Qt.AlignCenter)
+        el.setSpacing(12)
+        title = QLabel(_tr('Server Manager'))
+        title.setObjectName("hero")
+        sub = QLabel(_tr('Create a Minecraft server and host it on this computer.'))
+        sub.setObjectName("muted")
+        new_btn = QPushButton(_tr('New server'))
+        new_btn.setDefault(True)
+        new_btn.clicked.connect(lambda: self.new_server())
+        el.addWidget(title, 0, Qt.AlignHCenter)
+        el.addWidget(sub, 0, Qt.AlignHCenter)
+        el.addWidget(new_btn, 0, Qt.AlignHCenter)
+        self.stack.addWidget(empty)
+        # servers + details
+        split = QSplitter()
+        self.list = QListWidget()
+        self.list.setObjectName("instances")
+        right = QWidget()
+        rl = QVBoxLayout(right)
+        rl.setContentsMargins(8, 8, 8, 8)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self.build_console(), _tr('Console'))
+        self.tabs.addTab(self.build_settings(), _tr('Settings'))
+        self.tabs.addTab(self.build_datapacks(), _tr('Datapacks'))
+        self.backups, self.players, self.mods_holder = BackupsTab(self), PlayersTab(self), ModsHolder(self)
+        self.tabs.addTab(self.players, _tr('Players'))
+        self.tabs.addTab(self.mods_holder, _tr('Mods / Plugins'))
+        self.tabs.addTab(self.backups, _tr('Backups'))
+        self.tabs.addTab(self.build_info(), _tr('Info'))
+        rl.addWidget(self.tabs)
+        split.addWidget(self.list)
+        split.addWidget(right)
+        self.list.setMinimumWidth(230)
+        split.setStretchFactor(0, 0)
+        split.setStretchFactor(1, 1)
+        split.setSizes([260, 760])
+        self.stack.addWidget(split)
+        self.list.currentRowChanged.connect(lambda _r: self.on_select())
+        self.perf = QTimer(self)
+        self.perf.setInterval(3000)
+        self.perf.timeout.connect(lambda: self.show_state(self.current()) if self.current() else None)
+        self.perf.start()
+        self.refresh()
+
+    # ---------- tabs ----------
+    def build_console(self):
+        w = QWidget()
+        l = QVBoxLayout(w)
+        self.console = LogView(self.win.settings, "server")
+        row = QHBoxLayout()
+        self.cmd = QLineEdit()
+        self.cmd.setPlaceholderText(_tr('Type a server command (for example: say hello) and press Enter'))
+        self.cmd.returnPressed.connect(self.send_command)
+        self.state_label = QLabel("")
+        self.kill_btn = QPushButton(_tr('Force stop'))
+        self.kill_btn.clicked.connect(lambda: self.force_stop())
+        row.addWidget(self.cmd, 1)
+        row.addWidget(self.kill_btn)
+        l.addWidget(self.console, 1)
+        l.addLayout(row)
+        l.addWidget(self.state_label)
+        return w
+
+    def build_settings(self):
+        w = QWidget()
+        f = QFormLayout(w)
+        self.f_name, self.f_motd, self.f_level, self.f_java = QLineEdit(), QLineEdit(), QLineEdit(), QLineEdit()
+        self.f_java.setPlaceholderText(_tr('Automatic'))
+        self.f_min, self.f_max, self.f_port, self.f_players, self.f_view = (QSpinBox() for _ in range(5))
+        for sp, lo, hi, step in ((self.f_min, 256, 65536, 256), (self.f_max, 512, 65536, 256), (self.f_port, 1024, 65535, 1),
+                                 (self.f_players, 1, 1000, 1), (self.f_view, 2, 32, 1)):
+            sp.setRange(lo, hi)
+            sp.setSingleStep(step)
+        self.f_min.setSuffix(" MB")
+        self.f_max.setSuffix(" MB")
+        self.f_mode, self.f_diff = QComboBox(), QComboBox()
+        self.f_mode.addItems(GAMEMODES)
+        self.f_diff.addItems(DIFFICULTIES)
+        self.f_online, self.f_pvp, self.f_white = QCheckBox(_tr('Online mode (only real accounts)')), QCheckBox("PvP"), QCheckBox(_tr('Whitelist'))
+        self.save_btn = QPushButton(_tr('Save settings'))
+        self.save_btn.setDefault(True)
+        self.save_btn.clicked.connect(lambda: self.save_settings())
+        for label, wd in ((_tr('Name'), self.f_name), (_tr('Message of the day'), self.f_motd), (_tr('Port'), self.f_port),
+                          (_tr('Min memory'), self.f_min), (_tr('Max memory'), self.f_max), (_tr('Game mode'), self.f_mode),
+                          (_tr('Difficulty'), self.f_diff), (_tr('Max players'), self.f_players), (_tr('View distance'), self.f_view),
+                          (_tr('World folder name'), self.f_level), (_tr('Java path'), self.f_java), ("", self.f_online),
+                          ("", self.f_pvp), ("", self.f_white), ("", self.save_btn)):
+            f.addRow(label, wd)
+        return w
+
+    def build_datapacks(self):
+        w = QWidget()
+        l = QVBoxLayout(w)
+        self.dp_label = QLabel("")
+        self.dp_label.setObjectName("muted")
+        self.dp_label.setWordWrap(True)
+        self.dp_list = QListWidget()
+        row = QHBoxLayout()
+        for text, fn in ((_tr('Install from Datapack Editor'), self.dp_install_current), (_tr('Add .zip…'), self.dp_add_zip),
+                         (_tr('Remove'), self.dp_remove), (_tr('Open folder'), self.dp_open), (_tr('Run /reload'), self.dp_reload)):
+            b = QPushButton(text)
+            b.clicked.connect(lambda _=False, fn=fn: fn())
+            row.addWidget(b)
+        l.addWidget(self.dp_label)
+        l.addWidget(self.dp_list, 1)
+        l.addLayout(row)
+        return w
+
+    def build_info(self):
+        w = QWidget()
+        l = QVBoxLayout(w)
+        self.info = QLabel("")
+        self.info.setWordWrap(True)
+        self.info.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        row = QHBoxLayout()
+        b1, b2 = QPushButton(_tr('Copy address for this computer')), QPushButton(_tr('Copy address for my network'))
+        b1.clicked.connect(lambda: self.copy_address(False))
+        b2.clicked.connect(lambda: self.copy_address(True))
+        row.addWidget(b1)
+        row.addWidget(b2)
+        row.addStretch()
+        l.addWidget(self.info)
+        l.addLayout(row)
+        l.addStretch()
+        return w
+
+    # ---------- state ----------
+    def tint(self, color):
+        from .ui import mono_icon
+        for a, ic in self.mono:
+            a.setIcon(mono_icon(ic, color))
+
+    def say(self, text, ms=6000):
+        self.win.statusBar().showMessage(text, ms)
+
+    def current(self):
+        r = self.list.currentRow()
+        return self.servers[r] if 0 <= r < len(self.servers) else None
+
+    def runner(self, srv):
+        return self.runners.get(srv.id)
+
+    def state_of(self, srv):
+        r = self.runner(srv)
+        return r.state if r else "stopped"
+
+    def item_text(self, srv):
+        return _tr('{}  {}\n{} {}  ·  port {}').format(STATE_ICON[self.state_of(srv)], srv.name, servers.KINDS[srv.kind], srv.mc, srv.port)
+
+    def refresh(self, select=None):
+        keep = select or (self.current().id if self.current() else None)
+        self.servers = servers.list_servers()
+        self.win.servers[:] = self.servers
+        self.list.blockSignals(True)
+        self.list.clear()
+        for s in self.servers:
+            self.list.addItem(QListWidgetItem(self.item_text(s)))
+        self.list.blockSignals(False)
+        self.list.setCurrentRow(next((i for i, s in enumerate(self.servers) if s.id == keep), 0 if self.servers else -1))
+        self.stack.setCurrentIndex(1 if self.servers else 0)
+        self.on_select()
+
+    def update_items(self):
+        for i, s in enumerate(self.servers):
+            it = self.list.item(i)
+            if it:
+                it.setText(self.item_text(s))
+
+    def on_show(self):
+        self.refresh()
+
+    def on_select(self):
+        srv = self.current()
+        self.console.clear_all()
+        if not srv:
+            return
+        r = self.runner(srv)
+        if r:
+            self.console.set_text("\n".join(r.log))
+        self.show_state(srv)
+        self.load_settings(srv)
+        self.fill_info(srv)
+        self.dp_refresh()
+        self.backups.set_server(srv)
+        self.players.set_server(srv)
+        self.mods_holder.set_server(srv)
+
+    def show_state(self, srv):
+        names = {"stopped": _tr('Stopped'), "starting": _tr('Starting…'), "running": _tr('Running'), "stopping": _tr('Stopping…')}
+        txt = f"{STATE_ICON[self.state_of(srv)]} {names[self.state_of(srv)]}"
+        r = self.runner(srv)
+        if r and r.running() and r.proc is not None:
+            mb = servers.rss_mb(r.proc.processId())
+            if mb:
+                txt += _tr('   ·   memory in use: {} MB').format(mb)
+            if r.online:
+                txt += _tr('   ·   players: {}').format(len(r.online))
+        self.state_label.setText(txt)
+
+    def on_output(self, sid, line):
+        cur = self.current()
+        if cur and cur.id == sid:
+            self.console.append_text(line)
+
+    def on_state(self):
+        self.update_items()
+        cur = self.current()
+        if cur:
+            self.show_state(cur)
+            if self.state_of(cur) == "running":
+                self.say(_tr('{} is ready: localhost:{}').format(cur.name, cur.port))
+        for sid in list(self.restart_ids):
+            r = self.runners.get(sid)
+            srv = next((s for s in self.servers if s.id == sid), None)
+            if r and srv and not r.running():
+                self.restart_ids.discard(sid)
+                self.begin_start(srv)
+
+    # ---------- create / start / stop ----------
+    def new_server(self):
+        d = NewServerDialog(self, [s.port for s in self.servers])
+        if not (d.exec() and d.data):
+            return
+        data = d.data
+        srv = servers.create(data["name"], data["kind"], data["mc"], data["loader_version"], data["port"], data["max_mem"])
+        cancel = threading.Event()
+        dlg = ProgressDialog(self, _tr('Creating {}').format(srv.name), cancel)
+
+        def work():
+            prog = Progress(lambda t, f: ui_call(lambda: dlg.update_(t, f)), cancel)
+            servers.install(srv, self.win.settings["java_path"], prog)
+            if data["eula"]:
+                servers.accept_eula(srv)
+            return srv
+
+        def ok(_):
+            dlg.accept()
+            self.refresh(select=srv.id)
+            self.say(_tr('Server “{}” is ready. Press Start.').format(srv.name), 9000)
+
+        def fail(e):
+            dlg.accept()
+            srv.delete()
+            if not isinstance(e, Cancelled):
+                QMessageBox.critical(self, _tr('Could not create the server'), err_text(e))
+
+        run_async(work, ok, fail)
+        dlg.exec()
+
+    def start_server(self):
+        srv = self.current()
+        if srv:
+            self.begin_start(srv)
+
+    def begin_start(self, srv):
+        r = self.runner(srv)
+        if r and r.running():
+            return self.say(_tr('{} is already running.').format(srv.name))
+        if not srv.eula_ok():
+            ask = QMessageBox.question(self, _tr('Minecraft EULA'), _tr('To run a server you must agree to the Minecraft EULA:\n{}\n\nDo you agree?').format(servers.EULA_URL))
+            if ask != QMessageBox.Yes:
+                return
+            servers.accept_eula(srv)
+        if not servers.port_free(srv.port):
+            return QMessageBox.warning(self, _tr('Port in use'), _tr('Port {} is already used by another program. Change the port in Settings.').format(srv.port))
+        cancel = threading.Event()
+        dlg = ProgressDialog(self, _tr('Starting {}').format(srv.name), cancel)
+
+        def work():
+            prog = Progress(lambda t, f: ui_call(lambda: dlg.update_(t, f)), cancel)
+            return javamod.ensure_java(srv.java_path or self.win.settings["java_path"], srv.java_major, prog, auto=bool(self.win.settings["auto_java"]))
+
+        def ok(java):
+            dlg.accept()
+            self.launch_server(srv, java)
+
+        def fail(e):
+            dlg.accept()
+            if not isinstance(e, Cancelled):
+                QMessageBox.critical(self, _tr('Could not start the server'), err_text(e))
+
+        run_async(work, ok, fail)
+        dlg.exec()
+
+    def launch_server(self, srv, java):
+        r = self.runner(srv)
+        if r is None:
+            r = self.runners[srv.id] = ServerRunner(srv)
+            r.output.connect(lambda line, sid=srv.id: self.on_output(sid, line))
+            r.changed.connect(self.on_state)
+            r.crashed.connect(lambda sid=srv.id: self.on_crash(sid))
+            r.stopped_ok.connect(lambda sid=srv.id: self.on_clean_stop(sid))
+        r.srv = srv
+        r.add("")
+        r.launch(srv.command(java))
+        self.tabs.setCurrentIndex(0)
+
+    def stop_server(self):
+        srv = self.current()
+        r = srv and self.runner(srv)
+        if r and r.running():
+            r.request_stop()
+        elif srv:
+            self.say(_tr('{} is not running.').format(srv.name))
+
+    def restart_server(self):
+        srv = self.current()
+        r = srv and self.runner(srv)
+        if r and r.running():
+            self.restart_ids.add(srv.id)
+            r.request_stop()
+        elif srv:
+            self.begin_start(srv)
+
+    def force_stop(self):
+        srv = self.current()
+        r = srv and self.runner(srv)
+        if r and r.running():
+            r.force_kill()
+
+    def send_command(self):
+        srv = self.current()
+        r = srv and self.runner(srv)
+        text = self.cmd.text()
+        if not srv or not text.strip():
+            return
+        if r and r.running():
+            r.send_command(text)
+            self.cmd.clear()
+        else:
+            self.say(_tr('Start the server first.'))
+
+    def delete_server(self):
+        srv = self.current()
+        if not srv:
+            return
+        r = self.runner(srv)
+        if r and r.running():
+            return QMessageBox.information(self, _tr('Delete server'), _tr('Stop the server first.'))
+        if QMessageBox.question(self, _tr('Delete server'), _tr('Delete “{}” with its world and all files? This cannot be undone.').format(srv.name)) == QMessageBox.Yes:
+            self.runners.pop(srv.id, None)
+            srv.delete()
+            self.refresh()
+
+    def open_folder(self):
+        srv = self.current()
+        if srv:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(srv.dir)))
+
+    def import_server(self):
+        d = QFileDialog.getExistingDirectory(self, _tr('Choose the folder of your existing server'))
+        if not d:
+            return
+        name, ok = QInputDialog.getText(self, _tr('Import server'), _tr('Name:'), text=Path(d).name)
+        if not ok or not name.strip():
+            return
+        kinds = list(servers.KINDS.values())
+        kind_label, ok = QInputDialog.getItem(self, _tr('Import server'), _tr('Which server software is it?'), kinds, 0, False)
+        if not ok:
+            return
+        mc, ok = QInputDialog.getText(self, _tr('Import server'), _tr('Minecraft version (for example 1.21.4):'))
+        if not ok or not mc.strip():
+            return
+        kind = next(k for k, v in servers.KINDS.items() if v == kind_label)
+        self.say(_tr('Copying server…'), 60000)
+
+        def work():
+            return servers.import_existing(d, name.strip(), kind, mc.strip(), self.win.settings["server_port"],
+                                           self.win.settings["server_ram"])
+
+        run_async(work, lambda srv: (self.refresh(srv.id), self.say(_tr('Imported {} (copied; the original is untouched).').format(srv.name))),
+                  lambda e: QMessageBox.warning(self, _tr('Import server'), err_text(e)))
+
+    def on_crash(self, sid):
+        srv = next((s for s in self.servers if s.id == sid), None)
+        r = self.runners.get(sid)
+        if not srv or not r or not self.win.settings["server_auto_restart"]:
+            return
+        now = time.time()
+        r.crash_times = [t for t in r.crash_times if now - t < 600] + [now]
+        if len(r.crash_times) > 3:
+            r.add(_tr('[MineBox] The server crashed 3 times in 10 minutes. Auto-restart gave up.'))
+            return
+        r.add(_tr('[MineBox] The server stopped unexpectedly. Restarting in 5 seconds…'))
+        QTimer.singleShot(5000, lambda: self.begin_start(srv) if not r.running() else None)
+
+    def on_clean_stop(self, sid):
+        srv = next((s for s in self.servers if s.id == sid), None)
+        if srv and self.win.settings["server_backup_on_stop"] and srv.world_dir().is_dir():
+            keep = self.win.settings["server_backup_keep"]
+            run_async(servers.backup, lambda _: self.backups.reload() if self.backups.srv and self.backups.srv.id == sid else None,
+                      None, srv, keep)
+
+    def confirm_close(self):
+        """Called when MineBox is closing: running servers must be stopped properly (so the world is saved)."""
+        live = [r for r in self.runners.values() if r.running()]
+        if not live:
+            return True
+        n = len(live)
+        if QMessageBox.question(self, _tr('Servers running'), (_tr("{} server is still running. Stop it and quit?") if n == 1 else _tr("{} servers are still running. Stop them and quit?")).format(n)) != QMessageBox.Yes:
+            return False
+        for r in live:
+            r.request_stop()
+        for r in live:
+            if not r.proc.waitForFinished(30000):
+                r.force_kill()
+        return True
+
+    # ---------- settings / info ----------
+    def load_settings(self, srv):
+        p = srv.props()
+        self.f_name.setText(srv.name)
+        self.f_motd.setText(p.get("motd", ""))
+        self.f_level.setText(p.get("level-name", "world"))
+        self.f_java.setText(srv.java_path)
+        self.f_port.setValue(int(p.get("server-port", srv.port) or srv.port))
+        self.f_min.setValue(srv.min_mem)
+        self.f_max.setValue(srv.max_mem)
+        self.f_players.setValue(int(p.get("max-players", 20) or 20))
+        self.f_view.setValue(int(p.get("view-distance", 10) or 10))
+        self.f_mode.setCurrentText(p.get("gamemode", "survival"))
+        self.f_diff.setCurrentText(p.get("difficulty", "easy"))
+        self.f_online.setChecked(p.get("online-mode", "true") == "true")
+        self.f_pvp.setChecked(p.get("pvp", "true") == "true")
+        self.f_white.setChecked(p.get("white-list", "false") == "true")
+
+    def save_settings(self):
+        srv = self.current()
+        if not srv:
+            return
+        b = lambda c: "true" if c.isChecked() else "false"  # noqa: E731
+        servers.write_props(srv.dir / "server.properties", {
+            "motd": self.f_motd.text(), "server-port": self.f_port.value(), "max-players": self.f_players.value(),
+            "view-distance": self.f_view.value(), "gamemode": self.f_mode.currentText(),
+            "difficulty": self.f_diff.currentText(), "online-mode": b(self.f_online), "pvp": b(self.f_pvp),
+            "white-list": b(self.f_white), "level-name": self.f_level.text().strip() or "world"})
+        srv.name = self.f_name.text().strip() or srv.name
+        srv.port, srv.max_mem = self.f_port.value(), self.f_max.value()
+        srv.min_mem, srv.java_path = min(self.f_min.value(), srv.max_mem), self.f_java.text().strip()
+        srv.save()
+        self.refresh(select=srv.id)
+        r = self.runner(srv)
+        self.say(_tr('Settings saved.') + (_tr(' Restart the server to apply them.') if r and r.running() else ""))
+
+    def addresses(self, srv):
+        return f"localhost:{srv.port}", f"{servers.lan_ip()}:{srv.port}"
+
+    def fill_info(self, srv):
+        local, lan = self.addresses(srv)
+        loader = f" ({srv.loader_version})" if srv.loader_version else ""
+        self.info.setText(
+            _tr('<h3>{}</h3><p>{} {}{}<br>Folder: {}</p><p>On this computer, join with <b>{}</b><br>On your home network (same Wi-Fi), join with <b>{}</b></p><p>Friends on the internet need your router to forward TCP port {} to this computer, or a tunnel service. MineBox does not set that up for you.</p>').format(srv.name, servers.KINDS[srv.kind], srv.mc, loader, srv.dir, local, lan, srv.port))
+
+    def copy_address(self, lan):
+        srv = self.current()
+        if srv:
+            QApplication.clipboard().setText(self.addresses(srv)[1 if lan else 0])
+            self.say(_tr('Address copied.'))
+
+    # ---------- datapacks of the selected server ----------
+    def dp_refresh(self):
+        srv = self.current()
+        self.dp_list.clear()
+        if not srv:
+            return
+        w = srv.world_dir()
+        self.dp_label.setText(_tr('Datapacks of the world “{}”').format(w.name) + ("" if w.exists() else _tr(' (the world is created when the server first starts; datapacks you add now are used from the start)')))
+        for p in srv.list_datapacks():
+            it = QListWidgetItem(p.name + ("  (zip)" if p.suffix == ".zip" else ""))
+            it.setData(Qt.UserRole, str(p))
+            self.dp_list.addItem(it)
+
+    def dp_install_current(self):
+        srv = self.current()
+        pack = self.win.dp.root
+        if not srv:
+            return
+        if not pack:
+            return self.say(_tr('Open a datapack in the Datapack Editor first (second tab).'))
+        if not self.win.dp.save_all():
+            return
+        try:
+            dpmod.install(pack, srv.world_dir())
+        except OSError as e:
+            return QMessageBox.warning(self, _tr('Install'), err_text(e))
+        self.after_install(srv.world_dir())
+
+    def dp_add_zip(self):
+        srv = self.current()
+        f = srv and QFileDialog.getOpenFileName(self, _tr('Choose a datapack .zip'), str(Path.home()), _tr('Datapacks (*.zip)'))[0]
+        if f:
+            srv.datapacks_dir().mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, srv.datapacks_dir() / Path(f).name)
+            self.after_install(srv.world_dir())
+
+    def dp_remove(self):
+        it = self.dp_list.currentItem()
+        if not it:
+            return
+        p = Path(it.data(Qt.UserRole))
+        if QMessageBox.question(self, _tr('Remove datapack'), _tr('Remove “{}” from this server?').format(p.name)) == QMessageBox.Yes:
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+            self.dp_refresh()
+
+    def dp_open(self):
+        srv = self.current()
+        if srv:
+            srv.datapacks_dir().mkdir(parents=True, exist_ok=True)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(srv.datapacks_dir())))
+
+    def dp_reload(self):
+        srv = self.current()
+        r = srv and self.runner(srv)
+        if r and r.running():
+            r.send_command("reload")
+        else:
+            self.say(_tr('The server is not running. Datapacks load when it starts.'))
+
+    def after_install(self, world):
+        """A datapack was copied into `world`: refresh the list and offer /reload when that server is running."""
+        self.dp_refresh()
+        for srv in self.servers:
+            if srv.world_dir() == Path(world):
+                r = self.runner(srv)
+                if r and r.running() and QMessageBox.question(self, _tr('Datapack installed'), _tr('Installed into “{}”. Run /reload now so the running server loads it?').format(srv.name)) == QMessageBox.Yes:
+                    r.send_command("reload")
+                else:
+                    self.say(_tr('Installed into “{}”.').format(srv.name) + ("" if r and r.running() else _tr(' It loads when the server starts.')))

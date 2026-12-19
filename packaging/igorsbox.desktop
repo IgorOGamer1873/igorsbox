@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Igor's Box
+GenericName=Minecraft tools and games
+Comment=Minecraft launcher, datapack editor, server manager and your games
+Exec=igorsbox
+Icon=igorsbox
+Terminal=false
+Categories=Game;
+Keywords=minecraft;launcher;datapack;server;mods;steam;games;
+StartupWMClass=igorsbox

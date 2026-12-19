@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+# makepkg
+/pkg/
+/src/
+*.pkg.tar.*
+*.tar.gz
+*.zip
+# local
+.venv/
+.claude/settings.local.json

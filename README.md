@@ -1,0 +1,99 @@
+# Igor's Box
+
+Minecraft Java toolbox for Linux (Python + PySide6). Sections: Launcher, Datapack Editor, Server Manager, Apps, Desper.
+
+Site: https://igorogamer1873.github.io/igorsbox/
+
+**Arch Linux (pacman package):** extract the tar, then in the folder run `makepkg -si` (it pulls `pyside6`, `python-requests`, `python-psutil` and `python-xlib`).
+Update = extract the new tar and run `makepkg -si` again. Remove = `sudo pacman -R igorsbox`.
+**Any distro (no root):** `sudo pacman -S pyside6 python-requests python-psutil python-xlib` (or `pip install --user PySide6 requests psutil python-xlib`), then `./install.sh`
+Update later (install.sh method): `igorsbox-update new-igorsbox.tar.gz` (add `--backup-worlds` to copy your worlds first), or Igor's Box home screen > Update from file
+Uninstall: `igorsbox-uninstall` (see `--help`)
+Run without installing: `python3 -m minebox`
+
+Your worlds, instances, accounts and settings live in `~/.local/share/igorsbox` and `~/.config/igorsbox`.
+Installing or updating only replaces the program in `~/.local/share/igorsbox-app`, and `migrate.py` upgrades the data format
+(with a small snapshot of settings and instance files in `~/.local/share/igorsbox/backups`) when a new version needs it.
+
+Version lists are fetched live (Mojang, Prism meta, Fabric, Quilt, Forge, NeoForge), so new Minecraft versions appear without updating MineBox.
+Datapack Editor suggestions (blocks, items, entities...) also come from the game's own data, so they follow new versions.
+Microsoft sign-in: enter a short code on microsoft.com (automatic), or sign in on the Microsoft page and paste the address you land on. Offline accounts also work.
+
+## Datapack Editor
+New datapacks get load/tick automatically (Ctrl+Shift+L adds them to any pack, using its namespace). Right-click a folder in the
+file tree > New file here to create files inside it (or type `utils/my_function`). Press F1 for all keyboard shortcuts.
+The command checker and suggestions use the official command tree of the datapack's Minecraft version, downloaded from the
+Spyglass API / misode's mcmeta (with a saved copy for offline use); registries (blocks, items, entities...) come from the same place,
+and JSON files (advancements, recipes, loot tables, tags) get suggestions too.
+
+## Server Manager
+Create Vanilla, Paper, Fabric, Forge or NeoForge servers, start/stop them with a live console, edit common settings and host
+them on this computer. Datapacks from the Datapack Editor can be installed straight into a server's world (with an optional
+/reload when it is running). Servers live in `~/.local/share/igorsbox/servers`. Players outside your network need port forwarding
+on your router or a tunnel service: MineBox does not set that up.
+
+## New in 1.5
+- **Instance window** (select an instance and press *Manage*, or right-click > Manage…): tabs for Mods, Resource packs,
+  Shader packs, Worlds, Screenshots, Log, Notes and Settings. Drag mods, packs, shaders or world .zip files onto the window (or use
+  *Add files…*), enable/disable with the checkbox, remove, check Modrinth for mod updates, play a world directly.
+- **Logs:** coloured levels, Debug/Info/Warn/Error filters, search, wrap, copy, save, upload to mclo.gs (always asks first), old logs and
+  crash reports, plus the console output of the last launch. A crash dialog appears when the game exits with an error.
+- **Import / export:** Modrinth modpacks (.mrpack) in and out, Prism/MultiMC instances in. Duplicate, groups, icons, notes, play time.
+- **Settings** for everything (Ctrl+,): theme (dark/light) and accent colour, Java/memory, window size, launch behaviour, proxy,
+  editor, server defaults, tray icon. Every instance can override Java, memory, window size, JVM/game arguments and auto-join a server.
+- **Datapack Editor:** search/replace across the datapack (Ctrl+Alt+F), tellraw/title generator (Ctrl+Alt+T), optional pack.png on export.
+- **Server Manager:** backups (manual, on stop, restore), auto-restart after a crash, players tab (op/kick/ban/whitelist through server
+  commands), mods/plugins tab with Modrinth, import an existing server folder, memory use in the status line.
+- Home screen shows your recent worlds: double-click one to launch straight into it.
+
+## MineBox Versions (1.6, Minecraft 26.3 only for now)
+Toolbar > **Versions** creates ready-made instances. The first preset is *Fabric + Rust boost*: Fabric 26.3 plus Fabric API, Sodium, Lithium,
+FerriteCore, Ferrite (native Rust for tick math) and Oxidizium (native Rust replacement of the vanilla math class), all fetched live from Modrinth. A part that has no
+build for 26.3 is skipped and reported. Oxidizium adds its required JVM flags to the instance automatically.
+The Horizon launcher (a separate Minecraft rewrite in Rust, 26.3 only, own .hmod mods, no Fabric) can be started from that window,
+but MineBox cannot control it. mcRust is not installed automatically (restrictive licence, no Modrinth page, version 0.1.0).
+
+## Transfer (1.7)
+Toolbar > **Transfer** copies worlds, mods/plugins, resource packs, shaders and settings (options.txt, servers.dat) between any instance and
+any server, both directions. It only copies: the source is never changed. Before a world goes to another version it compares versions and
+warns when the world is newer than the destination (older versions can refuse or corrupt it). Sending a world to a server keeps the server's
+old world next to it. Server (Paper) worlds bring their Nether/End folders along when they go to an instance. The destination server must be stopped.
+
+## Not done yet
+Server version changes, go-to-definition/hover docs in the editor, UPnP/tunnels, AppImage/.exe, a real update server.
+
+## Horizon launcher download (1.8.0)
+MineBox Versions can download the **official Horizon launcher** from GitHub (checked against the release's `SHA256SUMS`) into MineBox's own folder, install a game build with `horizon-launcher install latest`, and start it with `horizon-launcher play`. It also sets documented launcher settings (prune old versions, keep 2, minimize while playing). MineBox never downloads Horizon game builds itself and does not touch Horizon's signing/account checks. Horizon still needs your own Minecraft 26.3 copy and Microsoft account (set up once in Horizon's window). Linux x86-64 / Windows x64 only. The Ed25519 signature on `SHA256SUMS` is not verified by MineBox. Untested against the real Horizon.
+
+## Horizon manager (1.9.0)
+Versions → **Horizon…** detects an already installed Horizon launcher (saved path, PATH, usual folders) or downloads the official one, lists installed builds and instances (the launcher's own output), installs/removes builds and creates instances through its commands. "Remove launcher from MineBox" deletes only the launcher MineBox downloaded; an existing install is never deleted. Horizon's own data (builds, worlds) stays unless you remove builds first. Untested against the real Horizon.
+
+
+## Igor's Box (2.0.0)
+MineBox is now **Igor's Box**; the Minecraft launcher part keeps the name MineBox inside it.
+- **New name and logo, red accent.** People who had the old green accent get red once; other accents stay.
+- **Your data moves with you.** On the first start the app finds the old MineBox folders and asks: *Move* (rename, fast), *Copy* (keep the old too) or *Start fresh*. Paths stored in instances and settings are rewritten. If you chose Start fresh, Settings has "Transfer data from the old MineBox…" (copies only what is missing, never overwrites).
+- **Games tab.** Lists your installed Steam games (read from Steam's own files, opened through Steam; no login, no downloads) and lets you add local games. Local Windows programs on Linux run through umu-launcher (Proton) or Wine if installed (experimental, only the command is built). Play time is tracked for local games.
+- Install names changed: command `igorsbox`, `igorsbox-update`, `igorsbox-uninstall`, Arch package `igorsbox` (replaces `minebox`). The installers remove the old MineBox *program* but never the old data.
+- Not tested for real: Steam/Proton/Wine launching, Windows scripts, makepkg, the real network.
+
+## 2.1.0
+English and Portuguese (Brasil) for the whole app (Settings → Language, applied after restart; first run follows the system language). New Home tagline.
+
+## 2.3.0
+Apps tab (replaces the Games entry; Games is inside it): open any program, run it inside Igor's Box with its output, install AppImage / Flatpak / .exe. Optional: `fuse2` (AppImages), `flatpak`, `wine` or `umu-launcher`.
+
+## 2.3.1
+Apps can now run **inside** Igor's Box (their window is placed in the Running tab). Needs X11 or XWayland: Settings → Window → X11 mode on Wayland (or the app offers to turn it on). `Run command with output` keeps the old behaviour. Windows: not available yet.
+
+## 2.3.2
+Apps tab: favorites, hide/unhide, details, launch options (extra arguments and environment variables per app) and Uninstall. Flatpak and Igor's Box AppImages are removed for real (after confirmation); your own menu entries only lose the entry; system packages only show the command to run, nothing is removed for you; on Windows it opens Settings → Apps.
+
+## 2.3.3
+Fixes Forge/NeoForge instances that crashed at start with `Module minecraft contains package com.mojang.blaze3d.platform` (the vanilla client jar was loaded as a second module). Java choice: each game now gets exactly the Java it asks for (17 for 1.20.1) and Igor's Box downloads it when missing, instead of using any newer Java it finds (Forge 1.20.1 on Java 25 is not safe).
+
+## 2.4.0
+Skins window: 3D preview (drag to rotate, scroll to zoom, double-click to reset, Spin and Walk options). Drawn in software with QPainter, so it needs no OpenGL. Supports classic/slim arms, 64x32 skins and the overlay layers (hat, jacket, sleeves, pants).
+
+## License
+GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang or Microsoft.

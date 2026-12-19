@@ -1,0 +1,264 @@
+"""Settings dialog with a page for every area of Igor's Box."""
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
+                               QLabel, QLineEdit, QListWidget, QMessageBox, QPushButton, QSpinBox, QStackedWidget,
+                               QVBoxLayout, QWidget)
+
+from .i18n import _tr
+from . import i18n, paths, theme
+from .core import apply_proxy
+from .ui import EscDialog
+
+
+def _page():
+    w = QWidget()
+    f = QFormLayout(w)
+    f.setLabelAlignment(Qt.AlignRight)
+    f.setVerticalSpacing(10)
+    return w, f
+
+
+def _note(text):
+    lb = QLabel(text)
+    lb.setObjectName("muted")
+    lb.setWordWrap(True)
+    return lb
+
+
+def _spin(lo, hi, val, step=1, suffix="", special=None):
+    sp = QSpinBox()
+    sp.setRange(lo, hi)
+    sp.setSingleStep(step)
+    if suffix:
+        sp.setSuffix(suffix)
+    if special:
+        sp.setSpecialValueText(special)
+    sp.setValue(val)
+    return sp
+
+
+class SettingsDialog(EscDialog):
+    def __init__(self, parent, settings):
+        super().__init__(parent)
+        self.s, self.win = settings, parent
+        self.setWindowTitle(_tr('Settings'))
+        self.resize(780, 560)
+        s = settings
+        lay = QVBoxLayout(self)
+        body = QHBoxLayout()
+        self.nav = QListWidget()
+        self.nav.setObjectName("navlist")
+        self.nav.setFixedWidth(170)
+        self.pages = QStackedWidget()
+        body.addWidget(self.nav)
+        body.addWidget(self.pages, 1)
+        lay.addLayout(body, 1)
+
+        def add_page(name, w):
+            self.nav.addItem(name)
+            self.pages.addWidget(w)
+
+        # --- Appearance
+        w, f = _page()
+        self.theme = QComboBox()
+        self.theme.addItem(_tr('Dark'), "dark")
+        self.theme.addItem(_tr('Light'), "light")
+        self.theme.setCurrentIndex(max(0, self.theme.findData(s["theme"])))
+        self.accent = QComboBox()
+        for k in theme.ACCENTS:
+            self.accent.addItem(k.capitalize(), k)
+        self.accent.setCurrentIndex(max(0, self.accent.findData(s["accent"])))
+        self.font_sp = _spin(8, 18, int(s["ui_font_size"]), 1, " pt")
+        self.icon = _spin(32, 128, int(s["icon_size"]), 8, " px")
+        self.lang = QComboBox()
+        for k, v in i18n.LANGUAGES.items():
+            self.lang.addItem(v, k)
+        self.lang.setCurrentIndex(max(0, self.lang.findData(s["language"])))
+        self.view = QComboBox()
+        self.view.addItem(_tr('Grid'), "grid")
+        self.view.addItem(_tr('List'), "list")
+        self.view.setCurrentIndex(max(0, self.view.findData(s["view"])))
+        f.addRow(_tr('Theme'), self.theme)
+        f.addRow(_tr('Accent colour'), self.accent)
+        f.addRow(_tr('Text size'), self.font_sp)
+        f.addRow(_tr('Instance icon size'), self.icon)
+        f.addRow(_tr('Instance view'), self.view)
+        f.addRow(_tr('Language'), self.lang)
+        f.addRow("", _note(_tr("Language: only some labels are translated for now; the rest stay in English. Language and text size apply after restarting Igor's Box.")))
+        add_page(_tr('Appearance'), w)
+
+        # --- Java and memory
+        w, f = _page()
+        self.java = QLineEdit(s["java_path"])
+        self.java.setPlaceholderText(_tr("Automatic (installed Java, or Igor's Box downloads one)"))
+        jb = QPushButton(_tr('Browse…'))
+        jb.clicked.connect(lambda: self.java.setText(QFileDialog.getOpenFileName(self, _tr('Select java'))[0] or self.java.text()))
+        jr = QHBoxLayout()
+        jr.addWidget(self.java, 1)
+        jr.addWidget(jb)
+        self.auto_java = QCheckBox(_tr('Download the right Java automatically when needed'))
+        self.auto_java.setChecked(bool(s["auto_java"]))
+        self.mn = _spin(128, 131072, s["min_mem"], 256, " MB")
+        self.mx = _spin(256, 131072, s["max_mem"], 256, " MB")
+        self.jvm = QLineEdit(s["jvm_args"])
+        f.addRow(_tr('Java path'), jr)
+        f.addRow("", self.auto_java)
+        jnote = QLabel(_tr("Each game gets the Java version it asks for (for example 17 for Minecraft 1.20.1, 21 for 1.21, 25 for 26.x). A Java that is too new can break Forge and older versions, so Igor's Box downloads the exact one. A Java path above overrides this."))
+        jnote.setWordWrap(True)
+        jnote.setObjectName("muted")
+        f.addRow("", jnote)
+        f.addRow(_tr('Min memory'), self.mn)
+        f.addRow(_tr('Max memory'), self.mx)
+        f.addRow(_tr('JVM arguments'), self.jvm)
+        f.addRow("", _note(_tr('Each instance can override these in its own Settings tab.')))
+        add_page(_tr('Java and memory'), w)
+
+        # --- Game
+        w, f = _page()
+        self.gw = _spin(0, 16384, s["win_w"], 1, " px")
+        self.gh = _spin(0, 16384, s["win_h"], 1, " px")
+        self.full = QCheckBox(_tr('Start games in fullscreen'))
+        self.full.setChecked(bool(s["fullscreen"]))
+        self.gargs = QLineEdit(s["game_args"])
+        self.gargs.setPlaceholderText(_tr('Extra arguments added to every launch'))
+        self.after = QComboBox()
+        self.after.addItem(_tr("Keep Igor's Box open"), "keep")
+        self.after.addItem(_tr("Minimize Igor's Box while playing"), "minimize")
+        self.after.addItem(_tr("Hide Igor's Box while playing"), "hide")
+        self.after.setCurrentIndex(max(0, self.after.findData(s["after_launch"])))
+        self.show_console = QCheckBox(_tr('Show the game console when launching'))
+        self.show_console.setChecked(bool(s["show_console"]))
+        self.confirm_quit = QCheckBox(_tr("Ask before closing Igor's Box while a game is running"))
+        self.confirm_quit.setChecked(bool(s["confirm_quit_running"]))
+        f.addRow(_tr('Window width'), self.gw)
+        f.addRow(_tr('Window height'), self.gh)
+        f.addRow("", self.full)
+        f.addRow(_tr('Game arguments'), self.gargs)
+        f.addRow(_tr('After launching'), self.after)
+        f.addRow("", self.show_console)
+        f.addRow("", self.confirm_quit)
+        add_page(_tr('Game'), w)
+
+        # --- Network and privacy
+        w, f = _page()
+        self.proxy = QLineEdit(s["http_proxy"])
+        self.proxy.setPlaceholderText(_tr('e.g. http://127.0.0.1:8080 (empty = none)'))
+        self.upload = QCheckBox(_tr('Allow uploading logs to mclo.gs (always asks first)'))
+        self.upload.setChecked(bool(s["allow_log_upload"]))
+        self.check_upd = QCheckBox(_tr("Check for Igor's Box updates at startup"))
+        self.check_upd.setChecked(bool(s["check_updates"]))
+        self.upd_url = QLineEdit(s["update_url"])
+        self.upd_url.setPlaceholderText(_tr('URL of a JSON file: {"version": "1.6.0", "url": "https://…"}'))
+        f.addRow(_tr('HTTP proxy'), self.proxy)
+        f.addRow("", self.upload)
+        f.addRow("", self.check_upd)
+        f.addRow(_tr('Update info URL'), self.upd_url)
+        f.addRow("", _note(_tr("Igor's Box has no official download site yet, so update checking only works if you point it at your own JSON file. Nothing is sent anywhere unless you turn something on.")))
+        add_page(_tr('Network and privacy'), w)
+
+        # --- Editor
+        w, f = _page()
+        self.e_font = _spin(7, 28, s["editor_font_size"], 1, " pt")
+        self.e_tab = _spin(1, 8, s["editor_tab_size"], 1, " spaces")
+        self.e_sug = QCheckBox(_tr('Command suggestions while typing'))
+        self.e_sug.setChecked(bool(s["editor_suggest"]))
+        self.e_lint = QCheckBox(_tr('Check commands for problems while typing'))
+        self.e_lint.setChecked(bool(s["editor_lint"]))
+        self.e_auto = QCheckBox(_tr('Auto-save files after editing'))
+        self.e_auto.setChecked(bool(s["editor_autosave"]))
+        f.addRow(_tr('Font size'), self.e_font)
+        f.addRow(_tr('Tab width'), self.e_tab)
+        f.addRow("", self.e_sug)
+        f.addRow("", self.e_lint)
+        f.addRow("", self.e_auto)
+        add_page(_tr('Datapack Editor'), w)
+
+        # --- Servers
+        w, f = _page()
+        self.sv_ram = _spin(512, 131072, s["server_ram"], 256, " MB")
+        self.sv_port = _spin(1024, 65535, s["server_port"])
+        self.sv_restart = QCheckBox(_tr('Restart servers automatically if they crash'))
+        self.sv_restart.setChecked(bool(s["server_auto_restart"]))
+        self.sv_keep = _spin(1, 100, s["server_backup_keep"], 1, " backups")
+        self.sv_stop = QCheckBox(_tr('Back up the world every time a server stops'))
+        self.sv_stop.setChecked(bool(s["server_backup_on_stop"]))
+        f.addRow(_tr('Default RAM'), self.sv_ram)
+        f.addRow(_tr('Default port'), self.sv_port)
+        f.addRow("", self.sv_restart)
+        f.addRow(_tr('Keep last'), self.sv_keep)
+        f.addRow("", self.sv_stop)
+        add_page(_tr('Servers'), w)
+
+        # --- Window / tray + accounts / advanced
+        w, f = _page()
+        self.tray = QCheckBox(_tr("Keep Igor's Box in the system tray when the window is closed"))
+        self.tray.setChecked(bool(s["close_to_tray"]))
+        self.x11 = QCheckBox(_tr("Run Igor's Box in X11 mode (needed to show apps inside it on Wayland; applies after restart)"))
+        self.x11.setChecked(bool(s["x11_mode"]))
+        self.cid = QLineEdit(s["ms_client_id"])
+        self.cid.setPlaceholderText(_tr('Leave empty (recommended)'))
+        folder = QPushButton(_tr("Open Igor's Box data folder"))
+        folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths.DATA))))
+        cfg = QPushButton(_tr('Open settings folder'))
+        cfg.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths.CONFIG))))
+        f.addRow("", self.tray)
+        if not paths.IS_WIN:
+            f.addRow("", self.x11)
+        f.addRow(_tr('Microsoft client ID'), self.cid)
+        f.addRow("", _note(_tr("Advanced, leave empty: Igor's Box signs in on the normal Microsoft page. Only fill this in to use your own Azure app (it must be approved by Mojang).")))
+        f.addRow("", folder)
+        f.addRow("", cfg)
+        from . import rebrand
+        if rebrand.legacy_exists():
+            old = QPushButton(_tr('Transfer data from the old MineBox…'))
+            old.setToolTip(_tr('Copies instances, worlds, servers and accounts from the old MineBox folders. Nothing is overwritten and the old data stays.'))
+            old.clicked.connect(self.transfer_old)
+            f.addRow("", old)
+        add_page(_tr('Advanced'), w)
+
+        self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
+        self.nav.setCurrentRow(0)
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def transfer_old(self):
+        from PySide6.QtWidgets import QMessageBox
+        from . import rebrand
+        if QMessageBox.question(self, _tr('Transfer'), _tr("Copy your old MineBox data into Igor's Box?\nNothing that already exists is overwritten, and the old data stays where it is.")) != QMessageBox.Yes:
+            return
+        try:
+            n = rebrand.merge_legacy()
+        except Exception as e:  # noqa: BLE001
+            return QMessageBox.warning(self, _tr('Transfer'), _tr('Transfer failed: {}').format(e))
+        QMessageBox.information(self, _tr('Transfer'), _tr("Copied {} item(s). Restart Igor's Box to see them.").format(n))
+
+    def accept(self):
+        s = self.s
+        vals = {
+            "theme": self.theme.currentData(), "accent": self.accent.currentData(), "ui_font_size": self.font_sp.value(),
+            "icon_size": self.icon.value(), "view": self.view.currentData(), "language": self.lang.currentData(),
+            "java_path": self.java.text().strip(), "auto_java": self.auto_java.isChecked(),
+            "min_mem": self.mn.value(), "max_mem": max(self.mx.value(), self.mn.value()), "jvm_args": self.jvm.text().strip(),
+            "win_w": self.gw.value(), "win_h": self.gh.value(), "fullscreen": self.full.isChecked(),
+            "game_args": self.gargs.text().strip(), "after_launch": self.after.currentData(),
+            "show_console": self.show_console.isChecked(), "confirm_quit_running": self.confirm_quit.isChecked(),
+            "http_proxy": self.proxy.text().strip(), "allow_log_upload": self.upload.isChecked(),
+            "check_updates": self.check_upd.isChecked(), "update_url": self.upd_url.text().strip(),
+            "editor_font_size": self.e_font.value(), "editor_tab_size": self.e_tab.value(),
+            "editor_suggest": self.e_sug.isChecked(), "editor_lint": self.e_lint.isChecked(),
+            "editor_autosave": self.e_auto.isChecked(),
+            "server_ram": self.sv_ram.value(), "server_port": self.sv_port.value(),
+            "server_auto_restart": self.sv_restart.isChecked(), "server_backup_keep": self.sv_keep.value(),
+            "server_backup_on_stop": self.sv_stop.isChecked(),
+            "close_to_tray": self.tray.isChecked(), "x11_mode": self.x11.isChecked(), "ms_client_id": self.cid.text().strip(),
+        }
+        for k, v in vals.items():
+            s[k] = v
+        s.save()
+        apply_proxy(s)
+        if hasattr(self.win, "apply_settings"):
+            self.win.apply_settings()
+        super().accept()
