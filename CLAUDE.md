@@ -1,7 +1,7 @@
 # Igor's Box (contains MineBox)
 
 App = Igor's Box; the Minecraft launcher part is called MineBox. Linux (Arch first) and Windows. The python package is still `minebox`. Python 3.12 + PySide6 + requests.
-Sections: Launcher, Datapack Editor, Server Manager, Apps (with Games as a sub-tab), Desper. Version in `minebox/__init__.py`.
+Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, Apps (with Games as a sub-tab), Calculators, Desper. Version in `minebox/__init__.py`.
 
 ## Language
 - The app UI source language is **English**; **Portuguese (Brasil)** is in `minebox/lang/pt.json` (English text is the key). Wrap every UI string in `_tr("...")` (`from .i18n import _tr`); f-strings become `_tr("... {}").format(x)`. Every new string needs a pt.json entry with the same `{}` placeholders (`python3 tests/check_i18n.py`). Language is chosen at start-up (`i18n.detect_language`: env IGORSBOX_LANG, saved setting, system locale), so module-level `_tr()` works. Never wrap NBT/JSON keys, state strings (`"starting"`), paths or commands.
@@ -146,3 +146,16 @@ Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps o
 ## 2.7.1
 - Seen with a real new key: it was refused everywhere, minutes later it worked everywhere except `mods/search` (403 from another server of theirs) -> `SearchClosed`. `mods/search/` (final slash) accepts the key
   but its cache ignores the query and returns somebody else's search: never use it.
+
+## 2.8.0
+- Page indexes in `ui.py`: 0 home, 1 launcher, 2 datapacks, 3 servers, 4 apps, 5 Desper, 6 resource packs, 7 calculators. New pages go at the end; the sidebar order is separate.
+- Logic without Qt: `modupdates` (Modrinth by sha1, then CurseForge by murmur2 fingerprint), `modprofiles` (`<instance>/mod-profiles.json`), `modhunt` (`<instance>/mod-hunt.json`, so a search survives a crash),
+  `dphistory` (`datapack-history/` in the data folder, 100 automatic versions at most), `dpmap`, `cleanup`, `calc` (tables from the 26.4 data), `rp`. Windows: `ui_mods`, `ui_dptools`, `ui_cleanup`, `ui_calc`, `ui_rp`.
+- Profiles: none comes ready-made, the user wants to create them. Automatic datapack versions stay off until turned on.
+- `cleanup.scan` must never offer worlds, mods, instances or settings. Nothing starts ticked; old backups are marked as impossible to recover.
+- The hunt replaces the crash window while it runs (`MainWindow.hunts`) and always puts the mods back when it is stopped.
+- CurseForge answers are never saved; only the fingerprints computed here are (`fingerprints.json` in the cache).
+- Resource packs: never ship or download Mojang files another way, `rp.game` reads the user's own jar and assets. `QtMultimedia` and `ffmpeg` are optional.
+- `QPlainTextEdit.setPlainText` clears the modified mark: tests must type with `insertPlainText` to see unsaved changes.
+- Icon lists need an icon on every row from the start (`setUniformItemSizes` measures the first one).
+- Tests: `tests/test_v28.py`, `tests/test_ui_v28.py` (`REAL=<folder of versions/26.4>` uses the real game files).

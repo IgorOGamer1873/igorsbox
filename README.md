@@ -154,3 +154,12 @@ GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang 
 ## 2.7.1
 - CurseForge: the window now says whether the key is missing, refused, or right but not accepted by CurseForge's search yet (that can happen with a new key). Before, it asked for a key even when there was one.
 - CurseForge: search for a number to find a project by its **Project ID** (shown on the mod's page). It works even while the search is closed.
+
+## 2.8.0
+- **Resource Pack Editor** (under Datapack Editor): change textures (with a small pixel editor), sounds and texts, give items a second look with their own `/give` command, check for mistakes,
+  install into an instance or export a `.zip`. The original files come from your own copy of Minecraft. Sounds that are not `.ogg` need `ffmpeg`.
+- **Calculators**: Nether coordinates, cheapest anvil order, experience, circles and spheres layer by layer, stacks and chests.
+- **Datapack history** (Tools, `Ctrl+Alt+H`): save versions by hand, or turn on automatic ones; see what changed and go back. **Datapack map** (`Ctrl+Alt+M`): who calls whom, unused and missing functions.
+- **Mod profiles** that you create, and **Find the guilty mod**, which tests half of the mods at a time. Do not open an important world during that search.
+- **Cleanup** (Launcher): shows what takes space and deletes only what you tick.
+- **Mod updates** also check CurseForge when there is a key in Settings. Fixed: an update with the same file name as the old one was not installed.

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QCompleter, QComboBox, Q
                                QStyle, QTabWidget, QTextBrowser, QTextEdit, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import _tr
-from . import cmdtree, completions, datapacks as dp, json_hints, paths, servers, sources, texttools as T
+from . import cmdtree, completions, datapacks as dp, dphistory, json_hints, paths, servers, sources, texttools as T
 from .core import DEFAULTS
 from .ui import EscDialog, TallRows, run_async, err_text
 
@@ -618,6 +618,7 @@ SHORTCUTS = [
         ("F6", _tr("Test in a temporary Minecraft server")),
         ("Ctrl+Alt+C", _tr("Colours: HEX for texts, number for leather armour")),
         ("Ctrl+Shift+F", _tr("Format JSON")), ("Ctrl+Shift+I", _tr("Install into a world")), ("Ctrl+Shift+E", _tr("Export as .zip")),
+        ("Ctrl+Alt+H", _tr("History: saved versions, compare and go back")), ("Ctrl+Alt+M", _tr("Map: who calls whom")),
         ("Ctrl+Shift+D", _tr("New datapack")), ("Ctrl+Shift+R", _tr("Show the datapack's folder")),
         ("Alt+1 … Alt+5", _tr("Create: recipe, loot table, advancement, item, boss")),
         ("F1", _tr("Show this help"))]),
@@ -833,6 +834,8 @@ class DatapackPage(QWidget):
         act(_tr('Format JSON'), SP.SP_FileDialogDetailedView, self.format_json, "Ctrl+Shift+F")
         act(_tr('Load / Tick'), SP.SP_BrowserReload, self.add_load_tick, "Ctrl+Shift+L",
             _tr("Add load.json and tick.json using this datapack's namespace"))
+        act(_tr('History'), SP.SP_FileDialogBack, self.open_history, "Ctrl+Alt+H", _tr('Saved versions of this datapack: compare and go back (Ctrl+Alt+H)'))
+        act(_tr('Datapack map'), SP.SP_FileDialogListView, self.open_map, "Ctrl+Alt+M", _tr('Who calls whom, what nobody uses and what is missing (Ctrl+Alt+M)'))
         act(_tr('Show Folder'), SP.SP_DirIcon, self.show_folder, "Ctrl+Shift+R")
         act(_tr('Help'), SP.SP_DialogHelpButton, self.show_help, "F1", _tr('Keyboard shortcuts and tips (F1)'))
         in_menu = None
@@ -960,6 +963,7 @@ class DatapackPage(QWidget):
     def close_pack(self):
         if not self.confirm_close():
             return False
+        self.history_auto(0)
         while self.tabs.count():
             self.tabs.removeTab(0)
         self.open_tabs.clear()
@@ -992,6 +996,7 @@ class DatapackPage(QWidget):
         self.open_file(path / "pack.mcmeta")
         self.win.settings["last_pack"] = str(path)
         self.win.settings.save()
+        self.history_auto(0)  # how it was before today's changes
         if dp.namespaces(path) and not dp.has_load_tick(path, self.fmt()):
             self.say(_tr('Tip: this datapack has no load/tick yet. Press Ctrl+Shift+L to add them.'), 9000)
 
@@ -1126,11 +1131,13 @@ class DatapackPage(QWidget):
     def save(self):
         tab = self.tabs.currentWidget()
         if tab and self.write_tab(tab):
+            self.history_auto()
             self.say(_tr('Saved {}').format(tab.path.name))
 
     def save_all(self):
         ok = all(self.write_tab(t) for t in self.tabs_list() if t.modified)
         if ok:
+            self.history_auto()
             self.say(_tr('Saved all files'))
         return ok
 
@@ -1157,8 +1164,8 @@ class DatapackPage(QWidget):
         tab = self.tabs.currentWidget()
         if not isinstance(tab, EditorTab):
             return self.problem.setText("")
-        if EDITOR["autosave"] and tab.modified:
-            self.write_tab(tab)
+        if EDITOR["autosave"] and tab.modified and self.write_tab(tab):
+            self.history_auto()
         text = tab.edit.toPlainText()
         if tab.mode == "json":
             err = dp.json_error(text)
@@ -1320,6 +1327,28 @@ class DatapackPage(QWidget):
             if isinstance(t, EditorTab):
                 t.edit.set_text_size(size)
         self.say(_tr('Text size: {}').format(size))
+
+    # --- history and map
+    def history_auto(self, minutes=None):
+        """A version by itself, only when the person turned that on."""
+        if self.root and self.win.settings["dp_history_auto"]:
+            try:
+                dphistory.auto(self.root, int(self.win.settings["dp_history_minutes"]) if minutes is None else minutes)
+            except OSError as e:
+                self.say(_tr('The history could not save a version: {}').format(err_text(e)))
+
+    def open_history(self):
+        if not self.root:
+            return self.say(_tr('Open a datapack first.'))
+        from .ui_dptools import HistoryDialog
+        HistoryDialog(self).exec()
+
+    def open_map(self):
+        if not self.root:
+            return self.say(_tr('Open a datapack first.'))
+        from .ui_dptools import MapDialog
+        self.map_window = MapDialog(self)
+        self.map_window.show()
 
     def open_search(self):
         if not self.root:

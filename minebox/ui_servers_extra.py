@@ -231,7 +231,7 @@ class ModsHolder(QWidget):
         if not srv or srv.kind == "vanilla":
             return
         folder = "plugins" if srv.kind == "paper" else "mods"
-        fake = SimpleNamespace(name=srv.name, mc=srv.mc, loader=srv.kind, game_dir=srv.dir)
+        fake = SimpleNamespace(name=srv.name, mc=srv.mc, loader=srv.kind, game_dir=srv.dir, busy=lambda: self.page.state_of(srv) != "stopped")
         self.tab = FilesTab(self.page.win, fake, "mods", folder)
         self.tab.btn_toggle.setText(_tr('Enable / disable'))
         self.lay.addWidget(self.tab)

@@ -1164,6 +1164,7 @@ class MainWindow(QMainWindow):
         self.settings, self.accounts = Settings(), accmod.Accounts()
         self.instances, self.consoles, self.servers, self.instance_windows = [], [], [], []
         self.tray, self.quitting, self.running = None, False, {}
+        self.hunts = {}  # instance id -> window that is looking for the guilty mod
         self.before_play = {}  # instance id -> world totals when the game started (for the diary)
         apply_proxy(self.settings)
         self.sync_editor_prefs()
@@ -1193,6 +1194,16 @@ class MainWindow(QMainWindow):
         self.nav_dp.setCheckable(True)
         self.nav_dp.setCursor(Qt.PointingHandCursor)
         self.nav_dp.clicked.connect(lambda: self.show_page(2))
+        self.nav_rp = QPushButton(T("Resource Pack Editor"))
+        self.nav_rp.setObjectName("navitem")
+        self.nav_rp.setCheckable(True)
+        self.nav_rp.setCursor(Qt.PointingHandCursor)
+        self.nav_rp.clicked.connect(lambda: self.show_page(6))
+        self.nav_calc = QPushButton(T("Calculators"))
+        self.nav_calc.setObjectName("navitem")
+        self.nav_calc.setCheckable(True)
+        self.nav_calc.setCursor(Qt.PointingHandCursor)
+        self.nav_calc.clicked.connect(lambda: self.show_page(7))
         self.nav_sv = QPushButton(T("Server Manager"))
         self.nav_sv.setObjectName("navitem")
         self.nav_sv.setCheckable(True)
@@ -1216,9 +1227,13 @@ class MainWindow(QMainWindow):
         sl.addSpacing(4)
         sl.addWidget(self.nav_dp)
         sl.addSpacing(4)
+        sl.addWidget(self.nav_rp)
+        sl.addSpacing(4)
         sl.addWidget(self.nav_sv)
         sl.addSpacing(4)
         sl.addWidget(self.nav_games)
+        sl.addSpacing(4)
+        sl.addWidget(self.nav_calc)
         sl.addSpacing(4)
         sl.addWidget(self.nav_desper)
         sl.addSpacing(10)
@@ -1252,6 +1267,7 @@ class MainWindow(QMainWindow):
         act(_tr('Versions'), SP.SP_ComputerIcon, self.open_versions)
         act(_tr('Transfer'), SP.SP_BrowserReload, self.open_transfer)
         act(_tr('Gallery'), SP.SP_FileDialogContentsView, self.open_gallery)
+        act(_tr('Cleanup'), SP.SP_DialogResetButton, self.open_cleanup)
         imp = QToolButton()
         imp.setText(_tr('Import'))
         imp.setIcon(st.standardIcon(SP.SP_ArrowDown))
@@ -1333,6 +1349,12 @@ class MainWindow(QMainWindow):
         from .ui_desper import DesperPage
         self.desper = DesperPage(self)
         self.pages.addWidget(self.desper)
+        from .ui_rp import ResourcePackPage
+        self.rp = ResourcePackPage(self)
+        self.pages.addWidget(self.rp)
+        from .ui_calc import CalcPage
+        self.calc = CalcPage(self)
+        self.pages.addWidget(self.calc)
         root.addWidget(self.pages, 1)
         self.setCentralWidget(central)
 
@@ -1362,6 +1384,10 @@ class MainWindow(QMainWindow):
         self.nav_sv.setChecked(i == 3)
         self.nav_games.setChecked(i == 4)
         self.nav_desper.setChecked(i == 5)
+        self.nav_rp.setChecked(i == 6)
+        self.nav_calc.setChecked(i == 7)
+        if i == 6:
+            self.rp.on_show()
         if i == 5:
             self.desper.on_show()
         else:
@@ -1402,6 +1428,8 @@ class MainWindow(QMainWindow):
             e.ignore()
         elif hasattr(self, "sv") and not self.sv.confirm_close():
             e.ignore()
+        elif hasattr(self, "rp") and not self.rp.confirm_close():
+            e.ignore()
         else:
             super().closeEvent(e)
 
@@ -1441,6 +1469,10 @@ class MainWindow(QMainWindow):
         from .ui_extras import GalleryDialog
         self.gallery = GalleryDialog(self)
         self.gallery.show()
+
+    def open_cleanup(self):
+        from .ui_cleanup import CleanupDialog
+        CleanupDialog(self).exec()
 
     def run_updater(self, f):
         from . import updates
@@ -1866,7 +1898,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(_tr('{} closed (code {})').format(inst.name, code), 8000)
             self.refresh()
             crash = gamelog.find_crash(inst.game_dir, started) if code != 0 else None
-            if code != 0:
+            if inst.id in self.hunts:
+                self.hunts[inst.id].game_closed(code)
+            elif code != 0:
                 CrashDialog(self, inst, code, crash).show()
 
         proc.readyReadStandardOutput.connect(on_out)

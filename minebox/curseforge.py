@@ -30,11 +30,20 @@ class SearchClosed(KeyProblem):
 
 
 def ask(key, path, **params):
+    return _call(S.get, key, path, params=params)
+
+
+def send(key, path, body):
+    """Questions with a list inside (POST). They change nothing on CurseForge."""
+    return _call(S.post, key, path, json=body)
+
+
+def _call(method, key, path, **what):
     if not key:
         raise KeyProblem(_tr("CurseForge needs an API key. Put yours in Settings."))
     try:
         # no redirects: the key must never travel to another address
-        r = S.get(f"{API}/{path}", params=params, headers={"x-api-key": key, "Accept": "application/json"}, timeout=20, allow_redirects=False)
+        r = method(f"{API}/{path}", headers={"x-api-key": key, "Accept": "application/json"}, timeout=20, allow_redirects=False, **what)
     except (UnicodeError, requests.exceptions.InvalidHeader):
         raise KeyProblem(_tr("CurseForge refused the key. Check it in Settings.")) from None
     if r.status_code in (401, 403):
@@ -43,7 +52,7 @@ def ask(key, path, **params):
     return r.json()
 
 
-def _types(loader, mc, ptype):
+def loader_types(loader, mc, ptype):
     """modLoaderType values to ask for, best first; [None] = do not filter."""
     if ptype != "mod" or loader not in LOADER:
         return [None]
@@ -54,10 +63,26 @@ def _filter(mc, t):
     return {"gameVersion": mc, **({"modLoaderType": t} if t else {})}
 
 
-def _hit(m):
+def page(m):
     url = (m.get("links") or {}).get("websiteUrl") or ""
+    return url if url.startswith("https://") else ""
+
+
+def safe_name(name):
+    """Only the name: a file can never be written outside its folder."""
+    name = Path(str(name).replace("\\", "/")).name
+    if not name or name in (".", ".."):
+        raise RuntimeError(_tr("CurseForge gave an unsafe download address."))
+    return name
+
+
+def sha1_of(f):
+    return next((h["value"] for h in f.get("hashes") or [] if h.get("algo") == 1), None)
+
+
+def _hit(m):
     return {"project_id": m["id"], "title": m["name"], "author": ", ".join(a["name"] for a in m.get("authors") or []) or "?",
-            "downloads": int(m.get("downloadCount") or 0), "description": m.get("summary") or "", "url": url if url.startswith("https://") else "",
+            "downloads": int(m.get("downloadCount") or 0), "description": m.get("summary") or "", "url": page(m),
             "blocked": m.get("allowModDistribution") is False}
 
 
@@ -86,7 +111,7 @@ def _search(key, query, mc, loader, ptype):
     cls = _class(loader, ptype)
     found, seen = [], set()
     lists = [ask(key, "mods/search", gameId=GAME, classId=cls, searchFilter=query, sortField=2 if query else 6, sortOrder="desc", pageSize=PAGE,
-                 **_filter(mc, t))["data"] for t in _types(loader, mc, ptype)]
+                 **_filter(mc, t))["data"] for t in loader_types(loader, mc, ptype)]
     for i in range(max(map(len, lists))):  # one from each list at a time keeps CurseForge's order
         for li in lists:
             if i < len(li) and li[i]["id"] not in seen:
@@ -95,7 +120,7 @@ def _search(key, query, mc, loader, ptype):
     return found
 
 
-def _when(f):
+def when(f):
     try:
         return datetime.fromisoformat(str(f.get("fileDate", "")).replace("Z", "+00:00")).timestamp()
     except ValueError:
@@ -104,11 +129,11 @@ def _when(f):
 
 def pick_file(key, pid, mc, loader, ptype):
     """The newest file that fits; releases before betas before alphas. None when there is none."""
-    for t in _types(loader, mc, ptype):
+    for t in loader_types(loader, mc, ptype):
         fs = [f for f in ask(key, f"mods/{int(pid)}/files", pageSize=50, **_filter(mc, t))["data"]
               if f.get("isAvailable", True) and not f.get("isServerPack") and mc in f.get("gameVersions", [mc])]
         if fs:
-            return min(fs, key=lambda f: (f.get("releaseType") or 3, -_when(f)))
+            return min(fs, key=lambda f: (f.get("releaseType") or 3, -when(f)))
     return None
 
 
@@ -134,7 +159,7 @@ def fetch(key, url, dest, sha1):
     return download(url, dest, sha1, headers={"x-api-key": key} if _ours(url) else None)
 
 
-def install(key, pid, mc, loader, ptype, game_dir, folder=None, page=""):
+def install(key, pid, mc, loader, ptype, game_dir, folder=None):
     """Install a project and what it requires. Returns {"files": [names], "manual": [(title, page)], "problems": [text]}.
     manual: the author only allows downloading on the site."""
     out, seen = {"files": [], "manual": [], "problems": []}, set()
@@ -154,11 +179,8 @@ def install(key, pid, mc, loader, ptype, game_dir, folder=None, page=""):
             base = info["url"].rstrip("/")
             out["manual"].append((info["title"], f"{base}/files/{f['id']}" if base else "https://www.curseforge.com/minecraft"))
         else:
-            name = Path(f["fileName"].replace("\\", "/")).name
-            if not name or name in (".", ".."):
-                raise RuntimeError(_tr("CurseForge gave an unsafe download address."))
-            sha = next((h["value"] for h in f.get("hashes") or [] if h.get("algo") == 1), None)
-            fetch(key, f["downloadUrl"], where / name, sha)
+            name = safe_name(f["fileName"])
+            fetch(key, f["downloadUrl"], where / name, sha1_of(f))
             out["files"].append(name)
         for d in (f.get("dependencies") or []) if ptype == "mod" else ():
             if d.get("relationType") == REQUIRED:

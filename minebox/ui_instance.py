@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QForm
                                QInputDialog, QHeaderView)
 
 from .i18n import _tr
-from . import gamelog, modfiles, modpacks, paths, sources, worldfiles
+from . import gamelog, modfiles, modpacks, modupdates, sources, worldfiles
 from .ui import EscDialog, ProgressDialog, run_async, err_text, ui_call
 from .ui_extras import DiaryTab, WorldBackupsDialog, explain_log
 from .ui_logview import LogView
@@ -121,9 +121,15 @@ class FilesTab(QWidget):
         row.addWidget(self.search)
         row.addWidget(self.btn_folder)
         lay.addLayout(row)
+        self.profiles = None
+        if kind == "mods" and hasattr(inst, "id"):  # the server page borrows this tab, and profiles belong to instances
+            from .ui_mods import ProfileBar
+            self.profiles = ProfileBar(self)
+            lay.addWidget(self.profiles)
         lay.addWidget(self.tree, 1)
         lay.addWidget(self.drop)
         lay.addWidget(self.status)
+        self.status.setWordWrap(True)
         if kind != "mods":
             self.btn_check.hide()
             self.btn_update.hide()
@@ -145,6 +151,8 @@ class FilesTab(QWidget):
         off = sum(1 for f in self.files if not f.enabled)
         self.status.setText(_tr('{} files').format(len(self.files)) + (_tr(', {} disabled').format(off) if off else ""))
         self.apply_filter()
+        if self.profiles:
+            self.profiles.refresh()
 
     def apply_filter(self, *_):
         t = self.search.text().lower()
@@ -225,47 +233,69 @@ class FilesTab(QWidget):
             lambda: QGuiApplication.clipboard().setText("\n".join(f.filename for f in self.selected())))
         m.exec(self.tree.mapToGlobal(pos))
 
-    # --- updates (Modrinth, by file hash)
+    # --- updates (Modrinth by file hash, then CurseForge for what Modrinth does not know)
     def check(self):
         self.btn_check.setEnabled(False)
-        self.status.setText(_tr('Checking Modrinth for updates…'))
+        self.status.setText(_tr('Checking for updates…'))
 
         def ok(res):
             self.btn_check.setEnabled(True)
-            self.updates = res
+            self.updates = res["updates"]
             for i in range(self.tree.topLevelItemCount()):
                 it = self.tree.topLevelItem(i)
-                u = res.get(Path(it.data(0, Qt.UserRole)))
+                u = self.updates.get(Path(it.data(0, Qt.UserRole)))
                 if u:
-                    it.setText(1, f"{it.text(1)} → {u[0].get('version_number', '?')}")
-            self.btn_update.setEnabled(bool(res))
-            self.status.setText(_tr('{} update(s) available').format(len(res)) if res else _tr('Everything is up to date (for mods Modrinth knows).'))
+                    it.setText(1, f"{it.text(1)} → {u.version}")
+                    self.tree.resizeColumnToContents(1)
+                    it.setToolTip(1, f"{'CurseForge' if u.site == 'curseforge' else 'Modrinth'}: {u.filename}")
+            self.btn_update.setEnabled(bool(self.updates))
+            text = _tr('{} update(s) available').format(len(self.updates)) if self.updates else _tr('Everything is up to date.')
+            if res["note"]:
+                text += "  " + res["note"]
+            elif res["unknown"]:
+                text += "  " + _tr('Not checked, nobody knows these files: {}.').format(", ".join(res["unknown"][:6]) + ("…" if len(res["unknown"]) > 6 else ""))
+            self.status.setText(text)
 
         def fail(e):
             self.btn_check.setEnabled(True)
             self.status.setText(_tr('Update check failed: ') + err_text(e))
 
-        run_async(modfiles.check_updates, ok, fail, list(self.files), self.inst.mc, self.inst.loader)
+        run_async(modupdates.check, ok, fail, list(self.files), self.inst.mc, self.inst.loader, self.win.settings["curseforge_key"])
 
     def update_all(self):
-        todo = []
-        for p, (_ver, f) in self.updates.items():
-            mf = next((x for x in self.files if x.path == p), None)
-            if mf:
-                todo.append((mf, f))
+        if hasattr(self.inst, "id"):
+            if self.win.is_running(self.inst.id):
+                return QMessageBox.information(self, _tr('Mods'), _tr('Close the game first.'))
+        elif self.inst.busy():
+            return QMessageBox.information(self, _tr('Mods'), _tr('Stop the server first.'))
+        todo = [(mf, self.updates[mf.path]) for mf in self.files if mf.path in self.updates]
+        by_hand = [(mf.name, u.page) for mf, u in todo if not u.url]
+        todo = [(mf, u) for mf, u in todo if u.url]
         self.btn_update.setEnabled(False)
         self.status.setText(_tr('Updating {} mod(s)…').format(len(todo)))
+        key = self.win.settings["curseforge_key"]
 
         def work():
-            for mf, f in todo:
-                modfiles.apply_update(mf, f)
+            bad = []
+            for mf, u in todo:  # one that fails keeps its old file and does not stop the others
+                name = mf.name
+                try:
+                    modupdates.apply(mf, u, key)
+                except Exception as e:  # noqa: BLE001
+                    bad.append(f"{name}: {err_text(e)}")
+            return bad
 
-        def ok(_):
+        def ok(bad):
             self.updates = {}
             self.reload()
-            self.status.setText(_tr('Updated.'))
+            self.status.setText(_tr('{} mod(s) updated.').format(len(todo) - len(bad)))
+            if bad:
+                QMessageBox.warning(self, _tr('Update all'), _tr('These could not be updated and stay as they were:') + "\n" + "\n".join(bad[:15]))
+            if by_hand and QMessageBox.question(self, _tr('Update all'), _tr('The authors of these only allow downloading on the CurseForge site:\n{}\n\nOpen their pages?').format("\n".join(n for n, _p in by_hand))) == QMessageBox.Yes:
+                for _n, page in by_hand[:10]:
+                    QDesktopServices.openUrl(QUrl(page))
 
-        run_async(work, ok, lambda e: self.status.setText(_tr('Update failed: ') + err_text(e)))
+        run_async(work, ok, lambda e: (self.btn_update.setEnabled(True), self.status.setText(_tr('Update failed: ') + err_text(e))))
 
 
 class WorldsTab(QWidget):

@@ -56,3 +56,21 @@ def get(url, params=None, headers=None, **k):
     if len(parts) == 3:
         return R(js={"data": FILES[int(parts[1])].get(p.get("modLoaderType"), [])})
     return R(js={"data": MODS[int(parts[1])]}) if int(parts[1]) in MODS else R(404)
+
+
+# --- questions with a list inside (2.8.0): update checks
+PRINTS, INDEX, BYID = {}, {}, {}  # fingerprint -> file; mod id -> latestFilesIndexes; file id -> file
+
+
+def post(url, json=None, headers=None, **k):
+    u, key = urlparse(url), (headers or {}).get("x-api-key")
+    LOG.append((u.hostname, u.path, dict(json or {}), key))
+    if key != KEY:
+        return R(403)
+    if u.path == "/v1/fingerprints/432":
+        return R(js={"data": {"exactMatches": [{"id": PRINTS[p]["modId"], "file": PRINTS[p]} for p in json["fingerprints"] if p in PRINTS]}})
+    if u.path == "/v1/mods":
+        return R(js={"data": [{**MODS[i], "latestFilesIndexes": INDEX.get(i, [])} for i in json["modIds"]]})
+    if u.path == "/v1/mods/files":
+        return R(js={"data": [BYID[i] for i in json["fileIds"] if i in BYID]})
+    return R(404)
