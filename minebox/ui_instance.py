@@ -716,7 +716,7 @@ class InstanceWindow(QDialog):
 
     def go(self, name):
         w = {"mods": self.mods, "resourcepacks": self.res, "shaderpacks": self.shaders, "worlds": self.worlds,
-             "log": self.logtab, "diary": self.diary, "settings": self.set}.get(name)
+             "log": self.logtab, "diary": self.diary, "screenshots": self.shots, "notes": self.notes, "settings": self.set}.get(name)
         if w is not None and self.tabs.indexOf(w) >= 0:
             self.tabs.setCurrentWidget(w)
 

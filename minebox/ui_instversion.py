@@ -26,10 +26,13 @@ class PickVersionDialog(NewInstanceDialog):
         super().__init__(parent)
         self.setWindowTitle(_tr("Change the version of “{}”").format(inst.name))
         self.touched = True  # never fills in the name
-        self.name.hide()
-        self.form.labelForField(self.name).hide()
-        self.form.insertRow(0, _tr("Now"), QLabel(label_of({"mc": inst.mc, "loader": inst.loader, "loader_version": inst.loader_version})))
+        self.easy.setRowVisible(self.name, False)
+        self.head.setText(_tr("Which version do you want to change to?"))
+        self.ok_btn.setText(_tr("Continue"))
+        self.easy.insertRow(0, _tr("Now"), QLabel(label_of({"mc": inst.mc, "loader": inst.loader, "loader_version": inst.loader_version})))
         self.loader.setCurrentIndex(max(0, self.loader.findData(inst.loader)))
+        if inst.loader not in self.easy_kind:  # Forge, NeoForge and Quilt live in the complete list
+            self.more.setChecked(True)
 
 
 class ConfirmChangeDialog(EscDialog):

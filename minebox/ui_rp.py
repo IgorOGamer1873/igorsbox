@@ -6,13 +6,14 @@ from pathlib import Path
 from PySide6.QtCore import QAbstractTableModel, QBuffer, QByteArray, QIODevice, QPoint, QRect, QSize, QSortFilterProxyModel, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon, QImage, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (QButtonGroup, QColorDialog, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
-                               QListView, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSpinBox, QSplitter, QStackedWidget, QStyle,
+                               QListView, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSpinBox, QSplitter, QStackedWidget,
                                QTableView, QTabWidget, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import _tr
-from . import paths, rp, sources
+from . import icons, paths, rp, sources
 from .ui import EscDialog, err_text, run_async
 from .ui_extras import buttons, run_job
+from .ui_shell import empty_page
 
 IMAGES = "(*.png *.jpg *.jpeg *.webp *.bmp *.gif)"
 SOUNDS = "(*.ogg *.mp3 *.wav *.flac *.m4a *.opus)"
@@ -934,7 +935,7 @@ class FileTab(QWidget):
                     key = "/".join(parts[:i + 1])
                     if key not in nodes:
                         it = QTreeWidgetItem([parts[i]])
-                        it.setIcon(0, self.style().standardIcon(QStyle.SP_FileIcon if i == len(parts) - 1 else QStyle.SP_DirIcon))
+                        it.setIcon(0, icons.icon("file-text" if i == len(parts) - 1 else "folder", "muted", 18))
                         it.setData(0, Qt.UserRole, n if i == len(parts) - 1 else "")
                         parent.addChild(it)
                         it.setExpanded(i < 3)
@@ -1031,47 +1032,32 @@ class ResourcePackPage(QWidget):
         lay.setSpacing(0)
         self.tb = QToolBar()
         self.tb.setMovable(False)
-        self.tb.setIconSize(QSize(26, 26))
+        self.tb.setIconSize(QSize(22, 22))
         self.tb.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        SP, st = QStyle.StandardPixmap, self.style()
         self.pack_acts = []
-        for entry in ((_tr("New pack"), SP.SP_FileDialogNewFolder, self.new_pack, False), (_tr("Open folder"), SP.SP_DirOpenIcon, self.open_dialog, False),
-                                     (_tr("Open .zip"), SP.SP_DialogOpenButton, self.open_zip, False), (_tr("From an instance"), SP.SP_DriveHDIcon, self.open_from_instance, False), None,
-                                     (_tr("New item look"), SP.SP_FileDialogListView, self.new_item, True), (_tr("Check"), SP.SP_DialogApplyButton, self.check_pack, True),
-                                     (_tr("Pack settings"), SP.SP_FileDialogInfoView, self.edit_pack, True), (_tr("Show Folder"), SP.SP_DirIcon, self.show_folder, True), None,
-                                     (_tr("Install"), SP.SP_DialogSaveButton, self.install, True), (_tr("Export .zip"), SP.SP_FileDialogContentsView, self.export, True)):
+        for entry in ((_tr("New pack"), "plus", self.new_pack, False), (_tr("Open folder"), "folder-open", self.open_dialog, False),
+                                     (_tr("Open .zip"), "file-archive", self.open_zip, False), (_tr("From an instance"), "gamepad-2", self.open_from_instance, False), None,
+                                     (_tr("New item look"), "wand-sparkles", self.new_item, True), (_tr("Check"), "circle-check", self.check_pack, True),
+                                     (_tr("Pack settings"), "settings-2", self.edit_pack, True), (_tr("Show Folder"), "folder", self.show_folder, True), None,
+                                     (_tr("Install"), "download", self.install, True), (_tr("Export .zip"), "upload", self.export, True)):
             if entry is None:
                 self.tb.addSeparator()
                 continue
             text, icon, fn, need = entry
-            a = self.tb.addAction(st.standardIcon(icon), text)
+            a = icons.put(self.tb.addAction(text), icon)
             a.triggered.connect(lambda _=False, fn=fn: fn())
             if need:
                 self.pack_acts.append(a)
         lay.addWidget(self.tb)
         self.stack = QStackedWidget()
         lay.addWidget(self.stack, 1)
-        empty = QWidget()
-        el = QVBoxLayout(empty)
-        el.setAlignment(Qt.AlignCenter)
-        el.setSpacing(12)
-        title = QLabel(_tr("Resource Pack Editor"))
-        title.setObjectName("hero")
-        sub = QLabel(_tr("Change textures, sounds and texts of the game, or give items a new look."))
-        sub.setObjectName("muted")
-        row = QHBoxLayout()
-        row.setAlignment(Qt.AlignCenter)
-        for text, fn, first in ((_tr("New resource pack"), self.new_pack, True), (_tr("Open folder"), self.open_dialog, False), (_tr("Open .zip"), self.open_zip, False)):
-            b = QPushButton(text)
-            b.setDefault(first)
-            b.clicked.connect(lambda _=False, fn=fn: fn())
-            row.addWidget(b)
-        self.recent = QPushButton("")
+        empty = empty_page("palette", _tr("Resource Pack Editor"), _tr("A resource pack changes how the game looks and sounds, without any mod. Paint a texture, swap a sound, rename an item, and send it to the game."),
+                           ((_tr("New resource pack"), "plus", self.new_pack), (_tr("Open folder"), "folder-open", self.open_dialog), (_tr("Open .zip"), "file-archive", self.open_zip), (_tr("From an instance"), "gamepad-2", self.open_from_instance)))
+        self.recent = icons.put(QPushButton(""), "history")
         self.recent.clicked.connect(lambda: self.open_pack(self.win.settings["last_respack"]))
-        for w in (title, sub):
-            el.addWidget(w, 0, Qt.AlignHCenter)
-        el.addLayout(row)
-        el.addWidget(self.recent, 0, Qt.AlignHCenter)
+        empty.layout().addWidget(self.recent, 0, Qt.AlignHCenter)
+        self.tb.setVisible(False)
+        self.stack.currentChanged.connect(lambda i: self.tb.setVisible(i == 1))
         self.stack.addWidget(empty)
         body = QWidget()
         bl = QVBoxLayout(body)

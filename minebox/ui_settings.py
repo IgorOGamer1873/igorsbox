@@ -43,13 +43,13 @@ class SettingsDialog(EscDialog):
         super().__init__(parent)
         self.s, self.win = settings, parent
         self.setWindowTitle(_tr('Settings'))
-        self.resize(780, 560)
+        self.resize(860, 600)
         s = settings
         lay = QVBoxLayout(self)
         body = QHBoxLayout()
         self.nav = QListWidget()
         self.nav.setObjectName("navlist")
-        self.nav.setFixedWidth(170)
+        self.nav.setFixedWidth(200)
         self.pages = QStackedWidget()
         body.addWidget(self.nav)
         body.addWidget(self.pages, 1)
@@ -67,14 +67,14 @@ class SettingsDialog(EscDialog):
         self.theme.setCurrentIndex(max(0, self.theme.findData(s["theme"])))
         self.accent = QComboBox()
         for k in theme.ACCENTS:
-            self.accent.addItem(k.capitalize(), k)
+            self.accent.addItem(i18n.T(k.capitalize()), k)
         self.accent.setCurrentIndex(max(0, self.accent.findData(s["accent"])))
         self.font_sp = _spin(8, 18, int(s["ui_font_size"]), 1, " pt")
         self.icon = _spin(32, 128, int(s["icon_size"]), 8, " px")
         self.lang = QComboBox()
         for k, v in i18n.LANGUAGES.items():
             self.lang.addItem(v, k)
-        self.lang.setCurrentIndex(max(0, self.lang.findData(s["language"])))
+        self.lang.setCurrentIndex(max(0, self.lang.findData(i18n.detect_language())))
         self.view = QComboBox()
         self.view.addItem(_tr('Grid'), "grid")
         self.view.addItem(_tr('List'), "list")

@@ -64,11 +64,13 @@ class LogView(QWidget):
         btn_clear = QPushButton(_tr('Clear'))
         btn_clear.clicked.connect(self.clear_all)
         row.addWidget(self.search, 1)
+        low = QHBoxLayout()
+        low.addWidget(self.count, 1)
         for w in (self.wrap, self.follow, btn_copy, btn_save, self.btn_up, btn_clear):
-            row.addWidget(w)
+            low.addWidget(w)
         lay.addLayout(row)
         lay.addWidget(self.view, 1)
-        lay.addWidget(self.count)
+        lay.addLayout(low)
         self.search.textChanged.connect(self.redraw)
 
     # --- data in

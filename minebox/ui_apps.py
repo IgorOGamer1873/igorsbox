@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGroupBox, QHB
 from .i18n import _tr
 from . import apps, paths, xembed
 from .ui import EscDialog, err_text, run_async
+from .ui_shell import scrolled
 from .ui_games import GamesPage, letter_icon
 
 MAX_LOG = 400_000
@@ -46,7 +47,7 @@ class AppsPage(QWidget):
         self.tabs = QTabWidget()
         self.tabs.addTab(self.build_apps_tab(), _tr('Apps'))
         self.tabs.addTab(self.games, _tr('Games'))
-        self.tabs.addTab(self.build_install_tab(), _tr('Install'))
+        self.tabs.addTab(scrolled(self.build_install_tab()), _tr('Install'))
         self.tabs.addTab(self.build_running_tab(), _tr('Running'))
         self.tabs.currentChanged.connect(self.tab_changed)
         title = QLabel(_tr('Apps'))

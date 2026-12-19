@@ -157,7 +157,7 @@ def keys():
 def other_pages():
     got = []; w.add_instance = lambda *a: got.append("instance")
     assert w.sv.findChildren(QShortcut) is not None
-    for a in w.sv.tb.actions():
+    for a in w.sv.acts.values():
         if a.shortcut().toString():
             a.triggered.disconnect(); a.triggered.connect(lambda _=0, k=a.shortcut().toString(): got.append("server " + k))
     w.activateWindow()

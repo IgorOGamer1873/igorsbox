@@ -5,18 +5,20 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QObject, QProcess, QSize, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QFont
+from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QInputDialog,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QStyle,
                                QMenu, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from . import datapacks as dpmod, java as javamod, paths, servers, sources
+from . import datapacks as dpmod, icons, java as javamod, paths, playit, servers, sources
 from .i18n import _tr
 from .core import Cancelled, Progress
 from .ui import EscDialog, ProgressDialog, TallRows, hide_console, run_async, ui_call, err_text
 from . import ui_serverpack
 from .ui_extras import DiaryTab
+from .ui_playit import Hub, PlayitTab
+from .ui_shell import empty_page, fill_menu, scrolled, tool
 from .ui_logview import LogView
 from .ui_servers_extra import BackupsTab, PlayersTab, ModsHolder, track_players
 
@@ -111,9 +113,10 @@ class NewServerDialog(EscDialog):
     def __init__(self, parent, used_ports):
         super().__init__(parent)
         self.setWindowTitle(_tr('New server'))
-        self.setMinimumWidth(540)
+        self.setMinimumWidth(80 + 540)
         self.used, self.data, self.versions, self.supported = set(used_ports), None, [], None
         self.form = QFormLayout(self)
+        self.form.setVerticalSpacing(10)
         self.name = QLineEdit(_tr('My server'))
         self.kind = QComboBox()
         for k, label in servers.KINDS.items():
@@ -136,21 +139,35 @@ class NewServerDialog(EscDialog):
         self.status = QLabel(_tr('Loading versions…'))
         self.status.setObjectName("muted")
         self.status.setWordWrap(True)
+        self.about = QLabel("")
+        self.about.setObjectName("muted")
+        self.about.setWordWrap(True)
+        self.net = QCheckBox(_tr("Friends on the internet can join (playit.gg)"))
+        self.more = icons.put(QPushButton(_tr("More options")), "chevron-right", "muted")
+        self.more.setFlat(True)
+        self.more.setCheckable(True)
+        self.more.setAutoDefault(False)
+        self.more.toggled.connect(self.show_more)
         self.form.addRow(_tr('Name'), self.name)
-        self.form.addRow(_tr('Software'), self.kind)
+        self.form.addRow(_tr('Type'), self.kind)
+        self.form.addRow("", self.about)
         self.form.addRow(_tr('Minecraft version'), self.mc)
+        self.form.addRow("", self.net)
+        self.form.addRow("", self.eula)
+        self.form.addRow("", link)
+        self.form.addRow("", self.more)
+        self.more.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
         self.form.addRow(_tr('Loader version'), self.loader)
         self.form.addRow(_tr('Port'), self.port)
         self.form.addRow(_tr('Memory'), self.ram)
-        self.form.addRow("", self.eula)
-        self.form.addRow("", link)
         self.form.addRow("", self.status)
+        self.show_more(False)
+        self.describe()
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Ok).setText(_tr("Create"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         self.form.addRow(bb)
-        self.loader.setVisible(False)
-        self.form.labelForField(self.loader).setVisible(False)
         self.kind.currentIndexChanged.connect(self.on_kind)
         self.mc.currentIndexChanged.connect(self.on_mc)
         run_async(sources.minecraft_versions, self.got_versions, self.show_error)
@@ -160,17 +177,30 @@ class NewServerDialog(EscDialog):
 
     def got_versions(self, versions):
         self.versions = [v["id"] for v in versions if v["type"] == "release"]
-        self.status.setText(_tr('{} Minecraft versions').format(len(self.versions)))
+        self.status.clear()
         self.on_kind()
+
+    def show_more(self, on):
+        icons.put(self.more, "chevron-down" if on else "chevron-right", "muted")
+        for w in (self.port, self.ram):
+            self.form.setRowVisible(w, on)
+        self.form.setRowVisible(self.loader, on and self.needs_loader())
+        self.adjustSize()
 
     def needs_loader(self):
         return self.kind.currentData() in ("fabric", "forge", "neoforge", "legacy-fabric")
 
+    def describe(self):
+        k = self.kind.currentData()
+        self.about.setText({"vanilla": _tr("The game as it is. Good for playing with a few friends."), "paper": _tr("Faster, and accepts plugins. Friends join with the normal game."),
+                            "fabric": _tr("With Fabric mods. Friends need the same mods."), "forge": _tr("With Forge mods. Friends need the same mods."),
+                            "neoforge": _tr("With NeoForge mods. Friends need the same mods.")}.get(k, _tr("With mods of old versions. Friends need the same mods.")))
+
     def on_kind(self, *_):
         k = self.kind.currentData()
         self.loader.clear()
-        self.loader.setVisible(self.needs_loader())
-        self.form.labelForField(self.loader).setVisible(self.needs_loader())
+        self.form.setRowVisible(self.loader, self.more.isChecked() and self.needs_loader())
+        self.describe()
         self.supported = None
         if k == "paper":
             self.status.setText(_tr('Loading Paper versions…'))
@@ -225,7 +255,7 @@ class NewServerDialog(EscDialog):
         if self.port.value() in self.used:
             return QMessageBox.warning(self, _tr('New server'), _tr('Another MineBox server already uses that port.'))
         self.data = {"name": name, "kind": k, "mc": mc, "loader_version": lv or "", "port": self.port.value(),
-                     "max_mem": self.ram.value(), "eula": self.eula.isChecked()}
+                     "max_mem": self.ram.value(), "eula": self.eula.isChecked(), "share": self.net.isChecked()}
         super().accept()
 
 
@@ -237,58 +267,35 @@ class ServerPage(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
+        self.hub = Hub(win)
         self.tb = QToolBar()
         self.tb.setMovable(False)
-        self.tb.setIconSize(QSize(26, 26))
+        self.tb.setIconSize(QSize(22, 22))
         self.tb.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        SP, st = QStyle.StandardPixmap, self.style()
+        self.acts = {}
 
-        self.mono = []
-
-        def act(text, icon, fn, keys=None):
-            a = self.tb.addAction(st.standardIcon(icon), text)
-            if icon in (SP.SP_MediaPlay, SP.SP_MediaStop):
-                self.mono.append((a, st.standardIcon(icon)))
+        def act(key, text, icon, fn, keys=None, tip=None, bar=False):
+            a = icons.put(self.tb.addAction(text) if bar else QAction(text, self), icon)
             a.triggered.connect(lambda _=False: fn())
             self.addAction(a)  # the shortcut works in the whole page, not only with the focus in the toolbar
+            a.setToolTip((tip or text) + (f" ({keys})" if keys else ""))
             if keys:
-                a.setToolTip(f"{text} ({keys})")
                 a.setShortcut(keys)
                 a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
+            self.acts[key] = a
 
-        act(_tr('New Server'), SP.SP_FileDialogNewFolder, self.new_server, "Ctrl+N")
-        act(_tr('Import Server'), SP.SP_DialogOpenButton, self.import_server)
-        self.tb.addWidget(self.menu_button(_tr('Modpack'), st.standardIcon(SP.SP_FileDialogContentsView), (
-            (_tr('Modpack for friends (.mrpack)…'), lambda: ui_serverpack.export_pack(self)),
-            (_tr('New server from a .mrpack…'), lambda: ui_serverpack.import_pack(self)))))
-        self.tb.addWidget(self.menu_button(_tr('Version'), st.standardIcon(SP.SP_ComputerIcon), (
-            (_tr('Change the Minecraft version…'), lambda: ui_serverpack.change_version(self)),
-            (_tr('Go back to a previous version…'), lambda: ui_serverpack.revert_version(self)))))
-        act(_tr('Start'), SP.SP_MediaPlay, self.start_server, "F5")
-        act(_tr('Stop'), SP.SP_MediaStop, self.stop_server, "Shift+F5")
-        act(_tr('Restart'), SP.SP_BrowserReload, self.restart_server)
-        self.tb.addSeparator()
-        act(_tr('Open Folder'), SP.SP_DirOpenIcon, self.open_folder)
-        act(_tr('Delete'), SP.SP_TrashIcon, self.delete_server)
+        act("new", _tr('New Server'), "plus", self.new_server, "Ctrl+N", _tr("Make a server that runs on this PC"), bar=True)
+        self.tb.addWidget(tool(_tr("Import"), "download", ((_tr('Server folder…'), "folder-open", self.import_server), (_tr('New server from a .mrpack…'), "package", lambda: ui_serverpack.import_pack(self))), self))
+        act("start", _tr('Start'), "play", self.start_server, "F5")
+        act("stop", _tr('Stop'), "square", self.stop_server, "Shift+F5")
+        act("restart", _tr('Restart'), "refresh-cw", self.restart_server)
+        act("folder", _tr('Open Folder'), "folder-open", self.open_folder)
         lay.addWidget(self.tb)
         self.stack = QStackedWidget()
         lay.addWidget(self.stack, 1)
-        # empty state
-        empty = QWidget()
-        el = QVBoxLayout(empty)
-        el.setAlignment(Qt.AlignCenter)
-        el.setSpacing(12)
-        title = QLabel(_tr('Server Manager'))
-        title.setObjectName("hero")
-        sub = QLabel(_tr('Create a Minecraft server and host it on this computer.'))
-        sub.setObjectName("muted")
-        new_btn = QPushButton(_tr('New server'))
-        new_btn.setDefault(True)
-        new_btn.clicked.connect(lambda: self.new_server())
-        el.addWidget(title, 0, Qt.AlignHCenter)
-        el.addWidget(sub, 0, Qt.AlignHCenter)
-        el.addWidget(new_btn, 0, Qt.AlignHCenter)
-        self.stack.addWidget(empty)
+        self.stack.addWidget(empty_page("server", _tr("Play with your friends"), _tr("A server is a world that many people can play at the same time. It runs on this PC, and Igor's Box downloads and sets up everything."),
+                                        ((_tr("New Server"), "plus", self.new_server), (_tr("Bring a server I already have"), "folder-open", self.import_server)),
+                                        (_tr("Create the server and press Start."), _tr("In the playit tab, get an address that works on the internet."), _tr("Send the address to your friends."))))
         # servers + details
         split = QSplitter()
         self.list = QListWidget()
@@ -296,11 +303,15 @@ class ServerPage(QWidget):
         self.list.setItemDelegate(TallRows(self.list))
         right = QWidget()
         rl = QVBoxLayout(right)
-        rl.setContentsMargins(8, 8, 8, 8)
+        rl.setContentsMargins(14, 12, 14, 10)
+        rl.setSpacing(8)
+        rl.addLayout(self.build_head())
         self.tabs = QTabWidget()
         self.tabs.addTab(self.build_console(), _tr('Console'))
-        self.tabs.addTab(self.build_settings(), _tr('Settings'))
-        self.tabs.addTab(self.build_datapacks(), _tr('Datapacks'))
+        self.playit = PlayitTab(self)
+        self.tabs.addTab(self.playit, "playit")
+        self.tabs.addTab(scrolled(self.build_settings()), _tr('Settings'))
+        self.tabs.addTab(scrolled(self.build_datapacks()), _tr('Datapacks'))
         self.backups, self.players, self.mods_holder = BackupsTab(self), PlayersTab(self), ModsHolder(self)
         self.tabs.addTab(self.players, _tr('Players'))
         self.tabs.addTab(self.mods_holder, _tr('Mods / Plugins'))
@@ -311,10 +322,12 @@ class ServerPage(QWidget):
         rl.addWidget(self.tabs)
         split.addWidget(self.list)
         split.addWidget(right)
-        self.list.setMinimumWidth(230)
+        self.list.setMinimumWidth(190)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         split.setStretchFactor(0, 0)
         split.setStretchFactor(1, 1)
-        split.setSizes([260, 760])
+        split.setHandleWidth(1)
+        split.setSizes([230, 790])
         self.stack.addWidget(split)
         self.list.currentRowChanged.connect(lambda _r: self.on_select())
         self.perf = QTimer(self)
@@ -323,17 +336,69 @@ class ServerPage(QWidget):
         self.perf.start()
         self.refresh()
 
-    def menu_button(self, text, icon, entries):
-        b, m = QToolButton(), QMenu(self)
-        b.setText(text)
-        b.setIcon(icon)
-        b.setIconSize(QSize(26, 26))
-        b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        b.setPopupMode(QToolButton.InstantPopup)
-        for label, fn in entries:
-            m.addAction(label).triggered.connect(lambda _=False, fn=fn: fn())
-        b.setMenu(m)
-        return b
+    def build_head(self):
+        """Name, state, the address to give to people, and the main buttons."""
+        box = QVBoxLayout()
+        box.setSpacing(4)
+        top = QHBoxLayout()
+        self.h_name, self.h_state = QLabel(""), QLabel("")
+        self.h_name.setObjectName("title")
+        self.h_state.setObjectName("pill")
+        self.b_start = icons.put(QPushButton(_tr("Start")), "play", "on_accent")
+        self.b_start.setDefault(True)
+        self.b_start.clicked.connect(lambda: self.stop_server() if self.is_up() else self.start_server())
+        self.b_restart = icons.put(QPushButton(_tr("Restart")), "refresh-cw")
+        self.b_restart.clicked.connect(lambda: self.restart_server())
+        more = icons.put(QPushButton(_tr("More")), "ellipsis")
+        more.setMenu(fill_menu(QMenu(self), (
+            (_tr('Open Folder'), "folder-open", self.open_folder), (_tr('Modpack for friends (.mrpack)…'), "package", lambda: ui_serverpack.export_pack(self)), None,
+            (_tr('Change the Minecraft version…'), "layers", lambda: ui_serverpack.change_version(self)), (_tr('Go back to a previous version…'), "rotate-ccw", lambda: ui_serverpack.revert_version(self)), None,
+            (_tr('Delete'), "trash-2", self.delete_server))))
+        for w in (self.h_name, self.h_state):
+            top.addWidget(w)
+        top.addStretch()
+        for w in (self.b_start, self.b_restart, more):
+            top.addWidget(w)
+        low = QHBoxLayout()
+        self.h_addr = QLabel("")
+        self.h_addr.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.b_addr = icons.put(QPushButton(""), "copy")
+        self.b_addr.clicked.connect(self.head_address)
+        low.addWidget(self.h_addr)
+        low.addWidget(self.b_addr)
+        low.addStretch()
+        box.addLayout(top)
+        box.addLayout(low)
+        self.hub.changed.connect(self.show_address)
+        return box
+
+    def is_up(self):
+        srv = self.current()
+        return bool(srv and self.state_of(srv) != "stopped")
+
+    def show_address(self):
+        srv = self.current()
+        if not srv:
+            return
+        a = self.hub.address(srv.id) if playit.shared(srv.id) else ""
+        if a:
+            self.h_addr.setText(_tr("Address for your friends: <b>{}</b>").format(a))
+        else:
+            self.h_addr.setText(_tr("On this network: <b>{}</b>").format(self.addresses(srv)[1]))
+        self.b_addr.setText(_tr("Copy") if a else _tr("Let friends join from the internet"))
+        icons.put(self.b_addr, "copy" if a else "globe")
+
+    def head_address(self):
+        srv = self.current()
+        if srv and playit.shared(srv.id) and self.hub.address(srv.id):
+            self.playit.copy(self.hub.address(srv.id))
+        elif srv:
+            self.open_playit()
+
+    def open_playit(self):
+        if not self.servers:
+            return self.say(_tr("Create a server first."))
+        self.tabs.setCurrentWidget(self.playit)
 
     def diary_source(self):
         srv = self.current()
@@ -424,11 +489,6 @@ class ServerPage(QWidget):
         return w
 
     # ---------- state ----------
-    def tint(self, color):
-        from .ui import mono_icon
-        for a, ic in self.mono:
-            a.setIcon(mono_icon(ic, color))
-
     def say(self, text, ms=6000):
         self.win.statusBar().showMessage(text, ms)
 
@@ -483,6 +543,7 @@ class ServerPage(QWidget):
         self.backups.set_server(srv)
         self.players.set_server(srv)
         self.mods_holder.set_server(srv)
+        self.playit.set_server(srv)
         if self.diary.isVisible():
             self.diary.reload()
 
@@ -497,6 +558,19 @@ class ServerPage(QWidget):
             if r.online:
                 txt += _tr('   ·   players: {}').format(len(r.online))
         self.state_label.setText(txt)
+        state, up = self.state_of(srv), self.state_of(srv) != "stopped"
+        self.h_name.setText(srv.name)
+        self.h_state.setText(names[state])
+        self.h_state.setProperty("state", {"running": "on", "stopped": ""}.get(state, "wait"))
+        self.h_state.style().unpolish(self.h_state)
+        self.h_state.style().polish(self.h_state)
+        icons.put(self.b_start, "square" if up else "play", "on_accent")
+        self.b_start.setText(_tr("Stop") if up else _tr("Start"))
+        self.b_start.setEnabled(state != "stopping")
+        self.b_restart.setVisible(up)
+        for k, on in (("start", not up), ("stop", up), ("restart", up)):
+            self.acts[k].setVisible(on)
+        self.show_address()
 
     def on_output(self, sid, line):
         cur = self.current()
@@ -505,6 +579,10 @@ class ServerPage(QWidget):
 
     def on_state(self):
         self.update_items()
+        for sid, r in self.runners.items():
+            if not r.running():
+                self.hub.server_stopped(sid)
+        self.playit.sync()
         cur = self.current()
         if cur:
             self.show_state(cur)
@@ -538,6 +616,12 @@ class ServerPage(QWidget):
             dlg.accept()
             self.refresh(select=srv.id)
             self.say(_tr('Server “{}” is ready. Press Start.').format(srv.name), 9000)
+            if data["share"]:
+                self.tabs.setCurrentWidget(self.playit)
+                if self.hub.connected():
+                    self.hub.share(srv, True, False)
+                else:
+                    self.playit.connect_now()
 
         def fail(e):
             dlg.accept()
@@ -598,6 +682,7 @@ class ServerPage(QWidget):
         r.srv = srv
         r.add("")
         r.launch(srv.command(java))
+        self.hub.server_started(srv)
         self.tabs.setCurrentIndex(0)
 
     def stop_server(self):
@@ -642,8 +727,12 @@ class ServerPage(QWidget):
         r = self.runner(srv)
         if srv.id in self.busy or (r and r.running()):
             return QMessageBox.information(self, _tr('Delete server'), _tr('Stop the server first.'))
-        if QMessageBox.question(self, _tr('Delete server'), _tr('Delete “{}” with its world and all files? This cannot be undone.').format(srv.name)) == QMessageBox.Yes:
+        if QMessageBox.question(self, _tr('Delete server'), _tr('Delete “{}” with its world and all files? This cannot be undone.').format(srv.name) + (
+                "\n\n" + _tr("Its playit address is deleted too.") if playit.links().get(srv.id, {}).get("tunnel") else "")) == QMessageBox.Yes:
             self.runners.pop(srv.id, None)
+            tid = playit.drop_server(srv.id)
+            if tid and self.hub.connected():  # the address led to a server that no longer exists
+                run_async(lambda: playit.delete(tid), lambda _r: self.hub.load(), lambda _e: self.hub.load())
             srv.delete()
             self.refresh()
 
@@ -703,6 +792,7 @@ class ServerPage(QWidget):
             return False
         live = [r for r in self.runners.values() if r.running()]
         if not live:
+            self.hub.shut_down()
             return True
         n = len(live)
         if QMessageBox.question(self, _tr('Servers running'), (_tr("{} server is still running. Stop it and quit?") if n == 1 else _tr("{} servers are still running. Stop them and quit?")).format(n)) != QMessageBox.Yes:
@@ -712,6 +802,7 @@ class ServerPage(QWidget):
         for r in live:
             if not r.proc.waitForFinished(30000):
                 r.force_kill()
+        self.hub.shut_down()
         return True
 
     # ---------- settings / info ----------
@@ -746,6 +837,8 @@ class ServerPage(QWidget):
         srv.port, srv.max_mem = self.f_port.value(), self.f_max.value()
         srv.min_mem, srv.java_path = min(self.f_min.value(), srv.max_mem), self.f_java.text().strip()
         srv.save()
+        if self.hub.connected() and playit.shared(srv.id):
+            self.hub.fix(srv)  # the address follows the port
         self.refresh(select=srv.id)
         r = self.runner(srv)
         self.say(_tr('Settings saved.') + (_tr(' Restart the server to apply them.') if r and r.running() else ""))
@@ -757,7 +850,7 @@ class ServerPage(QWidget):
         local, lan = self.addresses(srv)
         loader = f" ({srv.loader_version})" if srv.loader_version else ""
         self.info.setText(
-            _tr('<h3>{}</h3><p>{} {}{}<br>Folder: {}</p><p>On this computer, join with <b>{}</b><br>On your home network (same Wi-Fi), join with <b>{}</b></p><p>Friends on the internet need your router to forward TCP port {} to this computer, or a tunnel service. MineBox does not set that up for you.</p>').format(srv.name, servers.KINDS[srv.kind], srv.mc, loader, srv.dir, local, lan, srv.port))
+            _tr('<h3>{}</h3><p>{} {}{}<br>Folder: {}</p><p>On this computer, join with <b>{}</b><br>On your home network (same Wi-Fi), join with <b>{}</b></p><p>For friends on the internet, open the <b>playit</b> tab: it gives you an address with nothing to set up. Who prefers it can forward TCP port {} on the router instead.</p>').format(srv.name, servers.KINDS[srv.kind], srv.mc, loader, srv.dir, local, lan, srv.port))
 
     def copy_address(self, lan):
         srv = self.current()

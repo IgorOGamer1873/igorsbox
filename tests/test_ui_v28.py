@@ -79,7 +79,7 @@ def toolbar():
     hidden = [a.text() for a in w.tb.actions() if a.isVisible() and not a.isSeparator() and w.tb.widgetForAction(a) and not w.tb.widgetForAction(a).isVisible()]
     print("      hidden in the toolbar at the default size:", hidden)
     for i, nav in ((6, w.nav_rp), (7, w.nav_calc), (2, w.nav_dp)): nav.click(); assert w.pages.currentIndex() == i and nav.isChecked()
-    assert w.nav_dp.y() < w.nav_rp.y() < w.nav_sv.y()
+    assert w.nav_sv.y() < w.nav_dp.y() < w.nav_rp.y() < w.nav_calc.y()
 
 
 def profiles():

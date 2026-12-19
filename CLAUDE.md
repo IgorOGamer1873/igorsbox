@@ -13,12 +13,13 @@ Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, Apps 
   `ui_datapacks.py` + `ui_dpextra.py`, `ui_servers.py` + `ui_servers_extra.py`, and logic modules without Qt
   (`core, instances, installer, sources, modrinth, modfiles, worldfiles, gamelog, modpacks, servers, datapacks, cmdtree, ...`).
 - `theme.py` builds colours and the style sheet (dark/light + accent). `core.py` has the settings defaults (`DEFAULTS`).
+- Interface pieces: `icons.py` (all icons), `ui_shell.py` (tiles, empty screens, search), `ui_home.py`, `ui_play.py` (panel of the selected instance), `ui_playit.py`.
 - Packaging: `PKGBUILD` (Arch), `install.sh`/`update.sh`/`uninstall.sh` (user install), Windows scripts live in `windows/`. `tools/make_release.sh` builds both packages from the last commit into `dist/`.
 - User data is outside the program folder: `~/.local/share/igorsbox`, `~/.config/igorsbox` (old name `minebox` is migrated by `rebrand.py`). Updates must never touch it.
   If the on-disk layout changes, bump `DATA_VERSION` and add a step in `migrate.py`.
 
 ## Hard rules
-- Do NOT automate the playit tunnel (or UPnP) unless it is 100% certain to work. If unsure, do not try.
+- playit: integrated in 3.0.0 at the user's explicit request (see `## 3.0.0`). Do NOT automate UPnP or router port forwarding unless it is 100% certain to work.
 - Microsoft login uses the normal Microsoft account flow (like Prism). Never hard-code an Azure client secret.
 - Upload of logs (mclo.gs) only after asking the user. The server EULA is accepted only after the user agrees.
 - No destructive deletion without a confirmation dialog.
@@ -159,3 +160,15 @@ Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps o
 - `QPlainTextEdit.setPlainText` clears the modified mark: tests must type with `insertPlainText` to see unsaved changes.
 - Icon lists need an icon on every row from the start (`setUniformItemSizes` measures the first one).
 - Tests: `tests/test_v28.py`, `tests/test_ui_v28.py` (`REAL=<folder of versions/26.4>` uses the real game files).
+
+## 3.0.0
+New interface (a friend of the user "understood nothing" of the old one) and playit.gg.
+- **Design rules**: one main (red, `setDefault(True)`) button per screen; plain words first, jargon behind "More options"; empty screens use `ui_shell.empty_page` (what it is + next step); actions that need a selection live in the panel/header of the thing selected, not in the toolbar. Muted text = `setObjectName("muted")`.
+- **Icons**: only `icons.put(widget_or_action, "lucide-name")` / `icons.label` (Lucide, ISC, SVGs in `assets/icons`); they are repainted when the theme changes. Never `standardIcon` or emoji. A new icon = a new SVG in that folder. `icons.put` on a QPushButton needs the text first (it adds the gap).
+- **Sidebar** (`MainWindow.build_sidebar`): groups Play / Create / Tools; `nav_pages` maps page number → button. Page numbers did not change. Home (0) shows 3 first steps until a game was played, then "Continue playing".
+- **Ctrl+K** (`ui_shell.entries`): every new page, tool or settings page must be added there, with search words.
+- `NewInstanceDialog` has an easy part (`self.easy`, `easy_mc`) mirrored from the complete list (`self.tree`), which stays the source of truth; `PickVersionDialog` inherits it. `NewServerDialog` hides port, memory and loader version.
+- Server page: buttons in the header (`build_head`); shortcuts live in `acts` (QActions added to the page, hidden when they make no sense).
+- **playit** (`playit.py` logic, `ui_playit.py` `Hub` + `PlayitTab`): we are a client of the person's own account, NOT a partner; never bundle the program or claim affiliation (playit.gg/terms). Flow: claim code → the person approves in the browser → secret key in `DATA/playit` (0600, sent only in the `Agent-Key` header, never logged). The official agent 2.1.1 is downloaded from playit's GitHub release with a pinned sha256 (`FILES`); to update it change VERSION + hashes and re-test the protocol (`IPC = 3`, JSON lines over stdin/stdout). One program for all shared servers: starts with the first, ends with the last or with the app (closing stdin ends it). Sharing is off by default for each server. NEVER touch a playit installed by the system (`/etc/playit`, the service).
+- Tests: `tests/playit_fake.py` (imitation of the API and of the program), `tests/test_playit.py` (`AGENT=1` downloads the real program and talks to it), `tests/test_ui_v30.py`.
+- Untested: a real approval/tunnel with a real account (needs the user), real Windows. If playit refuses creating tunnels with this kind of key, the error is shown and the person can create the address on playit.gg; `ensure` then finds it by its port.

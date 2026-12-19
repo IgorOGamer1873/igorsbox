@@ -1,6 +1,6 @@
 # Igor's Box
 
-Minecraft Java toolbox for Linux and Windows (Python + PySide6). Sections: Launcher, Datapack Editor, Server Manager, Apps, Desper.
+Minecraft Java toolbox for Linux and Windows (Python + PySide6). Sections: Launcher, Servers, Datapacks, Resource Packs, Calculators, Apps, Desper.
 
 Site: https://igorogamer1873.github.io/igorsbox/
 
@@ -42,8 +42,8 @@ and JSON files (advancements, recipes, loot tables, tags) get suggestions too.
 ## Server Manager
 Create Vanilla, Paper, Fabric, Forge or NeoForge servers, start/stop them with a live console, edit common settings and host
 them on this computer. Datapacks from the Datapack Editor can be installed straight into a server's world (with an optional
-/reload when it is running). Servers live in `~/.local/share/igorsbox/servers`. Players outside your network need port forwarding
-on your router or a tunnel service: MineBox does not set that up.
+/reload when it is running). Servers live in `~/.local/share/igorsbox/servers`. For players outside your network, the *playit*
+tab gives the server a public address (see 3.0.0).
 
 ## New in 1.5
 - **Instance window** (select an instance and press *Manage*, or right-click > Manage…): tabs for Mods, Resource packs,
@@ -163,3 +163,11 @@ GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang 
 - **Mod profiles** that you create, and **Find the guilty mod**, which tests half of the mods at a time. Do not open an important world during that search.
 - **Cleanup** (Launcher): shows what takes space and deletes only what you tick.
 - **Mod updates** also check CurseForge when there is a key in Settings. Fixed: an update with the same file name as the old one was not installed.
+
+## 3.0.0
+- **New interface:** a Home that shows the first steps and then what you were playing, a side menu in groups, one family of icons, screens that explain what to do when they are empty, and short forms with the rest under *More options*.
+- **Search everything with `Ctrl+K`:** pages, instances, worlds, servers, calculators and settings.
+- **Launcher:** click an instance to see its panel with Play, Mods, Worlds, Screenshots and more. A frozen game can be closed there.
+- **playit.gg in the Server Manager:** connect once in the browser, and each server you share gets an address that works on the internet. It turns on and off with the server. The *playit* tab shows the address, connections, traffic, log and all addresses of the PC.
+  Igor's Box downloads the official playit program (checked by sha256) the first time. playit.gg is a service of another company, with its own [terms](https://playit.gg/terms); Igor's Box is not affiliated with it.
+- Icons by [Lucide](https://lucide.dev) (ISC licence, in `minebox/assets/icons/LICENSE`).

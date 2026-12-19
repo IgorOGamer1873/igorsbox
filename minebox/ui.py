@@ -7,13 +7,12 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QObject, Signal, Slot, QSize, QProcess, QTimer, QUrl
 from PySide6.QtGui import QKeySequence, QShortcut, QIcon, QImage, QPixmap, QPainter, QColor, QPalette, QDesktopServices, QFont
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QTextBrowser, QStyledItemDelegate,
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame,
     QHBoxLayout, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QMenu,
     QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
-    QStyle, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QInputDialog, QScrollArea, QSystemTrayIcon,
+    QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QInputDialog, QScrollArea, QSystemTrayIcon,
 )
 import dataclasses
 
@@ -24,36 +23,12 @@ from . import java as javamod
 from .skin3d import SkinView3D
 from .core import Settings, Progress, Cancelled, apply_proxy
 from .i18n import T
-from . import diary, gamelog, modpacks, worldbackups, worldfiles
+from . import diary, gamelog, icons, modpacks, worldbackups, worldfiles
 from .instances import Instance, list_instances
 
 LOGO = Path(__file__).parent / "assets" / "igorsbox.svg"
 ACCENT = "#e5383b"  # default accent; the real one comes from Settings (see apply_theme)
 LOADER_COLORS = {"fabric": "#c2a36b", "forge": "#5a78b5", "neoforge": "#e07b39", "quilt": "#9b6bd1", "legacy-fabric": "#8a7a5c"}
-
-
-def legacy_qss(c):
-    """Object-name based styles used by the home page, sidebar and dialogs."""
-    return f"""
-#sidebar {{ background:{c['panel']}; border-right:1px solid {c['border']}; }}
-#brandbtn {{ background:transparent; border:none; text-align:left; font-size:21px; font-weight:700; color:{c['text']}; padding:4px; }}
-#brandbtn:hover {{ background:{c['hover']}; border-radius:8px; }}
-#navitem {{ text-align:left; background:transparent; border:1px solid transparent; border-radius:8px; padding:9px 12px; color:{c['text']}; font-weight:600; }}
-#navitem:hover {{ background:{c['hover']}; }}
-#navitem:checked {{ background:{c['accent_soft']}; border:1px solid {c['accent']}; color:{c['text']}; }}
-#hero {{ font-size:30px; font-weight:700; color:{c['text']}; }}
-#card {{ background:{c['card']}; border:1px solid {c['border']}; border-radius:12px; }}
-#muted {{ color:{c['muted']}; font-style:italic; }}
-#code {{ font-size:30px; font-weight:700; color:{c['accent']}; letter-spacing:4px; }}
-QListWidget#instances {{ border:none; border-radius:0; background:{c['bg']}; }}
-QListWidget#instances::item {{ border-radius:8px; padding:6px; }}
-QPushButton:default {{ background:{c['accent']}; color:{c['on_accent']}; font-weight:600; border:none; }}
-QPushButton:flat {{ background:transparent; border:none; color:{c['muted']}; }}
-QPushButton:flat:hover {{ color:{c['accent']}; }}
-QStatusBar {{ background:{c['panel']}; color:{c['muted']}; }}
-QSplitter::handle {{ background:{c['border']}; }}
-QToolButton::menu-indicator {{ image:none; }}
-"""
 
 
 def apply_theme(app, settings=None):
@@ -72,7 +47,8 @@ def apply_theme(app, settings=None):
                       (QPalette.Link, c["accent"])):
         p.setColor(role, QColor(col))
     app.setPalette(p)
-    app.setStyleSheet(theme.qss(c, size) + legacy_qss(c))
+    icons.retint(c)
+    app.setStyleSheet(theme.qss(c, size))
 
 
 # ---------- thread -> UI bridge ----------
@@ -138,16 +114,6 @@ def instance_icon(loader, custom=""):
         f.setPixelSize(13)
         p.setFont(f)
         p.drawText(40, 40, 22, 22, Qt.AlignCenter, loader[0].upper())
-    p.end()
-    return QIcon(pm)
-
-
-def mono_icon(icon, color, size=26):
-    """Recolour a one-colour standard icon so it stays visible on dark and light themes."""
-    pm = icon.pixmap(size, size)
-    p = QPainter(pm)
-    p.setCompositionMode(QPainter.CompositionMode_SourceIn)
-    p.fillRect(pm.rect(), QColor(color))
     p.end()
     return QIcon(pm)
 
@@ -236,21 +202,53 @@ class ConsoleWindow(QWidget):
 
 
 class NewInstanceDialog(EscDialog):
-    def __init__(self, parent):
+    """Two questions (with mods? which version?); everything else waits behind "More options"."""
+
+    def __init__(self, parent, mods=False):
         super().__init__(parent)
+        from .ui_shell import Tile
         self.setWindowTitle(_tr('New Instance'))
-        self.resize(760, 560)
+        self.resize(640, 380)
         self.data = None
         self.versions, self.supported, self.touched = [], None, False
-        lay = QVBoxLayout(self)
-        form = self.form = QFormLayout()
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(20, 16, 20, 16)
+        outer.setSpacing(12)
+        self.head = QLabel(_tr("What do you want to play?"))
+        self.head.setObjectName("title")
+        outer.addWidget(self.head)
+        kinds = QHBoxLayout()
+        self.easy_kind = {"vanilla": Tile("box", _tr("Normal Minecraft"), _tr("The game as it is, with nothing added."), checkable=True),
+                          "fabric": Tile("puzzle", _tr("Minecraft with mods"), _tr("Uses Fabric, which is light and has most of the new mods."), checkable=True)}
+        for k, t in self.easy_kind.items():
+            t.clicked.connect(lambda _=False, k=k: (self.loader.setCurrentIndex(self.loader.findData(k)), self.mark_kind()))
+            kinds.addWidget(t)
+        outer.addLayout(kinds)
+        easy = QFormLayout()
         self.name = QLineEdit()
+        self.easy_mc = QComboBox()
+        self.easy_mc.setMaxVisibleItems(16)
+        self.easy_mc.activated.connect(self.easy_version)
+        easy.addRow(_tr("Minecraft version"), self.easy_mc)
+        easy.addRow(_tr("Name"), self.name)
+        self.easy = easy
+        outer.addLayout(easy)
+        self.more = icons.put(QPushButton(_tr("More options")), "chevron-right", "muted")
+        self.more.setFlat(True)
+        self.more.setCheckable(True)
+        self.more.setAutoDefault(False)
+        self.more.setToolTip(_tr("Forge, NeoForge, Quilt, snapshots and very old versions"))
+        self.more.toggled.connect(self.show_more)
+        outer.addWidget(self.more, 0, Qt.AlignLeft)
+        self.advanced = QWidget()
+        lay = QVBoxLayout(self.advanced)
+        lay.setContentsMargins(0, 0, 0, 0)
+        form = self.form = QFormLayout()
         self.name.textEdited.connect(lambda _: setattr(self, "touched", True))
         self.loader = QComboBox()
         for k, label in sources.LOADERS.items():
             self.loader.addItem(label, k)
         self.lver = QComboBox()
-        form.addRow(_tr('Name'), self.name)
         form.addRow(_tr('Mod loader'), self.loader)
         form.addRow(_tr('Loader version'), self.lver)
         lay.addLayout(form)
@@ -283,17 +281,51 @@ class NewInstanceDialog(EscDialog):
         self.tree.setColumnWidth(0, 220)
         self.tree.currentItemChanged.connect(self.on_select)
         lay.addWidget(self.tree, 1)
+        outer.addWidget(self.advanced, 1)
+        self.advanced.hide()
         self.status = QLabel(_tr('Loading versions…'))
         self.status.setObjectName("muted")
-        lay.addWidget(self.status)
+        self.status.setWordWrap(True)
+        outer.addWidget(self.status)
+        outer.addStretch()
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.ok_btn = bb.button(QDialogButtonBox.Ok)
+        self.ok_btn.setText(_tr("Create"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
+        outer.addWidget(bb)
         self.loader.currentIndexChanged.connect(self.on_loader)
         self.lver.setVisible(False)
         form.labelForField(self.lver).setVisible(False)
+        self.easy_kind["vanilla"].setChecked(True)
+        if mods:
+            self.loader.setCurrentIndex(self.loader.findData("fabric"))
         run_async(sources.minecraft_versions, self._got, self._err)
+
+    def mark_kind(self):
+        for key, t in self.easy_kind.items():
+            t.setChecked(key == self.loader.currentData())
+
+    def show_more(self, on):
+        icons.put(self.more, "chevron-down" if on else "chevron-right", "muted")
+        self.advanced.setVisible(on)
+        if self.versions:
+            self.status.setText(self.count if on else "")
+        self.easy.setRowVisible(self.easy_mc, not on)  # the big list replaces it
+        self.resize(760 if on else 640, 680 if on else 380)
+
+    def easy_version(self, _i):
+        for n in range(self.tree.topLevelItemCount()):
+            if self.tree.topLevelItem(n).data(0, Qt.UserRole) == self.easy_mc.currentText():
+                return self.tree.setCurrentItem(self.tree.topLevelItem(n))
+
+    def sync_easy(self):
+        """The short list mirrors the big one."""
+        cur = self.tree.currentItem()
+        ids = [self.tree.topLevelItem(n).data(0, Qt.UserRole) for n in range(self.tree.topLevelItemCount())]
+        self.easy_mc.clear()
+        self.easy_mc.addItems(ids)
+        self.easy_mc.setCurrentIndex(ids.index(cur.data(0, Qt.UserRole)) if cur else -1)
 
     def _got(self, v):
         self.versions = v
@@ -302,7 +334,8 @@ class NewInstanceDialog(EscDialog):
         for name, st in sources.STATUS.items():
             if st != "ok":
                 msg += _tr('   ⚠ {} failed: {}').format(name, st[:90])
-        self.status.setText(msg)
+        self.count = msg
+        self.status.setText(msg if self.more.isChecked() else "")
         self.fill()
 
     def _err(self, e):
@@ -310,6 +343,7 @@ class NewInstanceDialog(EscDialog):
 
     def on_loader(self):
         k = self.loader.currentData()
+        self.mark_kind()
         self.lver.clear()
         self.lver.setVisible(k != "vanilla")
         self.form.labelForField(self.lver).setVisible(k != "vanilla")
@@ -322,6 +356,7 @@ class NewInstanceDialog(EscDialog):
         def done(sup, k=k):
             if self.loader.currentData() == k:
                 self.supported = sup
+                self.status.clear()
                 self.fill()
 
         run_async(sources.supported_mc, done, self._err, k)
@@ -341,7 +376,7 @@ class NewInstanceDialog(EscDialog):
                 continue
             if self.supported is not None and v["id"] not in self.supported:
                 continue
-            it = QTreeWidgetItem([v["id"], v["time"][:10], v["type"].replace("_", " "), v["source"]])
+            it = QTreeWidgetItem([v["id"], v["time"][:10], T({"release": "Full version", "snapshot": "Snapshot", "old_snapshot": "Old snapshot", "old_beta": "Beta", "old_alpha": "Alpha", "experiment": "Experiment"}.get(v["type"], v["type"].replace("_", " "))), v["source"].capitalize()])
             it.setData(0, Qt.UserRole, v["id"])
             self.tree.addTopLevelItem(it)
             first = first or it
@@ -353,11 +388,13 @@ class NewInstanceDialog(EscDialog):
             self.tree.setCurrentItem(target)
         else:
             self.lver.clear()
+        self.sync_easy()
 
     def on_select(self, cur, _prev):
         if not cur:
             return
         mc = cur.data(0, Qt.UserRole)
+        self.easy_mc.setCurrentText(mc)
         if not self.touched:
             k = self.loader.currentData()
             self.name.setText(mc if k == "vanilla" else f"{sources.LOADERS[k]} {mc}")
@@ -386,7 +423,7 @@ class NewInstanceDialog(EscDialog):
         if not it:
             return QMessageBox.warning(self, "Igor's Box", _tr('Select a Minecraft version.'))
         if k != "vanilla" and not lv:
-            return QMessageBox.warning(self, "Igor's Box", _tr('Select a loader version.'))
+            return QMessageBox.warning(self, "Igor's Box", _tr('Select a loader version.') if self.lver.count() else _tr("The list of versions is still loading. Try again in a moment."))
         mc = it.data(0, Qt.UserRole)
         self.data = {"name": self.name.text().strip() or mc, "mc": mc, "loader": k, "loader_version": lv or ""}
         super().accept()
@@ -818,166 +855,6 @@ class SkinsDialog(EscDialog):
                       lambda it: self.finished_ok(_tr('Saved to your library.'), it["id"]), self.fail)
 
 
-class HomePage(QWidget):
-    def __init__(self, win):
-        super().__init__()
-        self.win = win
-        inner = QWidget()
-        lay = QVBoxLayout(inner)
-        lay.setAlignment(Qt.AlignHCenter)
-        lay.setSpacing(12)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setWidget(inner)
-        outer.addWidget(scroll)
-        logo = QSvgWidget(str(LOGO))
-        logo.setFixedSize(132, 132)
-        hero = QLabel(T("Welcome to Igor's Box"))
-        hero.setObjectName("hero")
-        sub = QLabel(T("IgorOGamer1873's tools for gaming and more!"))
-        sub.setObjectName("muted")
-        card = QFrame()
-        card.setObjectName("card")
-        card.setFixedWidth(430)
-        cl = QVBoxLayout(card)
-        cl.setContentsMargins(20, 18, 20, 18)
-        cl.setSpacing(8)
-        title = QLabel("<b>Launcher</b>")
-        desc = QLabel(_tr('Create instances, install mods, change skins and play Minecraft.'))
-        desc.setWordWrap(True)
-        open_btn = QPushButton(_tr('Open Launcher'))
-        open_btn.setDefault(True)
-        open_btn.clicked.connect(lambda: win.show_page(1))
-        self.play_btn = QPushButton()
-        self.play_btn.clicked.connect(win.play_last)
-        for w in (title, desc, open_btn, self.play_btn):
-            cl.addWidget(w)
-        self.info = QLabel()
-        self.info.setObjectName("muted")
-        lay.addWidget(logo, 0, Qt.AlignHCenter)
-        lay.addWidget(hero, 0, Qt.AlignHCenter)
-        lay.addWidget(sub, 0, Qt.AlignHCenter)
-        lay.addSpacing(10)
-        card2 = QFrame()
-        card2.setObjectName("card")
-        card2.setFixedWidth(430)
-        c2 = QVBoxLayout(card2)
-        c2.setContentsMargins(20, 18, 20, 18)
-        c2.setSpacing(8)
-        t2 = QLabel(_tr('<b>Datapack Editor</b>'))
-        d2 = QLabel(_tr('Write datapacks with command suggestions, templates and one-click install into your worlds.'))
-        d2.setWordWrap(True)
-        b2 = QPushButton(_tr('Open Datapack Editor'))
-        b2.clicked.connect(lambda: win.show_page(2))
-        for w in (t2, d2, b2):
-            c2.addWidget(w)
-        lay.addWidget(card, 0, Qt.AlignHCenter)
-        card3 = QFrame()
-        card3.setObjectName("card")
-        card3.setFixedWidth(430)
-        c3 = QVBoxLayout(card3)
-        c3.setContentsMargins(20, 18, 20, 18)
-        c3.setSpacing(8)
-        t3 = QLabel(_tr('<b>Server Manager</b>'))
-        d3 = QLabel(_tr('Create a server (Vanilla, Paper, Fabric, Forge, NeoForge), host it on this computer and install your datapacks into it.'))
-        d3.setWordWrap(True)
-        b3 = QPushButton(_tr('Open Server Manager'))
-        b3.clicked.connect(lambda: win.show_page(3))
-        for w in (t3, d3, b3):
-            c3.addWidget(w)
-        lay.addWidget(card2, 0, Qt.AlignHCenter)
-        lay.addWidget(card3, 0, Qt.AlignHCenter)
-        card5 = QFrame()
-        card5.setObjectName("card")
-        card5.setFixedWidth(430)
-        c5 = QVBoxLayout(card5)
-        c5.setContentsMargins(20, 18, 20, 18)
-        c5.setSpacing(8)
-        t5 = QLabel("<b>Apps</b>")
-        d5 = QLabel(_tr("Open any program on your PC, run it inside Igor's Box, install AppImage, Flatpak and .exe files, and play your Steam and local games."))
-        d5.setWordWrap(True)
-        b5 = QPushButton(_tr('Open Apps'))
-        b5.clicked.connect(lambda: win.show_page(4))
-        b5g = QPushButton(_tr('Open Games'))
-        b5g.clicked.connect(lambda: (win.show_page(4), win.apps.show_games()))
-        row5 = QHBoxLayout()
-        row5.addWidget(b5)
-        row5.addWidget(b5g)
-        for w in (t5, d5):
-            c5.addWidget(w)
-        c5.addLayout(row5)
-        lay.addWidget(card5, 0, Qt.AlignHCenter)
-        card6 = QFrame()
-        card6.setObjectName("card")
-        card6.setFixedWidth(430)
-        c6 = QVBoxLayout(card6)
-        c6.setContentsMargins(20, 18, 20, 18)
-        c6.setSpacing(8)
-        t6 = QLabel("<b>Desper</b>")
-        d6 = QLabel(_tr('Task manager: see what is eating your memory and CPU, and wake your PC up.'))
-        d6.setWordWrap(True)
-        b6 = QPushButton(_tr('Open Desper'))
-        b6.clicked.connect(lambda: win.show_page(5))
-        for w in (t6, d6, b6):
-            c6.addWidget(w)
-        lay.addWidget(card6, 0, Qt.AlignHCenter)
-        card4 = QFrame()
-        card4.setObjectName("card")
-        card4.setFixedWidth(430)
-        c4 = QVBoxLayout(card4)
-        c4.setContentsMargins(20, 18, 20, 18)
-        c4.setSpacing(8)
-        c4.addWidget(QLabel("<b>" + T("Recent worlds") + "</b>"))
-        self.recent = QListWidget()
-        self.recent.setFixedHeight(150)
-        self.recent.itemDoubleClicked.connect(self.play_recent)
-        self.recent_items = []
-        self.recent_hint = QLabel(_tr('Double-click a world to jump straight into it.'))
-        self.recent_hint.setObjectName("muted")
-        c4.addWidget(self.recent)
-        c4.addWidget(self.recent_hint)
-        lay.addWidget(card4, 0, Qt.AlignHCenter)
-        lay.addWidget(self.info, 0, Qt.AlignHCenter)
-        upd = QPushButton(_tr("Igor's Box v{}  ·  Update from file…").format(__version__))
-        upd.setFlat(True)
-        upd.clicked.connect(lambda: win.update_from_file())
-        lay.addWidget(upd, 0, Qt.AlignHCenter)
-        look = QPushButton(_tr("Check for updates"))
-        look.setFlat(True)
-        look.clicked.connect(lambda: win.look_for_update())
-        lay.addWidget(look, 0, Qt.AlignHCenter)
-
-    def play_recent(self, item):
-        r = self.recent.row(item)
-        if 0 <= r < len(self.recent_items):
-            inst, world = self.recent_items[r]
-            self.win.launch(inst, world=world.folder)
-
-    def refresh(self):
-        w = self.win
-        try:
-            self.recent_items = worldfiles.recent_worlds(w.instances, 6)
-        except Exception:  # noqa: BLE001
-            self.recent_items = []
-        self.recent.clear()
-        for inst, wd in self.recent_items:
-            self.recent.addItem(f"{wd.name}   ·   {inst.name}   ·   {worldfiles.ago(wd.last_played)}")
-        self.recent_hint.setVisible(bool(self.recent_items))
-        if not self.recent_items:
-            self.recent.addItem(_tr('No worlds yet. Play once and they show up here.'))
-        recent = max(w.instances, key=lambda i: i.last_played, default=None)
-        if recent and recent.last_played:
-            self.play_btn.setText(_tr('▶  Play {}').format(recent.name))
-            self.play_btn.show()
-        else:
-            self.play_btn.hide()
-        acct = w.accounts.selected()
-        self.info.setText(_tr('Signed in as {}').format(acct.label) if acct else _tr('No account yet. Add one in the Launcher (top right).'))
-
-
 class ModsDialog(EscDialog):
     """Search and install from Modrinth or CurseForge."""
     TYPES = (("Mods", "mod"), ("Resource packs", "resourcepack"), (_tr("Shaders"), "shader"))
@@ -1158,6 +1035,7 @@ class ModsDialog(EscDialog):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        from .ui_shell import empty_page, tool
         self.setWindowTitle("Igor's Box")
         self.setWindowIcon(app_icon())
         self.resize(1040, 660)
@@ -1168,81 +1046,12 @@ class MainWindow(QMainWindow):
         self.before_play = {}  # instance id -> world totals when the game started (for the diary)
         apply_proxy(self.settings)
         self.sync_editor_prefs()
-        st = self.style()
 
         central = QWidget()
         root = QHBoxLayout(central)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        side = QFrame()
-        side.setObjectName("sidebar")
-        side.setFixedWidth(230)
-        sl = QVBoxLayout(side)
-        sl.setContentsMargins(18, 20, 18, 18)
-        brand = QPushButton(QIcon(str(LOGO)), _tr("  Igor's Box"))
-        brand.setObjectName("brandbtn")
-        brand.setIconSize(QSize(40, 40))
-        brand.setCursor(Qt.PointingHandCursor)
-        brand.clicked.connect(lambda: self.show_page(0))
-        self.nav = QPushButton(T("Launcher"))
-        self.nav.setObjectName("navitem")
-        self.nav.setCheckable(True)
-        self.nav.setCursor(Qt.PointingHandCursor)
-        self.nav.clicked.connect(lambda: self.show_page(1))
-        self.nav_dp = QPushButton(T("Datapack Editor"))
-        self.nav_dp.setObjectName("navitem")
-        self.nav_dp.setCheckable(True)
-        self.nav_dp.setCursor(Qt.PointingHandCursor)
-        self.nav_dp.clicked.connect(lambda: self.show_page(2))
-        self.nav_rp = QPushButton(T("Resource Pack Editor"))
-        self.nav_rp.setObjectName("navitem")
-        self.nav_rp.setCheckable(True)
-        self.nav_rp.setCursor(Qt.PointingHandCursor)
-        self.nav_rp.clicked.connect(lambda: self.show_page(6))
-        self.nav_calc = QPushButton(T("Calculators"))
-        self.nav_calc.setObjectName("navitem")
-        self.nav_calc.setCheckable(True)
-        self.nav_calc.setCursor(Qt.PointingHandCursor)
-        self.nav_calc.clicked.connect(lambda: self.show_page(7))
-        self.nav_sv = QPushButton(T("Server Manager"))
-        self.nav_sv.setObjectName("navitem")
-        self.nav_sv.setCheckable(True)
-        self.nav_sv.setCursor(Qt.PointingHandCursor)
-        self.nav_sv.clicked.connect(lambda: self.show_page(3))
-        self.nav_games = QPushButton(T("Apps"))
-        self.nav_games.setObjectName("navitem")
-        self.nav_games.setCheckable(True)
-        self.nav_games.setCursor(Qt.PointingHandCursor)
-        self.nav_games.clicked.connect(lambda: self.show_page(4))
-        self.nav_desper = QPushButton(T("Desper"))
-        self.nav_desper.setObjectName("navitem")
-        self.nav_desper.setCheckable(True)
-        self.nav_desper.setCursor(Qt.PointingHandCursor)
-        self.nav_desper.clicked.connect(lambda: self.show_page(5))
-        more = QLabel(T("More coming soon..."))
-        more.setObjectName("muted")
-        sl.addWidget(brand)
-        sl.addSpacing(18)
-        sl.addWidget(self.nav)
-        sl.addSpacing(4)
-        sl.addWidget(self.nav_dp)
-        sl.addSpacing(4)
-        sl.addWidget(self.nav_rp)
-        sl.addSpacing(4)
-        sl.addWidget(self.nav_sv)
-        sl.addSpacing(4)
-        sl.addWidget(self.nav_games)
-        sl.addSpacing(4)
-        sl.addWidget(self.nav_calc)
-        sl.addSpacing(4)
-        sl.addWidget(self.nav_desper)
-        sl.addSpacing(10)
-        sl.addWidget(more)
-        sl.addStretch()
-        ver = QLabel(f"v{__version__}")
-        ver.setObjectName("muted")
-        sl.addWidget(ver)
-        root.addWidget(side)
+        root.addWidget(self.build_sidebar())
 
         content = QWidget()
         cl = QVBoxLayout(content)
@@ -1250,61 +1059,28 @@ class MainWindow(QMainWindow):
         cl.setSpacing(0)
         self.tb = QToolBar()
         self.tb.setMovable(False)
-        self.tb.setIconSize(QSize(26, 26))
+        self.tb.setIconSize(QSize(22, 22))
         self.tb.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        SP = QStyle.StandardPixmap
 
-        self.mono = []  # (action-or-button, standard icon) pairs that get recoloured with the theme
-
-        def act(text, icon, fn):
-            a = self.tb.addAction(st.standardIcon(icon), text)
+        def act(text, icon, fn, tip):
+            a = icons.put(self.tb.addAction(text), icon)
+            a.setToolTip(tip)
             a.triggered.connect(lambda _=False: fn())
-            if icon in (SP.SP_MediaPlay, SP.SP_ArrowDown):
-                self.mono.append((a, st.standardIcon(icon)))
             return a
 
-        act(T("Add Instance"), SP.SP_FileDialogNewFolder, self.add_instance)
-        act(_tr('Versions'), SP.SP_ComputerIcon, self.open_versions)
-        act(_tr('Transfer'), SP.SP_BrowserReload, self.open_transfer)
-        act(_tr('Gallery'), SP.SP_FileDialogContentsView, self.open_gallery)
-        act(_tr('Cleanup'), SP.SP_DialogResetButton, self.open_cleanup)
-        imp = QToolButton()
-        imp.setText(_tr('Import'))
-        imp.setIcon(st.standardIcon(SP.SP_ArrowDown))
-        self.mono.append((imp, st.standardIcon(SP.SP_ArrowDown)))
-        imp.setIconSize(QSize(26, 26))
-        imp.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        imp.setPopupMode(QToolButton.InstantPopup)
-        im = QMenu(self)
-        im.addAction(_tr('Modpack (.mrpack)…')).triggered.connect(self.import_mrpack)
-        im.addAction(_tr('Prism / MultiMC instance folder…')).triggered.connect(self.import_prism)
-        imp.setMenu(im)
-        self.tb.addWidget(imp)
+        act(_tr("New instance"), "plus", self.add_instance, _tr("A separate Minecraft, with its own version, worlds and mods") + " (Ctrl+N)")
+        self.tb.addWidget(tool(_tr("Import"), "download", ((_tr("Modpack (.mrpack)…"), "package", self.import_mrpack), (_tr("Prism / MultiMC instance folder…"), "folder-open", self.import_prism)), self))
+        act(_tr("Transfer"), "arrow-left-right", self.open_transfer, _tr("Copy worlds, mods and settings between instances and other launchers"))
+        act(_tr("Versions"), "layers", self.open_versions, _tr("Ready-made versions with mods chosen for you"))
         self.tb.addSeparator()
-        act(T("Launch"), SP.SP_MediaPlay, lambda: self.launch())
-        act(T("Manage"), SP.SP_FileDialogDetailedView, self.manage_instance)
-        act(T("Folder"), SP.SP_DirOpenIcon, self.open_folder)
-        act(T("Delete"), SP.SP_TrashIcon, self.delete_instance)
-        spacer = QWidget()
-        spacer.setStyleSheet("background: transparent;")
-        spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        self.tb.addWidget(spacer)
-        act(T("Skins"), SP.SP_DesktopIcon, self.open_skins)
-        act(T("Settings"), SP.SP_FileDialogInfoView, self.open_settings)
-        self.acc_btn = QToolButton()
-        self.acc_btn.setIcon(st.standardIcon(SP.SP_DialogYesButton))
-        self.acc_btn.setIconSize(QSize(26, 26))
-        self.acc_btn.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        self.acc_btn.setPopupMode(QToolButton.InstantPopup)
-        self.acc_menu = QMenu(self)
-        self.acc_btn.setMenu(self.acc_menu)
-        self.tb.addWidget(self.acc_btn)
+        act(_tr("Gallery"), "images", self.open_gallery, _tr("The screenshots of all your instances"))
+        act(_tr("Skins"), "shirt", self.open_skins, _tr("Change your skin and cape"))
+        act(_tr("Cleanup"), "brush-cleaning", self.open_cleanup, _tr("See what takes disk space and remove what you do not need"))
         cl.addWidget(self.tb)
 
         self.stack = QStackedWidget()
-        empty = QLabel(_tr('No instances yet.\nClick “Add Instance” to create one.'))
-        empty.setAlignment(Qt.AlignCenter)
-        empty.setObjectName("muted")
+        empty = empty_page("gamepad-2", _tr("Your first Minecraft"), _tr("An instance is a Minecraft of its own: it has its version, its worlds and its mods, and never mixes with the others. Make as many as you want."),
+                           ((_tr("New instance"), "plus", self.add_instance), (_tr("Import a modpack"), "download", self.import_mrpack), (_tr("Bring from another launcher"), "arrow-left-right", self.open_transfer)))
         self.list = QListWidget()
         self.list.setObjectName("instances")
         self.list.setResizeMode(QListView.Adjust)
@@ -1327,12 +1103,22 @@ class MainWindow(QMainWindow):
         fr.addWidget(self.group_filter)
         lp.addLayout(fr)
         lp.addWidget(self.list, 1)
+        from .ui_play import InstancePanel
+        self.panel = InstancePanel(self)
+        both = QWidget()
+        bl = QHBoxLayout(both)
+        bl.setContentsMargins(0, 0, 0, 0)
+        bl.setSpacing(0)
+        bl.addWidget(listpage, 1)
+        bl.addWidget(self.panel)
+        self.list.currentItemChanged.connect(lambda *_: self.panel.show_for(self.current()))
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self.context_menu)
         self.stack.addWidget(empty)
-        self.stack.addWidget(listpage)
+        self.stack.addWidget(both)
         cl.addWidget(self.stack, 1)
         self.pages = QStackedWidget()
+        from .ui_home import HomePage
         self.home = HomePage(self)
         self.pages.addWidget(self.home)
         self.pages.addWidget(content)
@@ -1358,14 +1144,13 @@ class MainWindow(QMainWindow):
         root.addWidget(self.pages, 1)
         self.setCentralWidget(central)
 
-        self.acc_label = QLabel()
-        self.statusBar().addPermanentWidget(self.acc_label)
+        self.statusBar().setSizeGripEnabled(False)
         self.refresh()
         self.rebuild_accounts()
         self.show_page(0)
         run_async(sources.minecraft_versions)  # warm the cache in the background
         self.setup_tray()
-        self.tint_icons()
+        QShortcut(QKeySequence("Ctrl+K"), self).activated.connect(self.open_search)
         QShortcut(QKeySequence("Ctrl+,"), self).activated.connect(self.open_settings)
         new = QShortcut(QKeySequence("Ctrl+N"), self)
         new.activated.connect(self.add_instance)
@@ -1377,15 +1162,113 @@ class MainWindow(QMainWindow):
             self.look_for_update(quiet=True)
 
     # --- navigation ---
+    def build_sidebar(self):
+        side = QFrame()
+        side.setObjectName("sidebar")
+        side.setFixedWidth(224)
+        sl = QVBoxLayout(side)
+        sl.setContentsMargins(12, 14, 12, 12)
+        sl.setSpacing(2)
+        brand = QPushButton(QIcon(str(LOGO)), "  Igor's Box")
+        brand.setObjectName("brandbtn")
+        brand.setIconSize(QSize(34, 34))
+        brand.setCursor(Qt.PointingHandCursor)
+        brand.clicked.connect(lambda: self.show_page(0))
+        find = icons.put(QPushButton("  " + _tr("Search…  (Ctrl+K)")), "search", "muted")
+        find.setObjectName("searchbtn")
+        find.clicked.connect(self.open_search)
+        sl.addWidget(brand)
+        sl.addSpacing(6)
+        sl.addWidget(find)
+        sl.addSpacing(6)
+        area, inner = QScrollArea(), QWidget()
+        area.setWidgetResizable(True)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        nl = QVBoxLayout(inner)
+        nl.setContentsMargins(0, 0, 0, 0)
+        nl.setSpacing(2)
+        self.nav_items, self.nav_pages = [], {}
+
+        def item(text, icon, page, tip, words=""):
+            b = icons.put(QPushButton("  " + text), icon)
+            b.setObjectName("navitem")
+            b.setCheckable(True)
+            b.setIconSize(QSize(20, 20))
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda: self.show_page(page))
+            nl.addWidget(b)
+            self.nav_pages[page] = b
+            if page:
+                self.nav_items.append((b, icon, tip + " " + words))
+            return b
+
+        def group(text):
+            lb = QLabel(text.upper())
+            lb.setObjectName("group")
+            nl.addSpacing(8)
+            nl.addWidget(lb)
+
+        self.nav_home = item(_tr("Home"), "house", 0, _tr("Where to start and what you were doing"))
+        group(_tr("Play"))
+        self.nav = item(_tr("Launcher"), "gamepad-2", 1, _tr("Your Minecrafts: versions, mods, worlds and skins"), "instances")
+        self.nav_sv = item(_tr("Servers"), "server", 3, _tr("Play with friends on a server that runs on this PC"), "playit")
+        group(_tr("Create"))
+        self.nav_dp = item(_tr("Datapacks"), "braces", 2, _tr("New recipes, commands and bosses, with help while you type"), _tr("Datapack Editor"))
+        self.nav_rp = item(_tr("Resource packs"), "palette", 6, _tr("Change textures, sounds and texts of the game"), _tr("Resource Pack Editor"))
+        group(_tr("Tools"))
+        self.nav_calc = item(_tr("Calculators"), "calculator", 7, _tr("Portals, anvil, XP, circles and chests"))
+        self.nav_games = item(_tr("Apps"), "layout-grid", 4, _tr("Programs on this PC and your Steam games"), _tr("Games"))
+        self.nav_desper = item("Desper", "eye", 5, _tr("What is using the memory and CPU of this PC"), _tr("Task manager"))
+        nl.addStretch()
+        area.setWidget(inner)
+        sl.addWidget(area, 1)
+        line = QFrame()
+        line.setObjectName("line")
+        sl.addWidget(line)
+        sl.addSpacing(4)
+        conf = icons.put(QPushButton("  " + _tr("Settings")), "settings")
+        conf.setObjectName("navitem")
+        conf.setIconSize(QSize(20, 20))
+        conf.setToolTip(_tr("Settings") + " (Ctrl+,)")
+        conf.clicked.connect(lambda: self.open_settings())
+        self.acc_btn = icons.put(QToolButton(), "circle-user-round")
+        self.acc_btn.setIconSize(QSize(20, 20))
+        self.acc_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.acc_btn.setPopupMode(QToolButton.InstantPopup)
+        self.acc_btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.acc_btn.setToolTip(_tr("The account you play with"))
+        self.acc_menu = QMenu(self)
+        self.acc_btn.setMenu(self.acc_menu)
+        sl.addWidget(conf)
+        sl.addWidget(self.acc_btn)
+        return side
+
+    def open_search(self):
+        from . import ui_shell
+        d = ui_shell.SearchDialog(self, ui_shell.entries(self))
+        if d.exec() and d.go:
+            QTimer.singleShot(0, d.go)  # after this window is gone, so the next one opens on top
+
+    def settings_pages(self):
+        return [(_tr("Appearance"), _tr("theme colour language font size dark light")), (_tr("Java and memory"), "ram java jvm"), (_tr("Game"), _tr("window fullscreen console")),
+                (_tr("Network and privacy"), _tr("proxy update log")), (_tr("Backups"), _tr("backup worlds copy")), (_tr("Datapack Editor"), _tr("font suggestions autosave")),
+                (_tr("Servers"), _tr("port memory restart")), (_tr("Advanced"), "curseforge azure x11")]
+
+    def select(self, iid):
+        """Show an instance in the list, even when a search was hiding it."""
+        self.show_page(1)
+        if not any(self.list.item(r).data(Qt.UserRole) == iid for r in range(self.list.count())):
+            self.search.clear()
+            self.group_filter.setCurrentIndex(0)
+        for r in range(self.list.count()):
+            if self.list.item(r).data(Qt.UserRole) == iid:
+                self.list.setCurrentRow(r)
+
     def show_page(self, i):
         self.pages.setCurrentIndex(i)
-        self.nav.setChecked(i == 1)
-        self.nav_dp.setChecked(i == 2)
-        self.nav_sv.setChecked(i == 3)
-        self.nav_games.setChecked(i == 4)
-        self.nav_desper.setChecked(i == 5)
-        self.nav_rp.setChecked(i == 6)
-        self.nav_calc.setChecked(i == 7)
+        for page, btn in self.nav_pages.items():
+            btn.setChecked(i == page)
         if i == 6:
             self.rp.on_show()
         if i == 5:
@@ -1405,11 +1288,19 @@ class MainWindow(QMainWindow):
         recent = max(self.instances, key=lambda i: i.last_played, default=None)
         if not recent:
             return
-        self.show_page(1)
-        for r in range(self.list.count()):
-            if self.list.item(r).data(Qt.UserRole) == recent.id:
-                self.list.setCurrentRow(r)
+        self.select(recent.id)
         self.launch()
+
+    def get_mods(self):
+        """"Add mods" of the home page: needs an instance that can have them."""
+        able = sorted((i for i in self.instances if i.loader != "vanilla"), key=lambda i: -i.last_played)
+        if not able:
+            self.show_page(1)
+            if QMessageBox.question(self, _tr("Mods"), _tr("Mods need an instance made for them, and you do not have one yet. Create it now? Your other instances do not change.")) == QMessageBox.Yes:
+                self.add_instance(mods=True)
+            return
+        self.select(able[0].id)
+        self.manage_instance("mods")
 
     def closeEvent(self, e):
         live = [p for (_c, p) in self.consoles if p.state() != QProcess.NotRunning]
@@ -1531,10 +1422,17 @@ class MainWindow(QMainWindow):
             if i.last_played:
                 tip += _tr('\nLast played {}').format(worldfiles.ago(i.last_played))
             it.setToolTip(tip)
+            if self.settings["view"] == "grid":
+                sz = int(self.settings["icon_size"])
+                it.setSizeHint(QSize(sz + 84, sz + 58))
             self.list.addItem(it)
             if i.id == keep:
                 self.list.setCurrentItem(it)
         self.stack.setCurrentIndex(1 if self.instances else 0)
+        if self.list.count() and not self.list.currentItem():  # something is always selected, so the panel is never empty
+            newest = max(shown, key=lambda i: i.last_played)
+            self.list.setCurrentRow(shown.index(newest))
+        self.panel.show_for(self.current())
 
     def apply_view(self):
         sz = int(self.settings["icon_size"])
@@ -1544,7 +1442,7 @@ class MainWindow(QMainWindow):
             self.list.setGridSize(QSize())
         else:
             self.list.setViewMode(QListView.IconMode)
-            self.list.setGridSize(QSize(sz + 70, sz + 56))
+            self.list.setGridSize(QSize(sz + 88, sz + 62))
 
     def sync_editor_prefs(self):
         from . import ui_datapacks
@@ -1553,21 +1451,9 @@ class MainWindow(QMainWindow):
                                    suggest=bool(s["editor_suggest"]), lint=bool(s["editor_lint"]),
                                    autosave=bool(s["editor_autosave"]))
 
-    def tint_icons(self):
-        from . import theme
-        col = theme.colors(self.settings["theme"], self.settings["accent"])["text"]
-        for w, ic in self.mono:
-            w.setIcon(mono_icon(ic, col))
-        if hasattr(self, "sv"):
-            self.sv.tint(col)
-        if hasattr(self, "dp"):
-            for w, ic in self.dp.mono:
-                w.setIcon(mono_icon(ic, col))
-
     def apply_settings(self):
         """Called after the Settings dialog saved."""
         apply_theme(QApplication.instance(), self.settings)
-        self.tint_icons()
         self.sync_editor_prefs()
         self.apply_view()
         self.refresh()
@@ -1631,14 +1517,22 @@ class MainWindow(QMainWindow):
                 lambda _=False, a=a: self.select_account(a))
         if self.accounts.list:
             m.addSeparator()
-        m.addAction(_tr('Add Microsoft account…')).triggered.connect(self.add_msa)
-        m.addAction(_tr('Add offline account…')).triggered.connect(self.add_offline)
+        m.addAction(_tr('Add Microsoft account (I bought the game)…')).triggered.connect(self.add_msa)
+        m.addAction(_tr('Add offline account (only a name)…')).triggered.connect(self.add_offline)
         if self.accounts.list:
             rm = m.addMenu(_tr('Remove account'))
             for a in self.accounts.list:
                 rm.addAction(a.label).triggered.connect(lambda _=False, a=a: self.remove_account(a))
-        self.acc_btn.setText(sel.name if sel else _tr('Account'))
-        self.acc_label.setText(_tr('Account: {}  ').format(sel.label) if sel else _tr('No account  '))
+        self.acc_btn.setText("  " + (sel.name if sel else _tr("Add account")))
+        self.home.refresh()
+
+    def ask_account(self, launching=False):
+        """True when there is an account at the end."""
+        from .ui_shell import AccountDialog
+        d = AccountDialog(self, launching)
+        if d.exec():
+            self.add_msa() if d.choice == "msa" else self.add_offline()
+        return self.accounts.selected() is not None
 
     def select_account(self, a):
         self.accounts.selected_id = a.uuid
@@ -1667,12 +1561,13 @@ class MainWindow(QMainWindow):
             self.rebuild_accounts()
 
     # --- actions ---
-    def add_instance(self):
-        d = NewInstanceDialog(self)
+    def add_instance(self, mods=False):
+        d = NewInstanceDialog(self, mods)
         if d.exec() and d.data:
-            Instance.create(**d.data)
+            new = Instance.create(**d.data)
             self.refresh()
-            self.list.setCurrentRow(self.list.count() - 1)
+            self.select(new.id)
+            self.home.refresh()
 
     def manage_instance(self, tab=None):
         i = self.need_instance()
@@ -1785,9 +1680,11 @@ class MainWindow(QMainWindow):
             i.delete()
             self.refresh()
 
-    def open_settings(self):
+    def open_settings(self, page=0):
         from .ui_settings import SettingsDialog
-        SettingsDialog(self, self.settings).exec()
+        d = SettingsDialog(self, self.settings)
+        d.nav.setCurrentRow(page)
+        d.exec()
 
     def context_menu(self, pos):
         if not self.list.itemAt(pos):
@@ -1813,8 +1710,9 @@ class MainWindow(QMainWindow):
             return QMessageBox.information(self, "Igor's Box", _tr('{} is already running.').format(inst.name))
         acct = self.accounts.selected()
         if not acct:
-            QMessageBox.information(self, "Igor's Box", _tr('Add an account first (top right → Account).'))
-            return
+            if not self.ask_account(launching=True):
+                return
+            acct = self.accounts.selected()
         run_inst = dataclasses.replace(inst, join_world=world) if world else inst  # one-shot quick join
         cancel = threading.Event()
         dlg = ProgressDialog(self, _tr('Preparing {}').format(inst.name), cancel)
@@ -1858,6 +1756,11 @@ class MainWindow(QMainWindow):
         w = InstanceWindow(self, inst, tab)
         self.instance_windows.append(w)
         w.show()
+
+    def stop_game(self):
+        i = self.current()
+        if i and self.is_running(i.id) and QMessageBox.question(self, _tr("Close the game"), _tr("Close {} by force? What was not saved yet in a world is lost. Use this only when the game is frozen.").format(i.name)) == QMessageBox.Yes:
+            self.running[i.id].kill()
 
     def is_running(self, iid):
         p = self.running.get(iid)
@@ -1912,6 +1815,7 @@ class MainWindow(QMainWindow):
             con.add(_tr("[Igor's Box] Java {}").format(jm))
         proc.start(plan.cmd[0], plan.cmd[1:])
         self.running[inst.id] = proc
+        self.panel.show_for(self.current())
         if self.settings["show_console"]:
             con.show()
         self.consoles.append((con, proc))

@@ -10,12 +10,13 @@ from PySide6.QtGui import (QColor, QDesktopServices, QFont, QKeySequence, QPaint
 from PySide6.QtWidgets import (QApplication, QCheckBox, QCompleter, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
-                               QStyle, QTabWidget, QTextBrowser, QTextEdit, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QTabWidget, QTextBrowser, QTextEdit, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import _tr
-from . import cmdtree, completions, datapacks as dp, dphistory, json_hints, paths, servers, sources, texttools as T
+from . import cmdtree, completions, datapacks as dp, dphistory, icons, json_hints, paths, servers, sources, texttools as T
 from .core import DEFAULTS
 from .ui import EscDialog, TallRows, run_async, err_text
+from .ui_shell import empty_page
 
 
 # ---------- syntax highlighting ----------
@@ -771,18 +772,15 @@ class DatapackPage(QWidget):
         lay.setSpacing(0)
         self.tb = QToolBar()
         self.tb.setMovable(False)
-        self.tb.setIconSize(QSize(26, 26))
+        self.tb.setIconSize(QSize(22, 22))
         self.tb.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         self.tb.setStyleSheet("QToolButton { padding: 5px 5px; }")  # many buttons: keeps Tools visible at the default width
-        SP, st = QStyle.StandardPixmap, self.style()
-
-        self.mono, in_menu, self.closed_files = [], None, []
+        self.search_actions, in_menu, self.closed_files = [], None, []
 
         def act(text, icon, fn, keys=None, tip=None):
-            a = (in_menu or self.tb).addAction(st.standardIcon(icon), text)
+            a = icons.put((in_menu or self.tb).addAction(text), icon)
+            self.search_actions.append(a)
             self.addAction(a)  # the shortcut works in the whole page, not only with the focus in the toolbar or menu
-            if icon in (SP.SP_MediaPlay, SP.SP_ArrowDown):
-                self.mono.append((a, st.standardIcon(icon)))
             a.triggered.connect(lambda _=False: fn())
             tip = tip or text
             a.setToolTip(f"{tip} ({keys})" if keys and keys not in tip else tip)
@@ -791,20 +789,20 @@ class DatapackPage(QWidget):
                 a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
             return a
 
-        act(_tr('New Datapack'), SP.SP_FileDialogNewFolder, self.new_pack, "Ctrl+Shift+D")
-        act(_tr('Open Folder'), SP.SP_DirOpenIcon, self.open_dialog)
-        act(_tr('Open from World'), SP.SP_DriveHDIcon, self.open_from_world, tip=_tr('Open a datapack folder from one of your worlds') + " (Ctrl+Shift+O)")
+        act(_tr('New Datapack'), "plus", self.new_pack, "Ctrl+Shift+D")
+        act(_tr('Open Folder'), "folder-open", self.open_dialog)
+        act(_tr('Open from World'), "globe", self.open_from_world, tip=_tr('Open a datapack folder from one of your worlds') + " (Ctrl+Shift+O)")
         self.tb.addSeparator()
-        act(_tr('Save'), SP.SP_DialogSaveButton, self.save, "Ctrl+S")
-        act(_tr('New File'), SP.SP_FileIcon, lambda: self.new_file(), "Ctrl+N")
-        act(_tr('New Folder'), SP.SP_FileDialogNewFolder, lambda: self.new_folder(), tip=_tr('New Folder') + " (Ctrl+Alt+N)")
-        act(_tr('Validate'), SP.SP_DialogApplyButton, self.validate, "F5")
-        act(_tr('Test'), SP.SP_MediaPlay, self.open_test, "F6", _tr('Run this datapack in a temporary Minecraft server and see the errors (F6)'))
+        act(_tr('Save'), "save", self.save, "Ctrl+S")
+        act(_tr('New File'), "file-plus", lambda: self.new_file(), "Ctrl+N")
+        act(_tr('New Folder'), "folder-plus", lambda: self.new_folder(), tip=_tr('New Folder') + " (Ctrl+Alt+N)")
+        act(_tr('Validate'), "circle-check", self.validate, "F5")
+        act(_tr('Test'), "play", self.open_test, "F6", _tr('Run this datapack in a temporary Minecraft server and see the errors (F6)'))
         from .ui_dpcreators import CREATORS
         make, menu = QToolButton(), QMenu(self)
         make.setText(_tr('Create'))
-        make.setIcon(st.standardIcon(SP.SP_FileDialogListView))
-        make.setIconSize(QSize(26, 26))
+        icons.put(make, "wand-sparkles")
+        make.setIconSize(QSize(22, 22))
         make.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         make.setPopupMode(QToolButton.InstantPopup)
         make.setToolTip(_tr('Recipes, loot, advancements, items and bosses with forms, without writing JSON'))
@@ -819,25 +817,25 @@ class DatapackPage(QWidget):
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.tb.addWidget(spacer)
-        act(_tr('Install to World'), SP.SP_ArrowDown, self.install, "Ctrl+Shift+I", _tr('Copy this datapack into one of your worlds'))
+        act(_tr('Install to World'), "download", self.install, "Ctrl+Shift+I", _tr('Copy this datapack into one of your worlds'))
         tools, tmenu = QToolButton(), QMenu(self)
         tools.setText(_tr('Tools'))
-        tools.setIcon(st.standardIcon(SP.SP_FileDialogContentsView))
-        tools.setIconSize(QSize(26, 26))
+        icons.put(tools, "wrench")
+        tools.setIconSize(QSize(22, 22))
         tools.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         tools.setPopupMode(QToolButton.InstantPopup)
         in_menu = tmenu
-        act(_tr('Export .zip'), SP.SP_DialogOpenButton, self.export_zip, "Ctrl+Shift+E")
-        act(_tr('Search'), SP.SP_FileDialogContentsView, self.open_search, "Ctrl+Alt+F", _tr('Search and replace in the whole datapack (Ctrl+Alt+F)'))
-        act(_tr('Tellraw'), SP.SP_MessageBoxInformation, self.open_tellraw, "Ctrl+Alt+T", _tr('Tellraw / title generator (Ctrl+Alt+T)'))
-        act(_tr('Colours'), SP.SP_DesktopIcon, self.open_colors, "Ctrl+Alt+C", _tr('Colours for texts (HEX) and leather armour (Ctrl+Alt+C)'))
-        act(_tr('Format JSON'), SP.SP_FileDialogDetailedView, self.format_json, "Ctrl+Shift+F")
-        act(_tr('Load / Tick'), SP.SP_BrowserReload, self.add_load_tick, "Ctrl+Shift+L",
+        act(_tr('Export .zip'), "file-archive", self.export_zip, "Ctrl+Shift+E")
+        act(_tr('Search'), "search", self.open_search, "Ctrl+Alt+F", _tr('Search and replace in the whole datapack (Ctrl+Alt+F)'))
+        act(_tr('Tellraw'), "type", self.open_tellraw, "Ctrl+Alt+T", _tr('Tellraw / title generator (Ctrl+Alt+T)'))
+        act(_tr('Colours'), "paintbrush", self.open_colors, "Ctrl+Alt+C", _tr('Colours for texts (HEX) and leather armour (Ctrl+Alt+C)'))
+        act(_tr('Format JSON'), "align-left", self.format_json, "Ctrl+Shift+F")
+        act(_tr('Load / Tick'), "refresh-cw", self.add_load_tick, "Ctrl+Shift+L",
             _tr("Add load.json and tick.json using this datapack's namespace"))
-        act(_tr('History'), SP.SP_FileDialogBack, self.open_history, "Ctrl+Alt+H", _tr('Saved versions of this datapack: compare and go back (Ctrl+Alt+H)'))
-        act(_tr('Datapack map'), SP.SP_FileDialogListView, self.open_map, "Ctrl+Alt+M", _tr('Who calls whom, what nobody uses and what is missing (Ctrl+Alt+M)'))
-        act(_tr('Show Folder'), SP.SP_DirIcon, self.show_folder, "Ctrl+Shift+R")
-        act(_tr('Help'), SP.SP_DialogHelpButton, self.show_help, "F1", _tr('Keyboard shortcuts and tips (F1)'))
+        act(_tr('History'), "history", self.open_history, "Ctrl+Alt+H", _tr('Saved versions of this datapack: compare and go back (Ctrl+Alt+H)'))
+        act(_tr('Datapack map'), "map", self.open_map, "Ctrl+Alt+M", _tr('Who calls whom, what nobody uses and what is missing (Ctrl+Alt+M)'))
+        act(_tr('Show Folder'), "folder", self.show_folder, "Ctrl+Shift+R")
+        act(_tr('Help'), "circle-question-mark", self.show_help, "F1", _tr('Keyboard shortcuts and tips (F1)'))
         in_menu = None
         tools.setMenu(tmenu)
         self.tb.addWidget(tools)
@@ -863,29 +861,11 @@ class DatapackPage(QWidget):
 
         self.stack = QStackedWidget()
         lay.addWidget(self.stack, 1)
-        # empty state
-        empty = QWidget()
-        el = QVBoxLayout(empty)
-        el.setAlignment(Qt.AlignCenter)
-        el.setSpacing(12)
-        title = QLabel(_tr('Datapack Editor'))
-        title.setObjectName("hero")
-        sub = QLabel(_tr('Create or open a datapack to start editing.'))
-        sub.setObjectName("muted")
-        row = QHBoxLayout()
-        row.setAlignment(Qt.AlignCenter)
-        for text, fn, primary in ((_tr('New datapack'), self.new_pack, True), (_tr('Open folder'), self.open_dialog, False),
-                                  (_tr('Open from a world'), self.open_from_world, False)):
-            b = QPushButton(text)
-            b.setDefault(primary)
-            b.clicked.connect(lambda _=False, fn=fn: fn())
-            row.addWidget(b)
-        self.recent = QPushButton("")
+        empty = empty_page("braces", _tr('Datapack Editor'), _tr("A datapack changes the game with commands: new recipes, new loot, bosses and minigames, without any mod. The editor suggests the commands while you type and points out the mistakes."),
+                           ((_tr('New datapack'), "plus", self.new_pack), (_tr('Open folder'), "folder-open", self.open_dialog), (_tr('Open from a world'), "globe", self.open_from_world)))
+        self.recent = icons.put(QPushButton(""), "history")
         self.recent.clicked.connect(lambda: self.open_pack(self.win.settings["last_pack"]))
-        el.addWidget(title, 0, Qt.AlignHCenter)
-        el.addWidget(sub, 0, Qt.AlignHCenter)
-        el.addLayout(row)
-        el.addWidget(self.recent, 0, Qt.AlignHCenter)
+        empty.layout().addWidget(self.recent, 0, Qt.AlignHCenter)
         self.stack.addWidget(empty)
         # editor
         split = QSplitter()
@@ -923,6 +903,8 @@ class DatapackPage(QWidget):
         split.addWidget(right)
         split.setSizes([280, 760])
         self.stack.addWidget(split)
+        self.tb.setVisible(False)  # nothing in it helps before a datapack is open
+        self.stack.currentChanged.connect(lambda i: self.tb.setVisible(i == 1))
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.setInterval(400)
@@ -1047,7 +1029,7 @@ class DatapackPage(QWidget):
 
     def make_item(self, p, folder):
         it = QTreeWidgetItem([p.name])
-        it.setIcon(0, self.style().standardIcon(QStyle.SP_DirIcon if folder else QStyle.SP_FileIcon))
+        it.setIcon(0, icons.icon("folder" if folder else "file-text", "muted", 18))
         it.setData(0, Qt.UserRole, str(p))
         return it
 

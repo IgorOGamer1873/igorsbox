@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 
+from .i18n import _tr
 from . import datapacks as dp, paths, sources
 from .core import download, get_json
 
@@ -630,8 +631,8 @@ class Engine:
         self.fmt, self.exact = bundle.get("format"), bundle.get("exact", True)
 
     def status_text(self):
-        extra = " · full command checker" if self.tree else ""
-        return f"Suggestions: {self.registry.source}{extra}"
+        extra = _tr(" · full command checker") if self.tree else ""
+        return _tr("Suggestions: {}{}").format(self.registry.source, extra)
 
     def lint_json(self, kind, text):
         """Problems of a datapack JSON file (recipe, loot table…), same shape as lint()."""
