@@ -332,13 +332,16 @@ def step_all(nodes, tok):
 
 def tokenize(s):
     """Split on spaces outside brackets/quotes. -> (completed tokens, current fragment, its start index)."""
-    toks, buf, depth, quote, esc, start = [], "", 0, False, False, 0
+    toks, buf, depth, quote, esc, start = [], "", 0, "", False, 0
     for i, ch in enumerate(s):
         if quote:
             buf += ch
-            esc = (not esc) if ch == "\\" else False
-            if ch == '"' and not esc:
-                quote = False
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == quote:
+                quote = ""
             continue
         if ch == " " and depth == 0:
             if buf:
@@ -348,8 +351,8 @@ def tokenize(s):
             continue
         if not buf:
             start = i
-        if ch == '"':
-            quote = True
+        if ch == '"' or (ch == "'" and (not buf or (depth and s[i - 1] in "[{(,:= !"))):  # not the ' of "it's"
+            quote = ch
         elif ch in "[{(":
             depth += 1
         elif ch in "]})":
@@ -387,7 +390,7 @@ class Registry:
                               "item lava note poof portal smoke snowflake soul soul_fire_flame splash sweep_attack "
                               "totem_of_undying witch")
         self.loaded, self.source = False, "built-in list"
-        self.raw, self._sets = {}, {}
+        self.raw, self._sets, self.states = {}, {}, {}  # states: {block: [{property: [values]}, {defaults}]}
 
     def ids(self, name):
         """All ids of a registry (blocks, loot_function_type, worldgen/biome...), prefixed with minecraft:."""
@@ -571,7 +574,7 @@ class ProjectIndex:
             for key, _label, plural, single, ext in dp.KINDS:
                 for folder in (plural, single):
                     base = ns / folder
-                    for f in list(base.rglob(f"*{ext}"))[:800] if base.is_dir() else []:
+                    for f in list(base.rglob(f"*{ext}"))[:20000] if base.is_dir() else []:
                         pid = f"{ns.name}:{f.relative_to(base).with_suffix('').as_posix()}"
                         self.ids[key].append(("#" + pid) if key.startswith("tag_") else pid)
                         if key == "function":
@@ -613,6 +616,7 @@ class Engine:
     def __init__(self):
         self.registry, self.project = Registry.fallback(), ProjectIndex()
         self.tree, self.data_version = None, ""
+        self.fmt, self.exact = None, True  # pack format of the loaded data; exact: it is the version of the open pack
 
     def apply(self, bundle, note=""):
         """Use the official command tree + registries of a Minecraft version (see cmdtree.fetch_bundle)."""
@@ -621,11 +625,20 @@ class Engine:
             self.tree = cmdtree.Tree(bundle["commands"])
         if bundle.get("registries"):
             self.registry = registry_from_dict(bundle["registries"], f"Minecraft {bundle['version']} data{note}")
+        self.registry.states = bundle.get("states") or {}
         self.data_version = bundle["version"]
+        self.fmt, self.exact = bundle.get("format"), bundle.get("exact", True)
 
     def status_text(self):
         extra = " · full command checker" if self.tree else ""
         return f"Suggestions: {self.registry.source}{extra}"
+
+    def lint_json(self, kind, text):
+        """Problems of a datapack JSON file (recipe, loot table…), same shape as lint()."""
+        if not self.registry.loaded:
+            return []
+        from . import valuecheck
+        return valuecheck.check_file(self, kind, text)
 
     def lint(self, text):
         """-> [(line0, col_start, col_end, level, message)]"""

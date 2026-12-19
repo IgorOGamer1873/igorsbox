@@ -273,12 +273,18 @@ def validate(root, engine=None):
                 for ln, _c0, _c1, level, msg in (engine or completions.default_engine()).lint(text):
                     out.append((level, rel, _tr('line {}: {}').format(ln + 1, msg)))
             if f.suffix in (".json", ".mcmeta"):
+                text = ""
                 try:
-                    err = json_error(f.read_text(encoding="utf-8"))
+                    text = f.read_text(encoding="utf-8")
+                    err = json_error(text)
                 except (UnicodeDecodeError, OSError):
                     err = (1, 1, _tr('Not valid UTF-8 text'))
                 if err:
                     out.append(("error", rel, _tr('JSON error at line {}, column {}: {}').format(err[0], err[1], err[2])))
+                elif engine:
+                    from . import json_hints
+                    for ln, _c0, _c1, level, msg in engine.lint_json(json_hints.kind_for(rel), text):
+                        out.append((level, rel, _tr('line {}: {}').format(ln + 1, msg)))
     for ns in (p for p in data.iterdir() if p.is_dir()):
         for sub in (p for p in ns.iterdir() if p.is_dir()):
             rel = sub.relative_to(root).as_posix()

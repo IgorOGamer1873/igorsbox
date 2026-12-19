@@ -110,3 +110,14 @@ Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps o
 - Folder: `~/Projetos/igorsbox`. GitHub: `IgorOGamer1873/igorsbox`. Site: plain HTML in `docs/` (GitHub Pages, branch main, folder /docs), in Portuguese.
 - Site screenshots use sample data only: `python3 tools/site_shots.py` rewrites `docs/img/*.webp`. Never use screenshots of the user's real data.
 - Keep the site honest: do not announce something that only passed with fake programs as working.
+
+## 2.6.0
+- `valuecheck.py` checks what is inside an argument (`check_arg(cx, parser, props, token)` raises `Bad(start, end, msg, level)`) and the datapack JSON files
+  (`check_file(engine, kind, text)`). One parser with positions for JSON / old SNBT / new SNBT (71+). `cmdtree.lint_line` calls it per token; when a word fits
+  several arguments it is only an error if no reading works. `engine.fmt/exact` and `registry.states` come from the downloaded bundle.
+- The rules were measured, not guessed: `tests/command_truth.json` = what 9 real servers refused. To add a rule: add lines to `tests/command_corpus.txt`,
+  run them on real servers (`dptest.run`, one function per line), rebuild the truth file, then run `tests/test_checker.py` (must be 0 false alarms, 0 missed).
+  Also run the JSON rules over the vanilla data (0 problems expected) and `tests/json_cases.py`.
+- Only the `minecraft:` namespace is judged (mods/other packs add ids). A false alarm is worse than a missed error.
+- `colors.py` (logic) + `ui_colors.py` (dialog). Dye formula and values: Minecraft Wiki, Dye page; the wiki's own example is in `tests/test_v26.py`.
+- Tests: `tests/test_v26.py`, `tests/test_ui_v26.py`, `tests/test_checker.py` (the last two accept `CHECKER_HOME=folder` to reuse downloaded game data).

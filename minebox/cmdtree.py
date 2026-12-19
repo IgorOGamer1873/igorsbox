@@ -5,8 +5,9 @@ import json
 import re
 import time
 
-from . import completions as C, paths
+from . import completions as C, paths, valuecheck as V
 from .core import S
+from .i18n import _tr
 
 API = "https://api.spyglassmc.com/mcje"
 RAW = "https://raw.githubusercontent.com/misode/mcmeta"
@@ -55,24 +56,33 @@ def fetch_versions():
     return out
 
 
-def resolve_version(fmt):
+def _resolve(fmt):
+    """-> (version id, its pack format, whether it is exactly the wanted format)"""
     try:
         rel = [v for v in fetch_versions() if v["type"] == "release"]
     except Exception:  # noqa: BLE001
         rel = []
     hit = next((v for v in rel if fmt and v["format"] == fmt), None)
-    return hit["id"] if hit else (rel[0]["id"] if rel else None)
+    v = hit or (rel[0] if rel else {"id": None, "format": None})
+    return v["id"], v["format"], bool(hit)
+
+
+def resolve_version(fmt):
+    return _resolve(fmt)[0]
 
 
 def fetch_bundle(fmt):
-    """{'version', 'commands', 'registries'} (whatever could be downloaded)."""
-    ver = resolve_version(fmt)
+    """{'version', 'format', 'exact', 'commands', 'registries', 'states'} (whatever could be downloaded)."""
+    ver, got, exact = _resolve(fmt)
     ref = f"{ver}-summary" if ver else "summary"
-    out, errs = {"version": ver or "latest"}, []
-    checks = {"commands": lambda x: isinstance(x, dict) and "children" in x, "registries": lambda x: isinstance(x, dict) and x}
-    for kind in ("commands", "registries"):
-        urls = ([f"{API}/versions/{ver}/{kind}"] if ver else []) + [
-            f"{RAW}/{ref}/{kind}/data.min.json", f"{RAW}/{ref}/{kind}/data.json", f"{CDN}{ref}/{kind}/data.min.json"]
+    out, errs = {"version": ver or "latest", "format": got, "exact": exact}, []
+    checks = {"commands": lambda x: isinstance(x, dict) and "children" in x, "registries": lambda x: isinstance(x, dict) and x,
+              "states": lambda x: isinstance(x, dict) and x}
+    names = {"states": ("block_states", "blocks")}  # each source has its own name for the block states
+    for kind in ("commands", "registries", "states"):
+        api, raw = names.get(kind, (kind, kind))
+        urls = ([f"{API}/versions/{ver}/{api}"] if ver else []) + [
+            f"{RAW}/{ref}/{raw}/data.min.json", f"{RAW}/{ref}/{raw}/data.json", f"{CDN}{ref}/{raw}/data.min.json"]
         try:
             out[kind] = _fetch_json(urls, f"{kind}-{ver or 'latest'}.json", TTL, checks[kind])
         except Exception as e:  # noqa: BLE001
@@ -94,12 +104,13 @@ def load_cached(fmt):
     if not pick:
         return None
     ver = pick.name[len("commands-"):-len(".json")]
-    out = {"version": ver}
+    out = {"version": ver, "format": formats.get(ver), "exact": ver in wanted}
     try:
         out["commands"] = json.loads(pick.read_text())
-        reg = DIR / f"registries-{ver}.json"
-        if reg.exists():
-            out["registries"] = json.loads(reg.read_text())
+        for kind in ("registries", "states"):
+            f = DIR / f"{kind}-{ver}.json"
+            if f.exists():
+                out[kind] = json.loads(f.read_text())
     except ValueError:
         return None
     return out
@@ -165,12 +176,12 @@ class Tree:
 
 TOKENS = {"minecraft:block_pos": 3, "minecraft:vec3": 3, "minecraft:column_pos": 2, "minecraft:vec2": 2,
           "minecraft:rotation": 2}
-COORD = re.compile(r"^([~^][-+]?\d*\.?\d*|-?\d*\.?\d+)$")
+COORD = re.compile(r"^([~^][-+]?\d*\.?\d*|-?(\d+\.?\d*|\.\d+))$")
 INT = re.compile(r"^-?\d+$")
 FLOAT = re.compile(r"^-?(\d+\.?\d*|\.\d+)$")
-SEL = re.compile(r"^(@[aeprsn](\[.*\])?|[A-Za-z0-9_.\-]{1,64}|[0-9a-fA-F-]{32,36})$", re.S)
-TIME = re.compile(r"^(\d*\.?\d+)[dst]?$")
-RANGE = re.compile(r"^-?\d*\.?\d*(\.\.)?-?\d*\.?\d*$")
+SEL = re.compile(r"^(@[a-z]?(\[.*)?|[A-Za-z0-9_.\-]{1,64}|[0-9a-fA-F-]{32,36})$", re.S)  # valuecheck looks inside the [ ]
+TIME = re.compile(r"^(-?\d*\.?\d+)[a-z]?$")
+RANGE = re.compile(r"^-?\d*\.?\d*(\.\.)?\.?-?\d*\.?\d*$")
 
 
 def accepts(node, tok):
@@ -226,10 +237,10 @@ def is_end(state):
 
 
 def spans(s):
-    """[(token, start, end)] using the same bracket/quote rules as C.tokenize."""
+    """[(token, start, end)] using the same bracket/quote rules as C.tokenize. An unclosed one takes the rest of the line."""
     out, i = [], 0
-    toks, buf, start = C.tokenize(s + " ")[0], "", 0
-    for t in toks:
+    toks, rest, _start = C.tokenize(s)
+    for t in toks + ([rest] if rest.strip() else []):
         i = s.index(t, i)
         out.append((t, i, i + len(t)))
         i += len(t)
@@ -353,50 +364,56 @@ def expected_text(tree, states, tok):
     lits, args = _expected(tree, states)
     close = difflib.get_close_matches(tok, lits, n=1, cutoff=0.6)
     first = states and states[0][0] is tree.root
-    what = "command" if first else "option"
-    msg = f"Unknown {what} “{tok}”" if lits and not args else f"Unexpected “{tok}”"
+    if lits and not args:
+        msg = (_tr("Unknown command “{}”") if first else _tr("Unknown option “{}”")).format(tok)
+    elif not lits and not args:
+        msg = _tr("The command already ended: “{}” is extra").format(tok)
+    else:
+        msg = _tr("Unexpected “{}”").format(tok)
     if close:
-        msg += f". Did you mean “{close[0]}”?"
+        msg += _tr(". Did you mean “{}”?").format(close[0])
     shown = (lits[:6] + args)[:8]
     if shown and not first:
-        msg += "  Expected: " + " ".join(shown) + (" …" if len(lits) + len(args) > 8 else "")
+        msg += "  " + _tr("Expected: {}").format(" ".join(shown)) + (" …" if len(lits) + len(args) > 8 else "")
     return msg
 
 
-def _suggest_word(word, options):
-    close = difflib.get_close_matches(word, options, n=1, cutoff=0.7)
-    return f" Did you mean “{close[0]}”?" if close else ""
+REGISTRY_OF = {"minecraft:entity_summon": "entity_type", "minecraft:mob_effect": "mob_effect"}
+OLD_PARTICLES = {"dust": 4, "dust_color_transition": 7, "block": 1, "item": 1, "falling_dust": 1, "block_marker": 1,
+                 "sculk_charge": 1, "shriek": 1}  # words after the particle name before 1.20.5
 
 
 def check_value(eng, node, tok):
-    """-> (level, message) for a value that parses but is clearly wrong, else None."""
-    p, pr, reg, proj = node.parser, node.props, eng.registry, eng.project
+    """-> [(start, end, level, message)] for a value that has the right shape but is wrong (columns inside the token)."""
+    cx = V.Ctx(eng)
+    try:
+        _check_value(cx, eng, node, tok)
+    except V.Bad as e:
+        return [(x.a, x.b, x.level, x.msg) for x in [e] + cx.notes]
+    return [(x.a, x.b, x.level, x.msg) for x in cx.notes]
+
+
+def _check_value(cx, eng, node, tok):
+    p, pr, proj, end = node.parser or "", node.props, eng.project, len(tok)
     if p in ("brigadier:integer", "brigadier:long", "brigadier:float", "brigadier:double"):
-        try:
-            v = float(tok)
-        except ValueError:
-            return None
-        lo, hi = pr.get("min"), pr.get("max")
+        whole = (V.INT_MIN, V.INT_MAX) if p == "brigadier:integer" else (None, None)
+        lo, hi, v = pr.get("min", whole[0]), pr.get("max", whole[1]), float(tok)
         if lo is not None and v < lo or hi is not None and v > hi:
-            return "error", f"Value must be between {lo if lo is not None else '-∞'} and {hi if hi is not None else '∞'}"
-        return None
-    regname = {"minecraft:block_state": "block", "minecraft:block_predicate": "block", "minecraft:item_stack": "item",
-               "minecraft:item_predicate": "item", "minecraft:entity_summon": "entity_type", "minecraft:mob_effect": "mob_effect",
-               "minecraft:particle": "particle_type"}.get(p)
-    if p in REGISTRY_PARSERS:
-        regname = pr.get("registry", "").removeprefix("minecraft:")
-    if regname and reg.loaded and not tok.startswith("#"):
-        m = re.match(r"([a-z0-9_.\-]+:)?[a-z0-9_./\-]+", tok)
-        if m:
-            name = m.group(0)
-            if ":" in name and not name.startswith("minecraft:"):
-                return None  # another namespace (mods, other datapacks)
-            full = "minecraft:" + name.removeprefix("minecraft:")
-            ids = reg.idset(regname)
-            if ids and full not in ids:
-                label = regname.split("/")[-1].replace("_", " ")
-                return "warn", f"Unknown {label} “{name}”." + _suggest_word(full, ids).replace("minecraft:", "")
-        return None
+            raise V.Bad(0, end, _tr("The value must be between {} and {}").format(lo if lo is not None else "-∞", hi if hi is not None else "∞"))
+        return
+    V.check_arg(cx, p, pr, tok)
+    if tok.startswith("{"):
+        return
+    regname = pr.get("registry", "").removeprefix("minecraft:") if p in REGISTRY_PARSERS else REGISTRY_OF.get(p)
+    if regname == "attribute":
+        return V.attribute(cx, tok, 0, end)
+    if regname:
+        bare = tok.lstrip("#")
+        if not (proj.root and bare.split(":")[0] in proj.namespaces and ":" in bare) and not tok.startswith("#"):
+            try:
+                cx.known(regname, tok, 0, end)
+            except V.Bad as e:  # place/locate: the function loads, only that command fails
+                raise V.Bad(e.a, e.b, e.msg, "warn" if p.endswith("_key") else e.level)
     ref = {"minecraft:function": ("function", "tag_function"), "minecraft:loot_table": ("loot_table",),
            "minecraft:loot_predicate": ("predicate",), "minecraft:loot_modifier": ("item_modifier",)}.get(p)
     if p == "minecraft:resource_location" and node.name in ("advancement", "recipe"):
@@ -404,40 +421,95 @@ def check_value(eng, node, tok):
     if ref and proj.root:
         bare = tok.lstrip("#")
         ns = bare.split(":")[0] if ":" in bare else "minecraft"
-        if ns in proj.namespaces and tok not in {x for k in ref for x in proj.ids[k]}:
-            return "warn", f"“{tok}” does not exist in this datapack."
+        mine = {x for k in ref for x in proj.ids[k]}
+        if ns in proj.namespaces - {"minecraft"} and tok not in mine:
+            # a missing function only does nothing; a missing loot table/predicate/modifier breaks the whole function
+            hard = p != "minecraft:function" and p != "minecraft:resource_location" and cx.fmt >= 41
+            raise V.Bad(0, end, _tr("“{}” does not exist in this datapack.").format(tok) + V.close_to(tok, mine), "error" if hard else "warn")
+    if p == "minecraft:loot_table":
+        cx.known("loot_table", tok, 0, end)
     if p == "minecraft:objective" and proj.root and proj.objectives and tok not in proj.objectives:
-        return "info", f"Objective “{tok}” is never created in this datapack (it may come from another pack)."
-    return None
+        raise V.Bad(0, end, _tr("Objective “{}” is never created in this datapack (it may come from another pack).").format(tok)
+                    + V.close_to(tok, proj.objectives), "info")
 
 
 def lint_line(eng, line, ln):
     tree, out = eng.tree, []
     body = line.lstrip()
     off = len(line) - len(body)
-    if not body.strip() or body[0] in "#$":
+    macro = body.startswith("$")
+    if not body.strip() or body[0] == "#":
         return out
+    if macro:
+        body, off = body[1:], off + 1
+        try:
+            V.check_macro(body)
+        except V.Bad as e:
+            return [(ln, off + e.a, off + e.b, e.level, e.msg)]
+    elif body.startswith("//"):
+        return [(ln, off, off + 2, "error", _tr("Comments start with “#”, not “//”"))]
     if body.startswith("/"):
-        out.append((ln, off, off + 1, "warn", "Functions don't need a leading “/”"))
+        out.append((ln, off, off + 1, "error", _tr("Functions don't accept the leading “/”: remove it")))
         body, off = body[1:], off + 1
     toks = spans(body)
     states = prev = [(tree.root, 0)]
-    for tok, a, b in toks:
+    broken, skip, fmt = False, 0, getattr(eng, "fmt", None) or V.LATEST
+    for n, (tok, a, b) in enumerate(toks):
+        if macro and "$(" in tok:
+            return out  # from here on the line depends on the values
+        if skip:
+            skip -= 1
+            continue
+        literal = any(c.kind == "literal" and name == tok for node, rem in states if rem == 0 for name, c in tree.kids(node).items())
+        fresh = [rem == 0 for _node, rem in states]
         states, matched = advance(tree, states, tok)
         if not states:
             out.append((ln, off + a, off + b, "error", expected_text(tree, prev, tok)))
             return out
-        uniq = {id(n): n for n in matched}
-        if len(uniq) == 1:
-            bad = check_value(eng, next(iter(uniq.values())), tok)
-            if bad:
-                out.append((ln, off + a, off + b, bad[0], bad[1]))
+        uniq = {id(x): x for x in matched}
+        if uniq and not literal:
+            greedy = [x for x in uniq.values() if x.parser == "minecraft:message"]
+            if greedy and len(uniq) == 1:
+                try:
+                    V.check_message(V.Ctx(eng), body[a:])
+                except V.Bad as e:
+                    out.append((ln, off + a + e.a, off + a + e.b, e.level, e.msg))
+                return out
+            found = {}
+            for k, x in uniq.items():
+                if x.parser in TOKENS and any(fresh):
+                    group = toks[n:n + TOKENS[x.parser]]
+                    try:
+                        V.check_coords(group, x.parser in ("minecraft:block_pos", "minecraft:column_pos"))
+                        if x.parser == "minecraft:rotation" and any(t[0].startswith("^") for t in group):
+                            raise V.Bad(group[0][1], group[-1][2], _tr("A rotation uses numbers or ~, never ^"))
+                    except V.Bad as e:
+                        found[k] = [(e.a - a, e.b - a, e.level, e.msg)]
+                else:
+                    found[k] = check_value(eng, x, tok)
+            wrong = {k for k, v in found.items() if any(p[2] == "error" for p in v)}
+            if wrong and len(wrong) == len(uniq):  # no reading of this word works
+                best = max((found[k] for k in wrong), key=lambda v: v[0][0])
+                out += [(ln, off + a + c0, off + a + c1, lv, m) for c0, c1, lv, m in best]
+                broken = True
+                if any(p[1] >= len(tok) - 1 and p[0] == 0 for p in best) and n == len(toks) - 1:
+                    return out
+            else:
+                states = [st for st in states if id(st[0]) not in wrong]
+                if len(uniq) - len(wrong) == 1:
+                    k = next(k for k in uniq if k not in wrong)
+                    out += [(ln, off + a + c0, off + a + c1, lv, m) for c0, c1, lv, m in found.get(k, [])]
+            if fmt < V.COMPONENTS and any(x.parser == "minecraft:particle" for x in uniq.values()):
+                skip = OLD_PARTICLES.get(tok.removeprefix("minecraft:"), 0)
         prev = states
-    if toks and not any(is_end(st) for st in states):
+    if toks and not broken and not any(is_end(st) for st in states):
         a, b = toks[-1][1], toks[-1][2]
         lits, args = _expected(tree, states)
         shown = (lits[:6] + args)[:8]
-        out.append((ln, off + a, off + b, "error", "Incomplete command" + (". Expected: " + " ".join(shown) if shown else "")))
+        out.append((ln, off + a, off + b, "error", _tr("Incomplete command") + (_tr(". Expected: {}").format(" ".join(shown)) if shown else "")))
+    if not macro and "$(" in body:
+        i = body.index("$(")
+        out.append((ln, off + i, off + len(body), "warn", _tr("$(…) only works in a line that starts with $")))
     return out
 
 
@@ -446,12 +518,22 @@ def lint(eng, text):
     out, lines, i = [], text.split("\n"), 0
     while i < len(lines):
         start, joined = i, lines[i].rstrip("\r")
+        pieces = [(0, i, 0)]  # (column in the joined command, physical line, column there)
         while joined.rstrip().endswith("\\") and i + 1 < len(lines):
             i += 1
-            joined = joined.rstrip()[:-1] + " " + lines[i].strip()
+            joined = joined.rstrip()[:-1]
+            nxt = lines[i].rstrip("\r")
+            pieces.append((len(joined), i, len(nxt) - len(nxt.lstrip())))
+            joined += nxt.lstrip()
         found = lint_line(eng, joined, start)
-        if i > start:  # multi-line command: columns no longer map to one physical line
-            found = [(start, 0, max(1, len(lines[start])), lv, m) for _l, _a, _b, lv, m in found]
+        if len(pieces) > 1:
+            found = [_place(pieces, lines, *x) for x in found]
         out += found
         i += 1
     return out
+
+
+def _place(pieces, lines, _ln, c0, c1, level, msg):
+    at, ln, col = next(x for x in reversed(pieces) if x[0] <= c0 or x[0] == 0)
+    a = min(c0 - at + col, max(0, len(lines[ln]) - 1))
+    return ln, a, max(a + 1, min(len(lines[ln]), a + c1 - c0)), level, msg

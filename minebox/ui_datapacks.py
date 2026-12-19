@@ -608,6 +608,7 @@ SHORTCUTS = [
     (_tr("Datapack tools"), [
         ("Ctrl+Shift+L", _tr("Add load & tick, using the datapack's namespace")), ("F5", _tr("Validate the whole datapack")),
         ("F6", _tr("Test in a temporary Minecraft server")),
+        ("Ctrl+Alt+C", _tr("Colours: HEX for texts, number for leather armour")),
         ("Ctrl+Shift+F", "Format JSON"), ("Ctrl+Shift+I", _tr("Install into a world")), ("Ctrl+Shift+E", _tr("Export as .zip")),
         ("F1", _tr("Show this help"))]),
     (_tr("Editor"), [
@@ -621,6 +622,8 @@ TIPS = [
     _tr("Underlines: red = error, yellow = warning, blue = note. Put the cursor on the line to read the message at the bottom."),
     _tr("Commands are checked against the official command tree of the datapack's Minecraft version (downloaded and cached, "
     "so new versions work by themselves)."),
+    _tr("Selectors, item components, block states, NBT, text colours and JSON files are checked too, with the rules of the datapack's version."),
+    _tr("With the cursor on a colour (#FF8800 or dyed_color=…), Ctrl+Alt+C opens it and Insert replaces it."),
     _tr("To create a function inside a folder, right-click the folder in the file tree and choose New file here, "
     "or type a name like utils/my_function."),
     _tr("JSON files (advancements, recipes, loot tables, tags) also get suggestions: type a quote or press Ctrl+Space."),
@@ -808,6 +811,7 @@ class DatapackPage(QWidget):
         act(_tr('Export .zip'), SP.SP_DialogOpenButton, self.export_zip, "Ctrl+Shift+E")
         act(_tr('Search'), SP.SP_FileDialogContentsView, self.open_search, "Ctrl+Alt+F", _tr('Search and replace in the whole datapack (Ctrl+Alt+F)'))
         act(_tr('Tellraw'), SP.SP_MessageBoxInformation, self.open_tellraw, "Ctrl+Alt+T", _tr('Tellraw / title generator (Ctrl+Alt+T)'))
+        act(_tr('Colours'), SP.SP_DesktopIcon, self.open_colors, "Ctrl+Alt+C", _tr('Colours for texts (HEX) and leather armour (Ctrl+Alt+C)'))
         act(_tr('Format JSON'), SP.SP_FileDialogDetailedView, self.format_json, "Ctrl+Shift+F")
         act(_tr('Load / Tick'), SP.SP_BrowserReload, self.add_load_tick, "Ctrl+Shift+L",
             _tr("Add load.json and tick.json using this datapack's namespace"))
@@ -1137,6 +1141,8 @@ class DatapackPage(QWidget):
         if tab.mode == "json":
             err = dp.json_error(text)
             tab.diags = [(err[0] - 1, err[1] - 1, err[1], "error", _tr('JSON: {}').format(err[2]))] if err else []
+            if not err and EDITOR["lint"]:
+                tab.diags = self.engine.lint_json(tab.edit.json_kind, text)
         elif tab.mode == "function" and EDITOR["lint"]:
             tab.diags = self.engine.lint(text)
         else:
@@ -1264,7 +1270,32 @@ class DatapackPage(QWidget):
                 QApplication.clipboard().setText(cmd)
                 self.say(_tr('Open a .mcfunction file to insert directly. The command was copied instead.'))
 
-        TellrawDialog(self, insert).show()
+        TellrawDialog(self, insert, self.fmt()).show()
+
+    def open_colors(self):
+        """Colour tool; with the cursor on a colour it starts from it and Insert replaces it."""
+        from . import colors
+        from .ui_colors import ColorDialog
+        tab, start = self.tabs.currentWidget(), None
+        if isinstance(tab, EditorTab):
+            c = tab.edit.textCursor()
+            hit = colors.at(c.block().text(), c.positionInBlock())
+            if c.hasSelection():
+                start = colors.read(c.selectedText())
+            elif hit:
+                start = hit[2]
+                c.setPosition(c.block().position() + hit[0])
+                c.setPosition(c.block().position() + hit[1], QTextCursor.KeepAnchor)
+                tab.edit.setTextCursor(c)
+
+        def insert(text):
+            now = self.tabs.currentWidget()
+            if not isinstance(now, EditorTab):
+                return False
+            now.edit.insertPlainText(text)
+            return True
+
+        ColorDialog(self, insert, self.fmt(), start, isinstance(tab, EditorTab) and tab.mode == "json").show()
 
     def goto_line(self):
         tab = self.tabs.currentWidget()

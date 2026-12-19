@@ -54,15 +54,16 @@ def replace_project(root, needle, repl, case=False, regex=False):
     return done
 
 
-def tellraw_json(text, color="white", bold=False, italic=False, underlined=False, click_cmd="", hover=""):
+def tellraw_json(text, color="white", bold=False, italic=False, underlined=False, click_cmd="", hover="", fmt=48):
+    new = fmt >= 71  # 1.21.5 renamed the events; the old names are silently ignored
     d = {"text": text, "color": color}
     for k, v in (("bold", bold), ("italic", italic), ("underlined", underlined)):
         if v:
             d[k] = True
     if click_cmd:
-        d["clickEvent"] = {"action": "run_command", "value": click_cmd}
+        d["click_event" if new else "clickEvent"] = {"action": "run_command", "command" if new else "value": click_cmd}
     if hover:
-        d["hoverEvent"] = {"action": "show_text", "contents": hover}
+        d["hover_event" if new else "hoverEvent"] = {"action": "show_text", "value" if new else "contents": hover}
     return json.dumps(d, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -144,9 +145,9 @@ class SearchDialog(EscDialog):
 class TellrawDialog(EscDialog):
     """Builds a tellraw / title command with colours, styles, click and hover."""
 
-    def __init__(self, parent, insert):
+    def __init__(self, parent, insert, fmt=48):
         super().__init__(parent)
-        self.insert = insert
+        self.insert, self.fmt = insert, fmt
         self.setWindowTitle(_tr('Tellraw generator'))
         self.setMinimumWidth(560)
         form = QFormLayout(self)
@@ -156,6 +157,8 @@ class TellrawDialog(EscDialog):
         self.text = QLineEdit(_tr('Hello world'))
         self.color = QComboBox()
         self.color.addItems(COLORS)
+        self.color.setEditable(True)
+        self.color.setToolTip(_tr("Choose a name or type a HEX colour like #FF8800"))
         self.bold, self.italic, self.under = QCheckBox(_tr('Bold')), QCheckBox(_tr('Italic')), QCheckBox(_tr('Underlined'))
         self.click = QLineEdit()
         self.click.setPlaceholderText(_tr('Command to run on click, e.g. /function demo:menu (optional)'))
@@ -187,15 +190,15 @@ class TellrawDialog(EscDialog):
         form.addRow(btns)
         for w in (self.target, self.text, self.click, self.hover):
             w.textChanged.connect(self.update_out)
-        for w in (self.cmd, self.color):
-            w.currentIndexChanged.connect(self.update_out)
+        self.cmd.currentIndexChanged.connect(self.update_out)
+        self.color.currentTextChanged.connect(self.update_out)
         for w in (self.bold, self.italic, self.under):
             w.toggled.connect(self.update_out)
         self.update_out()
 
     def build(self):
-        js = tellraw_json(self.text.text(), self.color.currentText(), self.bold.isChecked(), self.italic.isChecked(),
-                          self.under.isChecked(), self.click.text().strip(), self.hover.text().strip())
+        js = tellraw_json(self.text.text(), self.color.currentText().strip() or "white", self.bold.isChecked(), self.italic.isChecked(),
+                          self.under.isChecked(), self.click.text().strip(), self.hover.text().strip(), self.fmt)
         i, tgt = self.cmd.currentIndex(), self.target.text().strip() or "@a"
         if i == 0:
             return f"tellraw {tgt} {js}"

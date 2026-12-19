@@ -124,3 +124,13 @@ The New Folder button is back on the Datapack Editor toolbar (2.5.0 had moved it
 
 ## License
 GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang or Microsoft.
+
+## 2.6.0
+- **The Datapack Editor's checker reads inside the arguments now:** selectors, item components, block states, NBT, text
+  components, particles, ranges, coordinates and macro lines, with the rules of the datapack's own version. It also says what
+  Minecraft ignores in silence (like `clickEvent` since 1.21.5). Recipes, advancements, loot tables, predicates, item modifiers
+  and tags are checked while you type. Messages are translated.
+- **Colour tool** (Tools → Colours, Ctrl+Alt+C): HEX for `color:`, the number for leather armour (`dyed_color`), a ready `give`
+  command, survival dye mixing and gradient text. With the cursor on a colour, Insert replaces it.
+- Fixes: packs with more than 800 functions showed existing functions as missing; the tellraw generator wrote click/hover events
+  that 1.21.5+ ignores, and now takes HEX colours; “kill a mob” advancements created for 26.2 did not load; problems in multi-line commands are shown on the right line.

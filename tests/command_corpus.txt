@@ -1,0 +1,592 @@
+give @s leather_helmet[dyed_color=8388403]
+give @s leather_helmet[dyed_color=0x7FFF33]
+give @s leather_helmet[dyed_color=[0.5,1.0,0.2]]
+give @s leather_helmet[dyed_color={rgb:8388403}]
+give @s leather_helmet[dyed_color="#7FFF33"]
+give @s leather_helmet[dyed_color=16777216]
+give @s leather_helmet[dyed_color=-1]
+give @s leather_helmet[dyed_color=99999999999]
+give @s leather_helmet{display:{color:8388403}}
+give @s diamond_sword[custom_nam="x"]
+give @s diamond_sword[custom_name="x"]
+give @s diamond_sword[custom_name='{"text":"x"}']
+give @s diamond_sword[custom_name='{"text":"x","color":"#ff00aa"}']
+give @s diamond_sword[custom_name='{"text":"x","color":"vermelho"}']
+give @s diamond_sword[custom_name='{"text":"x"']
+give @s diamond_sword[custom_name={text:"x",color:"#ff00aa"}]
+give @s diamond_sword[custom_name={text:"x",color:"vermelho"}]
+give @s diamond_sword[lore=["a","b"]]
+give @s diamond_sword[lore=['"a"','{"text":"b","color":"red"}']]
+give @s diamond_sword[lore="a"]
+give @s diamond_sword[enchantments={sharpness:5}]
+give @s diamond_sword[enchantments={sharpnes:5}]
+give @s diamond_sword[enchantments={sharpness:0}]
+give @s diamond_sword[enchantments={sharpness:255}]
+give @s diamond_sword[enchantments={sharpness:256}]
+give @s diamond_sword[enchantments={levels:{sharpness:5}}]
+give @s diamond_sword[enchantments={"minecraft:sharpness":5}]
+give @s diamond_sword[enchantments={outro:coisa:5}]
+give @s diamond_sword[max_stack_size=100]
+give @s diamond_sword[max_stack_size=0]
+give @s stone[max_stack_size=99]
+give @s diamond_sword[damage=-1]
+give @s diamond_sword[damage=5]
+give @s diamond_sword[rarity=epic]
+give @s diamond_sword[rarity=lendario]
+give @s diamond_sword[rarity="epic"]
+give @s diamond_sword[unbreakable={}]
+give @s diamond_sword[unbreakable=true]
+give @s diamond_sword[unbreakable]
+give @s diamond_sword[!damage]
+give @s diamond_sword[!nada]
+give @s diamond_sword[custom_data={a:1,b:{c:"d"}}]
+give @s diamond_sword[custom_data={a:1,b:{c:"d"}]
+give @s diamond_sword[custom_data={a:1,}]
+give @s diamond_sword[custom_data={a:[1,2,]}]
+give @s diamond_sword[custom_data={a:[1,"b"]}]
+give @s diamond_sword[custom_data={a:[I;1,2]}]
+give @s diamond_sword[custom_data={a:[I;1,2.5]}]
+give @s diamond_sword[custom_data={a b:1}]
+give @s diamond_sword[custom_data={a:b c}]
+give @s diamond_sword[custom_data={a:1b,b:2.5f,c:3L,d:1e3}]
+give @s diamond_sword[custom_data={a:10x}]
+give @s diamond_sword[custom_data={a:bool(1)}]
+give @s diamond_sword[custom_data={a:"\n"}]
+give @s diamond_sword[custom_data={a:'it\'s'}]
+give @s diamond_sword[custom_data={a:"x\q"}]
+give @s diamond_sword[custom_data={a:ação}]
+give @s diamond_sword[custom_data={a;1}]
+give @s diamond_sword[damage=1,damage=2]
+give @s diamond_sword[glint=true]
+give @s diamond_sword[enchantment_glint_override=true]
+give @s diamond_sword[enchantment_glint_override=sim]
+give @s diamond_sword[ damage = 5 , repair_cost = 2 ] 1
+give @s #minecraft:swords
+give @s diamond_sword[]
+clear @s *[custom_data={a:1}]
+clear @s *[custom_data~{a:1}]
+clear @s #minecraft:swords
+clear @s #minecraft:nao_tem
+clear @s diamond_sword[!damage|damage=1]
+clear @s diamond_sword[nada=1]
+execute if items entity @s weapon *[damage~{durability:5}]
+kill @e[type=zombie]
+kill @e[type=zombi]
+kill @e[type=!zombie,type=!pig]
+kill @e[type=zombie,type=pig]
+kill @e[type=#minecraft:skeletons]
+kill @e[type=#minecraft:nao_tem]
+kill @e[type=outro:bicho]
+kill @e[tpye=zombie]
+kill @e[distance=5..1]
+kill @e[distance=..5]
+kill @e[distance=-1..]
+kill @e[distance=5]
+kill @e[distance=..]
+kill @e[distance=abc]
+kill @e[limit=0]
+kill @e[limit=-1]
+kill @e[limit=1.5]
+kill @e[limit=1,limit=2]
+kill @e[sort=near]
+kill @e[sort=nearest]
+kill @s[sort=nearest]
+kill @s[limit=1]
+kill @e[gamemode=foo]
+kill @a[gamemode=creative]
+kill @a[gamemode=!creative,gamemode=!spectator]
+kill @a[gamemode=creative,gamemode=survival]
+kill @a[gamemode=creative,gamemode=!survival]
+kill @a[level=5..1]
+kill @a[level=-1]
+kill @a[level=1..5]
+kill @e[x_rotation=-90..90]
+kill @e[x=1,y=2.5,z=-3,dx=1,dy=1,dz=1]
+kill @e[x=~1]
+kill @e[x=1,x=2]
+kill @e[tag=a,tag=!b,tag=]
+kill @e[tag=a b]
+kill @e[team=]
+kill @e[team=!]
+kill @e[name="a b"]
+kill @e[name=a b]
+kill @e[name=!a,name=!b]
+kill @e[name=a,name=b]
+kill @e[scores={a=1..5,b=3}]
+kill @e[scores={a=5..1}]
+kill @e[scores={a:1}]
+kill @e[scores={a=1}
+kill @e[nbt={a:1b}]
+kill @e[nbt=!{a:1b},nbt={b:2}]
+kill @e[nbt={a:1b]
+kill @e[nbt=a]
+kill @a[advancements={minecraft:story/root=true}]
+kill @a[advancements={minecraft:story/root={a=true}}]
+kill @a[advancements={minecraft:story/root=sim}]
+kill @e[predicate=a:b]
+kill @e[type = zombie , limit = 1]
+kill @e[type=zombie,]
+kill @e[]
+kill @e[type=zombie
+kill @x
+kill @e [type=zombie]
+tellraw @a {"text":"oi","color":"red"}
+tellraw @a {"text":"oi","color":"#FF00aa"}
+tellraw @a {"text":"oi","color":"#GG0000"}
+tellraw @a {"text":"oi","color":"#F00"}
+tellraw @a {"text":"oi","color":"vermelho"}
+tellraw @a {"text":"oi","color":"RED"}
+tellraw @a {"text":"oi","bold":sim}
+tellraw @a {"text":"oi","bold":true}
+tellraw @a {"text":"oi","bold":"true"}
+tellraw @a {"txt":"oi"}
+tellraw @a {"text":"oi","colour":"red"}
+tellraw @a {text:"oi",color:"red"}
+tellraw @a {text:oi}
+tellraw @a {'text':'oi'}
+tellraw @a ["",{"text":"oi"},"x"]
+tellraw @a []
+tellraw @a "oi"
+tellraw @a oi
+tellraw @a {"text":"oi",}
+tellraw @a {"text":"oi"
+tellraw @a {"text":"oi","clickEvent":{"action":"run_command","value":"/say x"}}
+tellraw @a {"text":"oi","click_event":{"action":"run_command","command":"/say x"}}
+tellraw @a {"text":"oi","click_event":{"action":"nada","command":"/say x"}}
+tellraw @a {"text":"oi","hover_event":{"action":"show_text","value":"x"}}
+tellraw @a {"text":"oi","extra":[{"text":"b","color":"nao"}]}
+tellraw @a {"text":"oi","extra":[]}
+tellraw @a {"score":{"name":"@s","objective":"a"}}
+tellraw @a {"selector":"@e[tpye=a]"}
+tellraw @a {"text":"oi","shadow_color":-1}
+title @a title {"text":"oi","color":"bleu"}
+setblock ~ ~ ~ oak_stairs[facing=north]
+setblock ~ ~ ~ oak_stairs[facing=up]
+setblock ~ ~ ~ oak_stairs[facng=north]
+setblock ~ ~ ~ oak_stairs[facing=north,facing=south]
+setblock ~ ~ ~ oak_stairs[facing=north,]
+setblock ~ ~ ~ oak_stairs[ facing = north ]
+setblock ~ ~ ~ stone[facing=north]
+setblock ~ ~ ~ chest{Items:[{Slot:0b,id:"stone",count:1}]}
+setblock ~ ~ ~ chest[facing=west]{Lock:"x"}
+setblock ~ ~ ~ chest{Items:[}
+setblock ~ ~ ~ #minecraft:wool
+execute if block ~ ~ ~ #minecraft:wool run say x
+execute if block ~ ~ ~ #minecraft:stairs[facing=up] run say x
+execute if block ~ ~ ~ #minecraft:nao_tem run say x
+execute if block ~ ~ ~ oak_stairs[facing=north]{a:1} run say x
+setblock ~ ^ ~ stone
+tp @s ~ ~ ^
+tp @s ^ ^ ^1
+tp @s ~1 ~-.5 ~.5
+tp @s 1 2 3 ~ ~
+summon zombie ~ ~ ~ {Tags:["a","b"]}
+summon zombie ~ ~ ~ {Tags:["a","b"}
+summon zombi ~ ~ ~
+summon zombie ~ ~ ~ {CustomName:'"x"',NoAI:1b}
+gamemode creativ @a
+gamemode creative @a
+playsound minecraft:entity.zombie.ambient master @a
+playsound minecraft:entity.zombi.ambient master @a
+playsound entity.zombie.ambient hostil @a
+execute if score @s x matches 5..1
+execute if score @s x matches 1..5
+execute if score @s x matches ..
+execute if score @s x matches 1.5
+time set 10x
+time set 1d
+time set 1.5s
+time set day
+effect give @a speed 10 300
+effect give @a speed infinite 1 true
+effect give @a sped
+particle dust{color:[1.0,0.0,0.0],scale:1} ~ ~ ~
+particle dust{color:[1.0,0.0,0.0],scale:1 ~ ~ ~
+particle dust 1 0 0 1 ~ ~ ~
+particle flame ~ ~ ~
+say (oi :( "tudo {certo
+say it's @e[tpye=x]
+data merge storage a:b {a:1,b:'c d'}
+data modify storage a:b x set value {a:[1,2
+data modify storage a:b x set value "oi"
+data modify entity @s Pos[0] set value 1.0d
+scoreboard players set @a x 1
+scoreboard players set #fake x 1
+scoreboard players operation @s x += @s y
+attribute @s minecraft:generic.max_health base set 20
+attribute @s minecraft:max_health base set 20
+execute as @a at @s if entity @e[type=pig,distance=..3] run return 1
+return run say oi
+execute as @a run
+function a:nao_existe
+loot give @s loot minecraft:chests/nao_tem
+kill @a[type=player]
+kill @p[type=zombie]
+kill @r[type=player]
+kill @s[type=player]
+kill @n[type=pig]
+kill @p[limit=2]
+kill @p[sort=random]
+kill @r[limit=3]
+kill @r[sort=nearest]
+kill @n[limit=3]
+kill @e[type=!pig,type=zombie]
+kill @e[type=#minecraft:skeletons,type=!skeleton]
+kill @e[type=#minecraft:skeletons,type=skeleton]
+kill @e[type=skeleton,type=#minecraft:skeletons]
+kill @e[type="zombie"]
+kill @e[name=!a,name=b]
+kill @e[name=""]
+kill @e[name='a b']
+kill @e[team=a,team=b]
+kill @e[team=!a,team=!b]
+kill @e[team=!a,team=b]
+kill @e[gamemode=!creative,gamemode=survival]
+kill @e[gamemode="creative"]
+kill @e[gamemode=Creative]
+kill @e[distance=1..2,distance=3]
+kill @e[distance=-5]
+kill @e[distance=1...5]
+kill @e[distance=1.5..2.5]
+kill @e[scores={a=1},scores={b=1}]
+kill @e[scores={}]
+kill @e[scores={a=!1}]
+kill @e[scores={a=1,}]
+kill @e[scores={a=1.5}]
+kill @e[advancements={}]
+kill @e[x_rotation=1,x_rotation=2]
+kill @e[x_rotation=90..-90]
+kill @e[y_rotation=170..-170]
+kill @e[distance=!1]
+kill @e[limit=!1]
+kill @e[sort=!nearest]
+kill @e[level=1.5]
+kill @e[dx=a]
+kill @e[x=.5]
+kill @e[tag=a:b]
+kill @e[tag="a b"]
+kill @e[tag]
+kill @e[tag=a;tag=b]
+kill @e[tag=a,,tag=b]
+kill @e[Tag=a]
+kill @e[predicate=!a:b,predicate=c:d]
+kill @e[nbt={a:1},nbt={b:1}]
+kill @e[type=minecraft:Zombie]
+kill @e[ ]
+kill Notch
+kill a;b
+kill @a[
+kill @
+give @p[limit=2] stone
+give @e stone
+give @e[type=player] stone
+tp @s @e
+tp @s @e[limit=1]
+tp @s @e[type=pig]
+tp @s @p
+tp @s @a
+setblock 1.5 2 3 stone
+setblock ~1.5 ~ ~ stone
+setblock ~+1 ~ ~ stone
+tp @s ~+1 ~ ~
+tp @s 1. 2 3
+forceload add ~ ^
+forceload add 1.5 2
+tp @s 1 2 3 ^ ^
+data merge storage a:b {a:01}
+data merge storage a:b {a:128b}
+data merge storage a:b {a:127b}
+data merge storage a:b {a:3000000000}
+data merge storage a:b {a:3000000000L}
+data merge storage a:b {a:1_000}
+data merge storage a:b {a:0xFF}
+data merge storage a:b {a:0b101}
+data merge storage a:b {a:200ub}
+data merge storage a:b {a:.5}
+data merge storage a:b {a:-.5f}
+data merge storage a:b {a:5.}
+data merge storage a:b {a:-x}
+data merge storage a:b {a:+1}
+data merge storage a:b {a:1.5.2}
+data merge storage a:b {a:minecraft:stone}
+data merge storage a:b {a:}
+data merge storage a:b {a:1,,b:2}
+data merge storage a:b {,a:1}
+data merge storage a:b {:1}
+data merge storage a:b {"":1}
+data merge storage a:b {1a:1}
+data merge storage a:b {a.b-c+d:1}
+data merge storage a:b {a:b/c}
+data merge storage a:b {a:"b}
+data merge storage a:b {a:'b"c'}
+data merge storage a:b {a:"b\'c"}
+data merge storage a:b {a:"\u00e7"}
+data merge storage a:b {a:"\x41"}
+data merge storage a:b {a:"\u00g7"}
+data merge storage a:b {a:"\N{Snowman}"}
+data merge storage a:b {a:"\s"}
+data merge storage a:b {a:"b"c}
+data merge storage a:b {a:[B;1b,2b]}
+data merge storage a:b {a:[B;1,2]}
+data merge storage a:b {a:[I;1b]}
+data merge storage a:b {a:[L;1L]}
+data merge storage a:b {a:[L;1]}
+data merge storage a:b {a:[X;1]}
+data merge storage a:b {a:[I;]}
+data merge storage a:b {a:[1,2b]}
+data merge storage a:b {a:[[1],{b:2}]}
+data merge storage a:b {a:[{b:1},{c:2}]}
+data merge storage a:b {a:[1 2]}
+data merge storage a:b {a:True}
+data merge storage a:b {a:1,a:2}
+data merge storage a:b { a : 1 , b : [ 1 , 2 ] }
+data merge storage a:b {a:bool("x")}
+data merge storage a:b {a:uuid("f81d4fae-7dec-11d0-a765-00a0c91e6bf6")}
+data merge storage a:b {a:nada(1)}
+data merge storage a:b {a:1}}
+data merge storage a:b [1]
+data modify storage a:b x set value oi
+data modify storage a:b x set value oi tudo
+data modify storage a:b x set value 'oi'
+data modify storage a:b x[0].y{z:1} set value 1
+data modify storage a:b x[ set value 1
+data modify storage a:b "x y".z set value 1
+data get storage a:b x 1.5
+$say $(nome)
+$say oi
+$say $(nome
+$say $(no me)
+$say $()
+$kill @e[type=$(t)]
+$give @s $(item)[custom_name="$(n)"] $(c)
+say $(nome)
+kill @e[type=$(t)]
+ $say $(nome)
+give @s stone 0
+give @s stone 64
+give @s stone 99999
+give @s stone[custom_name=x]
+give @s stone[custom_name=oi tudo]
+give @s stone[custom_name='oi']
+give @s stone[custom_name=""]
+give @s stone[item_name="x"]
+give @s stone[item_name={txt:"a"}]
+give @s stone[item_name='{"txt":"a"}']
+give @s stone[lore=[{text:"a",italic:false}]]
+give @s stone[lore=['{"text":"a",italic:false}']]
+give @s stone[lore=[]]
+give @s stone[repair_cost=-1]
+give @s stone[repair_cost=1.5]
+give @s stone[repair_cost="1"]
+give @s stone[max_damage=0]
+give @s stone[max_damage=10]
+give @s stone[max_damage=10,max_stack_size=64]
+give @s stone[max_damage=10,max_stack_size=1]
+give @s stone[glider={}]
+give @s stone[glider=true]
+give @s stone[intangible_projectile={}]
+give @s stone[item_model="a:b"]
+give @s stone[item_model=stone]
+give @s stone[item_model="A:B"]
+give @s stone[custom_model_data=1]
+give @s stone[custom_model_data={floats:[1.0]}]
+give @s stone[custom_model_data={strings:["a"],colors:[1],flags:[true]}]
+give @s stone[food={nutrition:4,saturation:2.5}]
+give @s stone[food={nutrition:-4,saturation:2.5}]
+give @s stone[food={nutrition:4}]
+give @s stone[food={nutrition:4,saturation:2.5,nada:1}]
+give @s stone[food={saturation_modifier:1.0,nutrition:4}]
+give @s stone[consumable={}]
+give @s stone[consumable={animation:"eat"}]
+give @s stone[consumable={animation:"nada"}]
+give @s stone[enchantable={value:10}]
+give @s stone[enchantable={value:0}]
+give @s stone[stored_enchantments={mending:1}]
+give @s stone[stored_enchantments={mendin:1}]
+give @s stone[potion_contents="swiftness"]
+give @s stone[potion_contents={potion:"swiftness"}]
+give @s stone[potion_contents={potion:"nada"}]
+give @s stone[potion_contents={custom_color:16711680}]
+give @s stone[potion_contents={custom_effects:[{id:"speed",duration:200,amplifier:1}]}]
+give @s stone[potion_contents={custom_effects:[{id:"nada",duration:200}]}]
+give @s stone[attribute_modifiers=[{type:"attack_damage",amount:5,operation:"add_value",id:"a:b"}]]
+give @s stone[attribute_modifiers=[{type:"attack_damage",amount:5,operation:"soma",id:"a:b"}]]
+give @s stone[attribute_modifiers=[{type:"nada",amount:5,operation:"add_value",id:"a:b"}]]
+give @s stone[attribute_modifiers=[{type:"attack_damage",amount:5,operation:"add_value"}]]
+give @s stone[attribute_modifiers=[{type:"attack_damage",amount:5,operation:"add_value",id:"a:b",slot:"mainhand"}]]
+give @s stone[attribute_modifiers=[{type:"attack_damage",amount:5,operation:"add_value",id:"a:b",slot:"mao"}]]
+give @s stone[attribute_modifiers=[{type:"generic.attack_damage",amount:5,operation:"add_value",name:"x",uuid:[I;1,2,3,4]}]]
+give @s stone[equippable={slot:"head"}]
+give @s stone[equippable={slot:"cabeca"}]
+give @s stone[equippable={}]
+give @s stone[hide_tooltip={}]
+give @s stone[hide_additional_tooltip={}]
+give @s stone[fire_resistant={}]
+give @s stone[tooltip_display={hide_tooltip:true}]
+give @s stone[tooltip_display={hidden_components:["nada"]}]
+give @s stone[trim={pattern:"sentry",material:"gold"}]
+give @s stone[trim={pattern:"nada",material:"gold"}]
+give @s stone[map_color=255]
+give @s stone[base_color="red"]
+give @s stone[base_color="vermelho"]
+give @s stone[block_state={facing:"north"}]
+give @s stone[block_state={facing:1}]
+give @s stone[container=[{slot:0,item:{id:"stone"}}]]
+give @s stone[container=[{slot:0,item:{id:"nada"}}]]
+give @s stone[container=[{slot:300,item:{id:"stone"}}]]
+give @s stone[entity_data={id:"minecraft:pig"}]
+give @s stone[entity_data={Tags:["a"]}]
+give @s stone[profile="Notch"]
+give @s stone[profile={name:"Notch"}]
+give @s stone[unbreakable={show_in_tooltip:false}]
+give @s stone[enchantments={levels:{sharpness:1},show_in_tooltip:false}]
+give @s stone[firework_explosion={shape:"star",colors:[I;16711680]}]
+give @s stone[firework_explosion={shape:"estrela"}]
+give @s stone[use_cooldown={seconds:1}]
+give @s stone[use_cooldown={seconds:0}]
+give @s stone[weapon={}]
+give @s stone[minecraft:damage=1]
+give @s stone[outro:coisa=1]
+give @s outro:coisa
+give @s stone[Damage=1]
+give @s stone [damage=1]
+tellraw @a {"text":1}
+tellraw @a 1
+tellraw @a true
+tellraw @a {}
+tellraw @a {"translate":"a.b","with":["x"]}
+tellraw @a {"keybind":"key.jump"}
+tellraw @a {"nbt":"a","storage":"a:b"}
+tellraw @a {"nbt":"a"}
+tellraw @a {"score":{"name":"@s"}}
+tellraw @a {"text":"a","font":"A B"}
+tellraw @a {"text":"a","insertion":1}
+tellraw @a {"text":"a","extra":"b"}
+tellraw @a {"text":"a","italic":1}
+tellraw @a {"text":"a","color":16711680}
+tellraw @a {"text":"a","color":"#FF000000"}
+tellraw @a {"text":"a","color":"#"}
+tellraw @a {"text":"a","color":"reset"}
+tellraw @a {"text":"a","color":"minecraft:red"}
+tellraw @a {"text":"a","color":"FF0000"}
+tellraw @a {"text":"a","color":"#-12345"}
+tellraw @a {"text":"a","shadow_color":[1,0,0,1]}
+tellraw @a {"text":"a","shadow_color":[1,0,0]}
+tellraw @a {"text":"a","shadow_color":"#FF0000"}
+tellraw @a {"text":"a","click_event":{"action":"run_command","value":"/say x"}}
+tellraw @a {"text":"a","click_event":{"action":"open_url","url":"https://a.b"}}
+tellraw @a {"text":"a","click_event":{"action":"open_url","url":"a.b"}}
+tellraw @a {"text":"a","click_event":{"action":"open_file","path":"a"}}
+tellraw @a {"text":"a","click_event":{"action":"change_page","page":1}}
+tellraw @a {"text":"a","click_event":{"action":"change_page","page":0}}
+tellraw @a {"text":"a","hover_event":{"action":"show_item","id":"stone"}}
+tellraw @a {"text":"a","hover_event":{"action":"show_item","id":"nada"}}
+tellraw @a {"text":"a","hover_event":{"action":"nada"}}
+tellraw @a {"text":"a","clickEvent":{"action":"nada","value":"x"}}
+tellraw @a {"text":"a","hoverEvent":{"action":"show_text","contents":"x"}}
+tellraw @a {"text":"a","type":"text"}
+tellraw @a {"text":"a","type":"nada"}
+tellraw @a {"text":"a\nb"}
+tellraw @a {"text":"a" "color":"red"}
+tellraw @a {"text":"a","color":"red"} x
+tellraw @a {"object":"player","player":"Notch"}
+tellraw @a {"sprite":"item/stone"}
+bossbar add a:b {"text":"x","color":"azul"}
+bossbar set a:b color azul
+scoreboard objectives add a dummy
+scoreboard objectives add a nada
+scoreboard objectives add a minecraft.mined:minecraft.stone
+scoreboard objectives add a minecraft.mined:minecraft.nada
+scoreboard objectives setdisplay sidebar.team.red a
+scoreboard objectives setdisplay lado a
+scoreboard players operation a x ** b y
+team modify a color roxo
+team modify a color dark_purple
+item replace entity @s weapon.mainhand with stone
+item replace entity @s weapon.mao with stone
+item replace entity @s hotbar.9 with stone
+item replace entity @s hotbar.* with stone
+execute anchored eyes run say x
+execute anchored olhos run say x
+execute align xz run say x
+execute align xx run say x
+execute align w run say x
+execute store result score @s x run say x
+execute store result storage a:b x int 1 run say x
+execute in minecraft:the_nether run say x
+execute in nether run say x
+execute if biome ~ ~ ~ plains run say x
+execute if biome ~ ~ ~ nada run say x
+execute if predicate a:b run say x
+execute if predicate {condition:"random_chance",chance:0.5} run say x
+execute if score @s x matches -5..-1 run say x
+execute if score @s x matches 99999999999 run say x
+execute if score @s x = @s y run say x
+execute if score @s x == @s y run say x
+execute as @a run execute as @s run say x
+place feature oak
+place feature nada
+locate structure village_plains
+locate structure nada
+enchant @s sharpnes
+enchant @s sharpness 1
+gamerule doDaylightCycle false
+gamerule advance_time false
+gamerule advance_time talvez
+damage @s 5 minecraft:fall
+damage @s 5 nada
+schedule function a:b 5
+schedule function a:b 5s append
+schedule function a:b -5s
+schedule function a:b 5m
+function #a:b
+function a:B
+function a:b {x:1}
+function a:b with storage a:b x
+setblock ~ ~ ~ stone[]
+setblock ~ ~ ~ stone replac
+setblock ~ ~ ~ Stone
+setblock ~ ~ ~ outro:bloco
+setblock ~ ~ ~ stone {a:1}
+setblock ~ ~ ~ redstone_wire[power=15]
+setblock ~ ~ ~ redstone_wire[power=16]
+setblock ~ ~ ~ redstone_wire[power="15"]
+setblock ~ ~ ~ lever[powered=True]
+setblock ~ ~ ~ oak_log[axis=y]{}
+setblock ~ ~ ~ oak_log[axis]
+setblock ~ ~ ~ oak_log[axis=y
+execute if block ~ ~ ~ #minecraft:stairs[nada=up] run say x
+execute if block ~ ~ ~ * run say x
+execute if block ~ ~ ~ stone[a=b] run say x
+summon pig ~ ~ ~ {attributes:[{id:"max_health",base:20}]}
+summon pig ~ ~ ~ {Health:20f
+particle block{block_state:"stone"} ~ ~ ~
+particle block{block_state:"nada"} ~ ~ ~
+particle dust{color:16711680,scale:1} ~ ~ ~
+particle dust{color:[1.0,0.0,0.0],scale:9} ~ ~ ~
+particle dust{cor:[1.0,0.0,0.0],scale:1} ~ ~ ~
+particle flame{} ~ ~ ~
+particle dust ~ ~ ~
+particle outro:coisa ~ ~ ~
+/say oi
+//comentario
+scoreboard players set @a x 99999999999
+scoreboard players set @e[tpye=x] a 1
+tp @a
+tp @e[type=pig,limit=1]
+kill @e[type=pig, limit=1]
+give @s minecraft:stone[custom_data="{a:1}"]
+execute as @e[type=pig] run
+function a:b {x:1
+data get storage a:b x[{y:1}].z
+data get storage a:b x..y
+data get storage a:b x[0
+item replace entity @s saddle with stone
+item replace entity @s container.60 with stone
+loot spawn ~ ~ ~ loot minecraft:chests/simple_dungeon
+title @a times 10 70 20
+title @a actionbar {"text":"oi","color":"#12345G"}
+rotate @s ^ ^1 ^
+execute if entity @a[scores={a=1..},tag=!b,limit=1,sort=nearest] run say x
+$execute as @a rum say $(x)
+$nada $(x)

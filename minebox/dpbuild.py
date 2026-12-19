@@ -10,7 +10,7 @@ from pathlib import Path
 from .i18n import _tr
 from . import datapacks as dp
 
-COMPONENTS, NEW_ATTR, INGREDIENT_IDS, TEXT_OBJECTS, TYPED_LOOT = 41, 48, 57, 71, 121
+COMPONENTS, NEW_ATTR, INGREDIENT_IDS, TEXT_OBJECTS, ENTITY_PARTS, TYPED_LOOT = 41, 48, 57, 71, 107, 121
 ID_RE = re.compile(r"^#?([a-z0-9_.\-]+:)?[a-z0-9_.\-/]+$")
 
 
@@ -160,7 +160,8 @@ def advancement(title, desc, icon, trigger, target, fmt, frame="task", parent=""
         if fmt >= TYPED_LOOT:
             ent = {"type": "minecraft:entity_properties", "entity": "this", "predicate": {"minecraft:entity_type": nid(target, True)}}
         else:
-            ent = [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": nid(target, True)}}]
+            kind = "minecraft:entity_type" if fmt >= ENTITY_PARTS else "type"  # renamed in 26.2
+            ent = [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {kind: nid(target, True)}}]
         c = {"trigger": "minecraft:player_killed_entity", "conditions": {"entity": ent}}
     elif trigger == "eat":
         c = {"trigger": "minecraft:consume_item", "conditions": {"item": {"items": nid(target)} if fmt >= COMPONENTS else {"items": [nid(target)]}}}
