@@ -121,3 +121,14 @@ Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps o
 - Only the `minecraft:` namespace is judged (mods/other packs add ids). A false alarm is worse than a missed error.
 - `colors.py` (logic) + `ui_colors.py` (dialog). Dye formula and values: Minecraft Wiki, Dye page; the wiki's own example is in `tests/test_v26.py`.
 - Tests: `tests/test_v26.py`, `tests/test_ui_v26.py`, `tests/test_checker.py` (the last two accept `CHECKER_HOME=folder` to reuse downloaded game data).
+
+## 2.6.1
+- `instversion.py` (logic) + `ui_instversion.py` (windows; `PickVersionDialog` subclasses `NewInstanceDialog`). Changing = new `mc/loader/loader_version` and an empty
+  `version_id`; the game files come on the next launch. Updated mods download to `.version-tmp` before anything moves, every move is undone on failure, and files parked
+  in `.version-tmp/old` after a crash become `version-leftovers-*`, never deleted. A loader-only change does not touch the mods.
+- Instance windows hold their own `Instance` object: close them (`closed()`) and reload (`fresh()`) before changing files, or they save the old data back.
+- `serverversion.check_files(folder, kind, mc)` is shared by servers and instances.
+- A toolbar `QAction` with `WidgetWithChildrenShortcut` only works while the toolbar has the focus: also `self.addAction(a)` on the page. Two active shortcuts with
+  the same keys cancel each other (the window's Ctrl+N is only enabled in the launcher). Test shortcuts with `QTest.keyClick`, not by calling the function.
+- Key names given to `QKeySequence` are never translated (`_tr('Delete')` broke the key in Portuguese). After closing a tab, put the focus back inside the page.
+- Tests: `tests/test_v261.py`, `tests/test_ui_v261.py` (real downloads and key presses; accepts `CHECKER_HOME`, `SHOTS`).

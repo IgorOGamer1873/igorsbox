@@ -534,7 +534,15 @@ class SettingsTab(QWidget):
                       (f" • {inst.loader_version}" if inst.loader_version else "") +
                       _tr('  •  Played {}').format(fmt_time(inst.play_seconds)))
         info.setObjectName("muted")
+        ver, back = QPushButton(_tr('Change version…')), QPushButton(_tr('Go back to a previous version…'))
+        ver.clicked.connect(lambda: self.version_job("change_version"))
+        back.clicked.connect(lambda: self.version_job("go_back"))
+        vr = QHBoxLayout()
+        vr.addWidget(ver)
+        vr.addWidget(back)
+        vr.addStretch()
         f1.addRow("", info)
+        f1.addRow(_tr('Version'), vr)
         f1.addRow(_tr('Name'), self.name)
         f1.addRow(_tr('Group'), self.group)
         f1.addRow(_tr('Icon'), ir)
@@ -591,6 +599,13 @@ class SettingsTab(QWidget):
         row.addWidget(self.msg, 1)
         lay.addLayout(row)
         lay.addStretch()
+
+    def version_job(self, name):
+        """Runs after this window closes by itself (it holds the old data)."""
+        from PySide6.QtCore import QTimer
+        from . import ui_instversion
+        win, inst = self.win, self.inst
+        QTimer.singleShot(0, win, lambda: getattr(ui_instversion, name)(win, inst))
 
     def pick_icon(self):
         f = QFileDialog.getOpenFileName(self, _tr('Instance icon'), str(Path.home()), _tr('Images (*.png *.jpg *.jpeg *.svg)'))[0]

@@ -1258,7 +1258,10 @@ class MainWindow(QMainWindow):
         self.setup_tray()
         self.tint_icons()
         QShortcut(QKeySequence("Ctrl+,"), self).activated.connect(self.open_settings)
-        QShortcut(QKeySequence("Ctrl+N"), self).activated.connect(lambda: self.pages.currentIndex() == 1 and self.add_instance())
+        new = QShortcut(QKeySequence("Ctrl+N"), self)
+        new.activated.connect(self.add_instance)
+        new.setEnabled(self.pages.currentIndex() == 1)
+        self.pages.currentChanged.connect(lambda i: new.setEnabled(i == 1))  # other pages have their own Ctrl+N; two active ones cancel each other
         if self.settings["check_updates"] and self.settings["update_url"]:
             run_async(self.fetch_update_info, self.show_update_info)
         elif self.settings["auto_check_updates"]:
@@ -1585,6 +1588,14 @@ class MainWindow(QMainWindow):
         run_async(i.duplicate, lambda _n: (self.refresh(), self.statusBar().showMessage(_tr('Instance duplicated.'), 5000)),
                   lambda e: QMessageBox.warning(self, _tr('Duplicate'), err_text(e)), name.strip())
 
+    def change_version(self):
+        from .ui_instversion import change_version
+        change_version(self)
+
+    def revert_version(self):
+        from .ui_instversion import go_back
+        go_back(self)
+
     def export_instance(self):
         i = self.need_instance()
         if not i:
@@ -1666,6 +1677,7 @@ class MainWindow(QMainWindow):
         for label, fn in ((_tr('Launch'), lambda: self.launch()), (_tr('Manage…'), self.manage_instance),
                           (_tr('Mods…'), lambda: self.manage_instance("mods")), (_tr('Worlds…'), lambda: self.manage_instance("worlds")),
                           (_tr('Log…'), lambda: self.manage_instance("log")), (None, None),
+                          (_tr('Change version…'), self.change_version), (_tr('Go back to a previous version…'), self.revert_version),
                           (_tr('Duplicate…'), self.duplicate_instance), (_tr('Export modpack (.mrpack)…'), self.export_instance),
                           (_tr('Open folder'), self.open_folder), (None, None), (_tr('Delete'), self.delete_instance)):
             if label is None:

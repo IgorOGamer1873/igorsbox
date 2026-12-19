@@ -250,7 +250,9 @@ class ServerPage(QWidget):
             if icon in (SP.SP_MediaPlay, SP.SP_MediaStop):
                 self.mono.append((a, st.standardIcon(icon)))
             a.triggered.connect(lambda _=False: fn())
+            self.addAction(a)  # the shortcut works in the whole page, not only with the focus in the toolbar
             if keys:
+                a.setToolTip(f"{text} ({keys})")
                 a.setShortcut(keys)
                 a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
 

@@ -45,7 +45,7 @@ def needs_backup(settings, inst_id, world):
 
 
 def zip_folder(src, dst, prog=None, names=None):
-    """Zip folders (each kept under its own name). Written to a .part file first, so a half-written backup never looks valid."""
+    """Zip folders or files (each kept under its own name). Written to a .part file first, so a half-written backup never looks valid."""
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + ".part")
@@ -53,6 +53,9 @@ def zip_folder(src, dst, prog=None, names=None):
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as z:
             for base in srcs:
+                if base.is_file():
+                    z.write(base, base.name)
+                    continue
                 for r, _d, files in os.walk(base):
                     for f in files:
                         if f in SKIP:

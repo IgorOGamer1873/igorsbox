@@ -96,6 +96,22 @@ def folder(kind, fmt):
     return k[3] if singular(fmt) else k[2]
 
 
+def find_id(root, rid, before=""):
+    """Files of the datapack for an id like ns:path or #ns:path (tags). before: text to its left, which may name the kind ("function ", "loot ")."""
+    tag = rid.startswith("#")
+    ns, _, path = rid.lstrip("#").partition(":")
+    base, hits = Path(root) / "data" / ns, []
+    for key, _label, plural, single, ext in KINDS:
+        if key.startswith("tag_") != tag:
+            continue
+        word = key.removeprefix("tag_").split("_")[0]
+        for d in (single, plural):
+            f = base / d / (path + ext)
+            if f.is_file() and base.resolve() in f.resolve().parents:
+                hits.append((word not in before, f))
+    return [f for _far, f in sorted(hits, key=lambda h: h[0])]
+
+
 def kind_choices():
     return [(k[0], k[1]) for k in KINDS] + [LOAD_TICK]
 

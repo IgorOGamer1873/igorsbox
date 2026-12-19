@@ -53,14 +53,17 @@ def is_downgrade(old, new, releases):
 
 def check_mods(srv, mc):
     """What happens to each mod/plugin on the new version: (updates {path: file}, same [names], missing [ModFile])."""
+    return check_files(srv.dir / mods_folder(srv), srv.kind, mc) if mods_folder(srv) else ({}, [], [])
+
+
+def check_files(folder, kind, mc):
+    """check_mods for any folder of mods; kind: the loader they must run on."""
     from .modrinth import API, TAGS
-    if not mods_folder(srv):
-        return {}, [], []
-    files = [f for f in modfiles.list_files(srv.dir / mods_folder(srv)) if f.enabled]
+    files = [f for f in modfiles.list_files(folder) if f.enabled]
     hashes = {modfiles.sha1_file(f.path): f for f in files}
     if not hashes:
         return {}, [], []
-    r = S.post(f"{API}/version_files/update", timeout=30, json={"hashes": list(hashes), "algorithm": "sha1", "loaders": TAGS.get(srv.kind, [srv.kind]),
+    r = S.post(f"{API}/version_files/update", timeout=30, json={"hashes": list(hashes), "algorithm": "sha1", "loaders": TAGS.get(kind, [kind]),
                                                                 "game_versions": [mc]})
     r.raise_for_status()
     got = r.json()

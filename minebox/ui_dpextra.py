@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout)
@@ -69,6 +69,50 @@ def tellraw_json(text, color="white", bold=False, italic=False, underlined=False
 
 COLORS = ["white", "gray", "dark_gray", "black", "red", "dark_red", "gold", "yellow", "green", "dark_green", "aqua",
           "dark_aqua", "blue", "dark_blue", "light_purple", "dark_purple"]
+
+
+class QuickOpenDialog(EscDialog):
+    """Type part of a path, Enter opens. Every word must appear somewhere in it."""
+
+    def __init__(self, parent, root):
+        super().__init__(parent)
+        self.root, self.chosen = Path(root), None
+        self.setWindowTitle(_tr('Open a file'))
+        self.resize(560, 420)
+        self.files = sorted(p.relative_to(self.root).as_posix() for p in self.root.rglob("*")
+                            if p.is_file() and not any(x.startswith(".git") for x in p.relative_to(self.root).parts))
+        lay = QVBoxLayout(self)
+        self.q = QLineEdit()
+        self.q.setPlaceholderText(_tr('Part of the name, like boss summon'))
+        self.q.textChanged.connect(self.narrow)
+        self.q.returnPressed.connect(self.take)
+        self.q.installEventFilter(self)
+        self.list = QListWidget()
+        self.list.itemActivated.connect(lambda _i: self.take())
+        lay.addWidget(self.q)
+        lay.addWidget(self.list, 1)
+        self.narrow()
+
+    def narrow(self, *_):
+        words = self.q.text().lower().split()
+        hits = [f for f in self.files if all(w in f.lower() for w in words)]
+        if words:  # matches in the file name come first, then short paths
+            hits.sort(key=lambda f: (words[-1] not in f.rsplit("/", 1)[-1].lower(), len(f)))
+        self.list.clear()
+        self.list.addItems(hits[:300])
+        self.list.setCurrentRow(0)
+
+    def eventFilter(self, obj, e):
+        if obj is self.q and e.type() == QEvent.KeyPress and e.key() in (Qt.Key_Down, Qt.Key_Up) and self.list.count():
+            self.list.setCurrentRow((self.list.currentRow() + (1 if e.key() == Qt.Key_Down else -1)) % self.list.count())
+            return True
+        return super().eventFilter(obj, e)
+
+    def take(self):
+        it = self.list.currentItem()
+        if it and not self.chosen:
+            self.chosen = self.root / it.text()
+            self.accept()
 
 
 class SearchDialog(EscDialog):

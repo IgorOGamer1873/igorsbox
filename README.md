@@ -134,3 +134,12 @@ GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang 
   command, survival dye mixing and gradient text. With the cursor on a colour, Insert replaces it.
 - Fixes: packs with more than 800 functions showed existing functions as missing; the tellraw generator wrote click/hover events
   that 1.21.5+ ignores, and now takes HEX colours; “kill a mob” advancements created for 26.2 did not load; problems in multi-line commands are shown on the right line.
+
+## 2.6.1
+- **Change the version of an instance:** right-click it → *Change version…* (also in its Settings tab). Pick any Minecraft version and loader; it shows which mods
+  will be updated, which already work and which do not exist for it, then asks whether to change **with or without a backup**. If something fails the instance stays as it was.
+- *Go back to a previous version…* restores a backup (version, worlds, mods, settings); what is there now is saved first. Backups are in the instance's `version-backups` folder.
+- **More shortcuts in the Datapack Editor:** Ctrl+P open a file by name, F12 go to the function/loot table/recipe under the cursor, F8 / Shift+F8 next/previous problem,
+  Ctrl+Shift+T reopen a closed tab, Alt+1…5 create recipe/loot table/advancement/item/boss, Ctrl+Shift+D new datapack, Ctrl+Shift+R show folder, Ctrl++ / Ctrl+- / Ctrl+0 text size. F1 lists all.
+- Fixed: Ctrl+S, Ctrl+N, F5, F6 and Ctrl+Shift+I did nothing while typing in the Datapack Editor, and Ctrl+N, F5 and Shift+F5 did nothing in the server list.
+- Fixed: the Delete key in the file list did nothing in Portuguese; shortcuts stopped working after closing a tab with Ctrl+W.

@@ -52,7 +52,7 @@ class Instance:
             n += 1
             iid = f"{base}-{n}"
         shutil.copytree(self.dir, paths.INSTANCES / iid,
-                        ignore=shutil.ignore_patterns("natives", "*.part"))
+                        ignore=shutil.ignore_patterns("natives", "*.part", "version-backups", "version-leftovers-*", ".version-tmp"))
         data = asdict(self)
         data.update(id=iid, name=name, play_seconds=0, last_played=0.0)
         new = Instance(**data)
