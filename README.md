@@ -9,7 +9,19 @@ Update = extract the new tar and run `makepkg -si` again. Remove = `sudo pacman 
 **Any distro (no root):** `sudo pacman -S pyside6 python-requests python-psutil python-xlib` (or `pip install --user PySide6 requests psutil python-xlib`), then `./install.sh`
 Update later (install.sh method): `igorsbox-update new-igorsbox.tar.gz` (add `--backup-worlds` to copy your worlds first), or Igor's Box home screen > Update from file
 Uninstall: `igorsbox-uninstall` (see `--help`)
-**Windows:** download `igorsbox-windows.zip` from the releases page, extract it and double-click `install.bat` (details in `windows/README.txt`). Not tested on a real Windows PC yet.
+**Linux from the terminal (no root):**
+```sh
+curl -fL https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox.tar.gz | tar xz
+./igorsbox/install.sh
+```
+**Windows from PowerShell:**
+```powershell
+cd $env:TEMP
+irm https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox-windows.zip -OutFile igorsbox.zip
+Expand-Archive igorsbox.zip igorsbox-novo -Force
+.\igorsbox-novo\igorsbox\install.bat
+```
+**Windows by hand:** download `igorsbox-windows.zip` from the releases page, extract it and double-click `install.bat` (details in `windows/README.txt`). Not tested on a real Windows PC yet.
 Run without installing: `python3 -m minebox`
 
 Your worlds, instances, accounts and settings live in `~/.local/share/igorsbox` and `~/.config/igorsbox`.

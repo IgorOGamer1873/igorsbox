@@ -46,6 +46,7 @@ nav a{color:var(--ink);text-decoration:none;padding:10px 0}nav a:hover{text-deco
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px)}
 .cols p:last-child{margin:0}
 pre{background:#2b1418;padding:18px;border-radius:8px;overflow-x:auto;font:15px/1.7 ui-monospace,"DejaVu Sans Mono",monospace;margin:0 0 14px}
+.copy{display:block;margin:-4px 0 16px;min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:var(--red);color:var(--ink);font:600 15px Rubik,system-ui,sans-serif;cursor:pointer}.copy:hover{filter:brightness(1.1)}
 code{font-family:ui-monospace,"DejaVu Sans Mono",monospace;font-size:.92em}
 .status{background:var(--gold);color:#2c0509}.status a{color:inherit}
 .status ul{margin:0;padding-left:20px}.status li+li{margin-top:8px}
@@ -56,7 +57,7 @@ footer{padding:36px max(5vw,18px);font-size:15px}
 </head>
 <body>
 <header class="top">
-<nav aria-label="Principal"><b>Igor's Box</b><a href="#ferramentas">Ferramentas</a><a href="#instalar">Instalar</a><a href="https://github.com/IgorOGamer1873/igorsbox">GitHub</a></nav>
+<nav aria-label="Principal"><b>Igor's Box</b><a href="#ferramentas">Ferramentas</a><a href="#instalar">Linux</a><a href="#windows">Windows</a><a href="https://github.com/IgorOGamer1873/igorsbox">GitHub</a></nav>
 <div class="hero">
 <div>
 <h1>Teu Minecraft inteiro numa caixa só</h1>
@@ -97,12 +98,16 @@ footer{padding:36px max(5vw,18px);font-size:15px}
 cd igorsbox
 makepkg -si</pre><p>Para atualizar: <code>git pull</code> e <code>makepkg -si</code> de novo.</p></div>
 <div><h2>Outras distros</h2><p>Instala só para o teu usuário. Precisa de Python 3 com PySide6, requests, psutil e python-xlib.</p>
-<pre>git clone https://github.com/IgorOGamer1873/igorsbox.git
-cd igorsbox
-./install.sh</pre><p>Para remover: <code>igorsbox-uninstall</code>.</p></div>
+<pre>curl -fL https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox.tar.gz | tar xz
+./igorsbox/install.sh</pre><p>Para atualizar, rode de novo. Para remover: <code>igorsbox-uninstall</code>.</p></div>
 </div></section>
 <section class="band two" id="windows"><div class="in cols">
-<div><h2>Instalar no Windows</h2><p>Baixe o .zip, extraia e dê dois cliques em <code>install.bat</code>. Não precisa ser administrador. Se faltar o Python, o instalador oferece para baixar.</p>
+<div><h2>Instalar no Windows</h2><p>Abra o PowerShell, cole estes comandos e aperte Enter. Não precisa ser administrador. Se faltar o Python, o instalador oferece para baixar.</p>
+<pre>cd $env:TEMP
+irm https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox-windows.zip -OutFile igorsbox.zip
+Expand-Archive igorsbox.zip igorsbox-novo -Force
+.\igorsbox-novo\igorsbox\install.bat</pre>
+<p>Prefere baixar? Extraia o .zip e dê dois cliques em <code>install.bat</code>.</p>
 <div class="go"><a href="https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox-windows.zip">Baixar para Windows</a></div></div>
 <div><h2>Ainda sem teste real</h2><p>A versão de Windows só foi simulada no Linux, nunca num PC com Windows. Se algo falhar, abra <code>igorsbox-console.bat</code> na pasta de instalação para ver o erro.</p></div>
 </div></section>
@@ -112,5 +117,17 @@ cd igorsbox
 </div></section>
 </main>
 <footer><div class="in">Feito por IgorOGamer1873. Código livre sob a <a href="https://github.com/IgorOGamer1873/igorsbox/blob/main/LICENSE">GPLv3</a>. Projeto não oficial, sem ligação com a Mojang ou a Microsoft. Minecraft é marca da Microsoft.</div></footer>
+<script>
+for (const pre of document.querySelectorAll("pre")) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "copy"; b.textContent = "Copiar";
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(pre.textContent + "\n"); b.textContent = "Copiado!"; }
+    catch { getSelection().selectAllChildren(pre); b.textContent = "Selecionado, use Ctrl+C"; }
+    setTimeout(() => { b.textContent = "Copiar"; }, 2500);
+  };
+  pre.after(b);
+}
+</script>
 </body>
 </html>
