@@ -164,7 +164,7 @@ class NewServerDialog(EscDialog):
         self.on_kind()
 
     def needs_loader(self):
-        return self.kind.currentData() in ("fabric", "forge", "neoforge")
+        return self.kind.currentData() in ("fabric", "forge", "neoforge", "legacy-fabric")
 
     def on_kind(self, *_):
         k = self.kind.currentData()
@@ -559,6 +559,8 @@ class ServerPage(QWidget):
             return self.say(_tr('Wait: the version of {} is being changed.').format(srv.name))
         if r and r.running():
             return self.say(_tr('{} is already running.').format(srv.name))
+        if servers.fix_launch(srv):
+            self.say(_tr('{} now starts through Forge. Before this version it started without the mods.').format(srv.name), 12000)
         if not srv.eula_ok():
             ask = QMessageBox.question(self, _tr('Minecraft EULA'), _tr('To run a server you must agree to the Minecraft EULA:\n{}\n\nDo you agree?').format(servers.EULA_URL))
             if ask != QMessageBox.Yes:

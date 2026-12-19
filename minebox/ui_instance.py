@@ -99,7 +99,7 @@ class FilesTab(QWidget):
         row = QHBoxLayout()
         self.btn_add = QPushButton(_tr('Add files…'))
         self.btn_add.clicked.connect(self.pick)
-        self.btn_modrinth = QPushButton(_tr('Download from Modrinth…'))
+        self.btn_modrinth = QPushButton(_tr('Download…'))
         self.btn_modrinth.clicked.connect(self.browse)
         self.btn_toggle = QPushButton(_tr('Enable / disable'))
         self.btn_toggle.clicked.connect(self.toggle_selected)

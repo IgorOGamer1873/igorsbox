@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 
 from .i18n import _tr
+from . import sources
 from .core import download
 from .instances import Instance
 from .modfiles import sha1_file, sha512_file
@@ -24,12 +25,7 @@ def import_mrpack(path, prog=None, name=None):
         idx = json.loads(z.read("modrinth.index.json"))
         deps = idx.get("dependencies", {})
         mc = deps.get("minecraft", "")
-        loader, lv = "vanilla", ""
-        for k, ld in (("fabric-loader", "fabric"), ("quilt-loader", "quilt"), ("forge", "forge"), ("neoforge", "neoforge")):
-            if k in deps:
-                loader, lv = ld, deps[k]
-        if loader == "forge" and mc and "-" not in lv:
-            lv = f"{mc}-{lv}"
+        loader, lv = sources.from_pack(deps)
         inst = Instance.create(name or idx.get("name", "Modpack"), mc, loader, lv)
         gd = inst.game_dir
         files = idx.get("files", [])
@@ -73,10 +69,7 @@ def export_mrpack(inst, dest, name=None, version="1.0.0", lookup=True):
                     known[hs[h]] = f
         except Exception:  # noqa: BLE001
             known = {}
-    deps = {"minecraft": inst.mc}
-    key = {"fabric": "fabric-loader", "quilt": "quilt-loader", "forge": "forge", "neoforge": "neoforge"}.get(inst.loader)
-    if key:
-        deps[key] = inst.loader_version.split("-", 1)[1] if inst.loader == "forge" and "-" in inst.loader_version else inst.loader_version
+    deps = {"minecraft": inst.mc, **sources.to_pack(inst.loader, inst.loader_version)}
     listed, bundled = [], []
     files = []
     for p, f in known.items():
@@ -126,9 +119,10 @@ def import_prism(folder, name=None):
         elif u == "org.quiltmc.quilt-loader":
             loader, lv = "quilt", v
         elif u == "net.minecraftforge":
-            loader, lv = "forge", f"{mc}-{v}"
+            loader, lv = "forge", v
         elif u == "net.neoforged":
             loader, lv = "neoforge", v
+    loader, lv = sources.from_names(loader, lv, mc)
     if not mc:
         raise ValueError(_tr('Could not find the Minecraft version in this instance.'))
     inst = Instance.create(name or g.get("name", folder.name), mc, loader, lv)
@@ -144,7 +138,7 @@ def import_prism(folder, name=None):
 
 
 # ---------- servers ----------
-SERVER_LOADERS = {"fabric": "fabric-loader", "forge": "forge", "neoforge": "neoforge"}
+SERVER_LOADERS = {"fabric": "fabric-loader", "forge": "forge", "neoforge": "neoforge", "legacy-fabric": "fabric-loader"}
 PROTECTED = {"minebox-server.json", "eula.txt", "version-backups", "backups"}  # a pack may never write these into a server
 
 
@@ -188,9 +182,7 @@ def export_server_mrpack(srv, dest, address="", include_config=False, version="1
     Returns (listed, bundled, left_out) as lists of paths."""
     deps = {"minecraft": srv.mc}
     key = SERVER_LOADERS.get(srv.kind)
-    if key:
-        lv = srv.loader_version
-        deps[key] = lv.split("-", 1)[1] if srv.kind == "forge" and "-" in lv else lv
+    deps.update(sources.to_pack(srv.kind, srv.loader_version))
     todo = [p for p in sorted((srv.dir / "mods").glob("*.jar")) if p.is_file()] if key else []
     known = lookup(todo) if todo else {}
     files, listed, bundled, left = [], [], [], []
@@ -233,16 +225,12 @@ def read_index(path):
     with zipfile.ZipFile(path) as z:
         idx = json.loads(z.read("modrinth.index.json"))
     deps = idx.get("dependencies", {})
-    mc, kind, lv = deps.get("minecraft", ""), "vanilla", ""
+    mc = deps.get("minecraft", "")
     if "quilt-loader" in deps:
         raise RuntimeError(_tr("This modpack uses Quilt, and Igor's Box does not create Quilt servers."))
-    for k, d in SERVER_LOADERS.items():
-        if d in deps:
-            kind, lv = k, deps[d]
+    kind, lv = sources.from_pack(deps)
     if not mc:
         raise RuntimeError(_tr("This modpack does not say which Minecraft version it needs."))
-    if kind == "forge" and "-" not in lv:
-        lv = f"{mc}-{lv}"
     return idx, mc, kind, lv
 
 

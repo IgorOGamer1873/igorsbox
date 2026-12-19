@@ -1,6 +1,7 @@
 """HTTP helpers, settings, progress reporting and Mojang-style rule evaluation."""
 import hashlib
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -73,7 +74,7 @@ def get_json(url, ttl=0, params=None):
     return data
 
 
-def download(url, dest, sha1=None, size=None, prog=None):
+def download(url, dest, sha1=None, size=None, prog=None, headers=None):
     dest = Path(dest)
     if dest.exists() and (size is None or dest.stat().st_size == size):
         return dest
@@ -82,7 +83,7 @@ def download(url, dest, sha1=None, size=None, prog=None):
     last = None
     for _ in range(3):
         try:
-            with S.get(url, stream=True, timeout=30) as r:
+            with S.get(url, stream=True, timeout=30, headers=headers) as r:
                 r.raise_for_status()
                 h = hashlib.sha1()
                 with open(tmp, "wb") as f:
@@ -104,7 +105,7 @@ def download(url, dest, sha1=None, size=None, prog=None):
 
 
 DEFAULTS = {
-    "java_path": "", "min_mem": 512, "max_mem": 4096, "jvm_args": "", "ms_client_id": "", "auto_java": True,
+    "java_path": "", "min_mem": 512, "max_mem": 4096, "jvm_args": "", "ms_client_id": "", "curseforge_key": "", "auto_java": True,
     "win_w": 854, "win_h": 480, "fullscreen": False, "game_args": "",
     "after_launch": "keep",  # keep | minimize | close
     "show_console": True, "confirm_quit_running": True, "close_to_tray": False, "x11_mode": False,
@@ -142,6 +143,10 @@ class Settings:
 
     def save(self):
         self.file.parent.mkdir(parents=True, exist_ok=True)
+        if not self.file.exists():
+            self.file.touch()
+        if os.name == "posix":
+            self.file.chmod(0o600)  # it may hold the user's CurseForge key
         self.file.write_text(json.dumps(self.d, indent=2))
 
 

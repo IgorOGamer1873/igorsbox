@@ -1,4 +1,5 @@
 """Igor's Box GUI (PySide6)."""
+import html
 import threading
 import time
 from pathlib import Path
@@ -17,7 +18,7 @@ from PySide6.QtWidgets import (
 import dataclasses
 
 from .i18n import _tr
-from . import paths, sources, installer, modrinth, skins, accounts as accmod
+from . import paths, sources, curseforge, installer, modrinth, skins, accounts as accmod
 from . import __version__
 from . import java as javamod
 from .skin3d import SkinView3D
@@ -28,7 +29,7 @@ from .instances import Instance, list_instances
 
 LOGO = Path(__file__).parent / "assets" / "igorsbox.svg"
 ACCENT = "#e5383b"  # default accent; the real one comes from Settings (see apply_theme)
-LOADER_COLORS = {"fabric": "#c2a36b", "forge": "#5a78b5", "neoforge": "#e07b39", "quilt": "#9b6bd1"}
+LOADER_COLORS = {"fabric": "#c2a36b", "forge": "#5a78b5", "neoforge": "#e07b39", "quilt": "#9b6bd1", "legacy-fabric": "#8a7a5c"}
 
 
 def legacy_qss(c):
@@ -978,15 +979,20 @@ class HomePage(QWidget):
 
 
 class ModsDialog(EscDialog):
+    """Search and install from Modrinth or CurseForge."""
     TYPES = (("Mods", "mod"), ("Resource packs", "resourcepack"), (_tr("Shaders"), "shader"))
 
     def __init__(self, parent, inst, ptype=None, folder=None):
         super().__init__(parent)
-        self.inst, self.hits, self.folder = inst, [], folder
-        self.setWindowTitle(_tr('Modrinth — {}').format(inst.name))
-        self.resize(820, 560)
+        self.inst, self.hits, self.folder, self.turn = inst, [], folder, 0
+        self.main = getattr(parent, "win", parent)
+        self.setWindowTitle(_tr('Download content — {}').format(inst.name))
+        self.resize(860, 580)
         lay = QVBoxLayout(self)
         top = QHBoxLayout()
+        self.site = QComboBox()
+        self.site.addItem("Modrinth", "modrinth")
+        self.site.addItem("CurseForge", "curseforge")
         self.type = QComboBox()
         for label, key in self.TYPES:
             if key != "mod" or inst.loader != "vanilla":
@@ -994,13 +1000,15 @@ class ModsDialog(EscDialog):
         if ptype and self.type.findData(ptype) >= 0:
             self.type.setCurrentIndex(self.type.findData(ptype))
         self.q = QLineEdit()
-        self.q.setPlaceholderText(_tr('Search Modrinth for Minecraft {}…').format(inst.mc))
+        self.q.setPlaceholderText(_tr('Search for Minecraft {}…').format(inst.mc))
         self.q.returnPressed.connect(self.do_search)
         go = QPushButton(_tr('Search'))
+        go.setAutoDefault(False)
         go.clicked.connect(self.do_search)
         folder = QPushButton(_tr('Open folder'))
+        folder.setAutoDefault(False)
         folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(inst.game_dir))))
-        for w in (self.type, self.q, go, folder):
+        for w in (self.site, self.type, self.q, go, folder):
             top.addWidget(w, 1 if w is self.q else 0)
         lay.addLayout(top)
         split = QSplitter()
@@ -1015,21 +1023,69 @@ class ModsDialog(EscDialog):
         self.install.setDefault(True)
         self.install.setEnabled(False)
         self.install.clicked.connect(self.do_install)
+        self.page = QPushButton(_tr('Open page'))
+        self.page.setAutoDefault(False)
+        self.page.setEnabled(False)
+        self.page.clicked.connect(self.open_page)
+        self.setkey = QPushButton(_tr('Open Settings'))
+        self.setkey.setAutoDefault(False)
+        self.setkey.hide()
+        self.setkey.clicked.connect(self.open_key)
         rl.addWidget(self.detail, 1)
+        rl.addWidget(self.setkey)
+        rl.addWidget(self.page)
         rl.addWidget(self.install)
         split.addWidget(self.list)
         split.addWidget(right)
-        split.setSizes([360, 440])
+        split.setSizes([380, 460])
         lay.addWidget(split, 1)
         self.status = QLabel("")
         self.status.setObjectName("muted")
+        self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        self.site.currentIndexChanged.connect(self.do_search)
+        self.type.currentIndexChanged.connect(self.do_search)
         self.do_search()
 
-    def do_search(self):
+    def cf_key(self):
+        return (self.main.settings["curseforge_key"] or "").strip()
+
+    def do_search(self, *_):
+        self.turn += 1
+        turn, site = self.turn, self.site.currentData()
+        self.hits = []
+        self.list.clear()
+        self.show_hit(-1)
+        self.setkey.hide()
         self.status.setText(_tr('Searching…'))
-        run_async(modrinth.search, self.got, lambda e: self.status.setText(_tr('Error: {}').format(err_text(e))),
-                  self.q.text().strip(), self.inst.mc, self.inst.loader, self.type.currentData())
+        rest = (self.q.text().strip(), self.inst.mc, self.inst.loader, self.type.currentData())
+
+        def got(hits):
+            if turn == self.turn:  # a slower search from before must not replace this one
+                self.got(hits)
+
+        def failed(e):
+            if turn == self.turn:
+                self.problem(e)
+
+        if site == "curseforge":
+            run_async(curseforge.search, got, failed, self.cf_key(), *rest)
+        else:
+            run_async(modrinth.search, got, failed, *rest)
+
+    def problem(self, e):
+        self.status.setText(_tr('Error: {}').format(err_text(e)))
+        if isinstance(e, curseforge.KeyProblem):
+            self.status.setText(str(e))
+            self.setkey.show()
+            self.detail.setText(_tr("<h3>CurseForge needs a key</h3><p>CurseForge only answers programs with an API key, and its terms forbid sharing one. Ask for yours at <b>console.curseforge.com</b> and paste it in Settings → Advanced.</p><p>Modrinth works without a key.</p>"))
+
+    def open_key(self):
+        from .ui_settings import SettingsDialog
+        d = SettingsDialog(self.main, self.main.settings)
+        d.show_field(d.cf)
+        if d.exec():
+            self.do_search()
 
     def got(self, hits):
         self.hits = hits
@@ -1040,12 +1096,27 @@ class ModsDialog(EscDialog):
         if hits:
             self.list.setCurrentRow(0)
 
+    def page_of(self, h):
+        return h["url"] if "url" in h else f"https://modrinth.com/project/{h['project_id']}"
+
     def show_hit(self, row):
-        self.install.setEnabled(row >= 0)
-        if row < 0:
-            return
+        ok = 0 <= row < len(self.hits)
+        self.install.setEnabled(ok)
+        self.page.setEnabled(ok and bool(self.page_of(self.hits[row])))
+        if not ok:
+            return self.detail.setText("")
         h = self.hits[row]
-        self.detail.setText(_tr('<h3>{}</h3><p>by {} • {:,} downloads</p><p>{}</p>').format(h['title'], h['author'], h.get('downloads', 0), h.get('description', '')))
+        text = _tr('<h3>{}</h3><p>by {} • {:,} downloads</p><p>{}</p>').format(
+            html.escape(h['title']), html.escape(h['author']), h.get('downloads', 0), html.escape(h.get('description', '')))
+        if h.get("blocked"):
+            text += "<p>⚠ " + _tr("The author only allows downloading this on the CurseForge site. Open the page, download it there and drag the file onto the instance window.") + "</p>"
+            self.install.setEnabled(False)
+        self.detail.setText(text)
+
+    def open_page(self):
+        row = self.list.currentRow()
+        if 0 <= row < len(self.hits):
+            QDesktopServices.openUrl(QUrl(self.page_of(self.hits[row])))
 
     def do_install(self):
         row = self.list.currentRow()
@@ -1055,16 +1126,28 @@ class ModsDialog(EscDialog):
         self.install.setEnabled(False)
         self.status.setText(_tr('Installing {}…').format(h['title']))
 
-        def ok(files):
-            self.install.setEnabled(True)
-            self.status.setText(_tr('Installed: ') + ", ".join(files))
+        def ok(res):
+            self.show_hit(self.list.currentRow())
+            res = res if isinstance(res, dict) else {"files": res, "manual": [], "problems": []}
+            self.status.setText("\n".join(([_tr('Installed: ') + ", ".join(res["files"])] if res["files"] else []) + res["problems"]))
+            if res["manual"]:
+                self.by_hand(res["manual"])
 
         def fail(e):
-            self.install.setEnabled(True)
-            self.status.setText(_tr('Error: {}').format(err_text(e)))
+            self.show_hit(self.list.currentRow())
+            self.problem(e)
 
-        run_async(modrinth.install_project, ok, fail, h["project_id"], self.inst.mc, self.inst.loader, ptype,
-                  self.inst.game_dir, None, None, True, self.folder)
+        if self.site.currentData() == "curseforge":
+            run_async(curseforge.install, ok, fail, self.cf_key(), h["project_id"], self.inst.mc, self.inst.loader, ptype, self.inst.game_dir, self.folder)
+        else:
+            run_async(modrinth.install_project, ok, fail, h["project_id"], self.inst.mc, self.inst.loader, ptype,
+                      self.inst.game_dir, None, None, True, self.folder)
+
+    def by_hand(self, manual):
+        names = "\n".join("• " + t for t, _url in manual)
+        if QMessageBox.question(self, _tr("Download on the site"), _tr("The authors of these only allow downloading on the CurseForge site:\n\n{}\n\nOpen the pages now? Then drag the files onto the instance window.").format(names)) == QMessageBox.Yes:
+            for _t, url in manual:
+                QDesktopServices.openUrl(QUrl(url))
 
 
 # ---------- main window ----------

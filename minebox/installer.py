@@ -88,6 +88,11 @@ def lib_files(lib):
             if c:
                 excl = lib.get("extract", {}).get("exclude", ["META-INF/"])
                 native = (c["url"], paths.LIBS / c["path"], c.get("sha1"), c.get("size"), excl)
+    elif lib.get("natives"):  # old style: only the system's own jar exists, there is no main one
+        nat = lib["natives"].get(OS_NAME)
+        if nat:
+            p = maven_path(f"{lib['name']}:{nat.replace('${arch}', '64')}")
+            native = (lib.get("url", "https://libraries.minecraft.net/") + p, paths.LIBS / p, None, None, lib.get("extract", {}).get("exclude", ["META-INF/"]))
     else:
         p = maven_path(lib["name"])
         main = (lib.get("url", "https://libraries.minecraft.net/") + p, paths.LIBS / p, lib.get("sha1"), None)
@@ -129,19 +134,37 @@ def run_installer(kind, inst, java, prog):
         url = f"https://maven.minecraftforge.net/net/minecraftforge/forge/{full}/forge-{full}-installer.jar"
         token = full.split("-")[1] if "-" in full else full
     else:
-        v = inst.loader_version
-        url = f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{v}/neoforge-{v}-installer.jar"
-        token = v
+        url, token = sources.neo_installer(inst.loader_version), inst.loader_version
     jar = paths.CACHE / "installers" / Path(url).name
     prog.status(_tr('Downloading {} installer…').format(sources.LOADERS[kind]))
     download(url, jar, prog=prog)
-    before = set(os.listdir(paths.VERSIONS)) if paths.VERSIONS.exists() else set()
-    prog.status(_tr('Running {} installer (this can take a minute)…').format(sources.LOADERS[kind]))
-    p = subprocess.run([java, "-jar", str(jar), "--installClient", str(root)],
-                       capture_output=True, text=True, cwd=str(root), creationflags=NO_WINDOW)
-    if p.returncode != 0:
-        tail = "\n".join((p.stdout + p.stderr).strip().splitlines()[-12:])
-        raise RuntimeError(_tr('{} installer failed:\n{}').format(sources.LOADERS[kind], tail))
+    paths.VERSIONS.mkdir(parents=True, exist_ok=True)
+    if kind == "forge":
+        vid = install_old_forge(jar, inst.mc)
+        if vid:
+            return vid
+    first = kind == "neoforge" and sources.neo_first(inst.loader_version)
+    if first:  # it installs as "1.20.1-forge-47.1.x", the same name real Forge uses: keep that one safe and rename ours
+        build = inst.loader_version.split("-", 1)[1]
+        given, ours = paths.VERSIONS / f"1.20.1-forge-{build}", f"1.20.1-neoforge-{build}"
+        aside = given.with_name(given.name + ".forge-aside")
+        if aside.exists() and not given.exists():  # interrupted last time
+            aside.rename(given)
+        if given.exists():
+            given.rename(aside)
+        try:
+            run_jar(kind, java, jar, root, prog)
+            j = json.loads((given / f"{given.name}.json").read_text())
+            j["id"] = ours
+            (paths.VERSIONS / ours).mkdir(exist_ok=True)
+            (paths.VERSIONS / ours / f"{ours}.json").write_text(json.dumps(j))
+            return ours
+        finally:
+            shutil.rmtree(given, ignore_errors=True)
+            if aside.exists():
+                aside.rename(given)
+    before = set(os.listdir(paths.VERSIONS))
+    run_jar(kind, java, jar, root, prog)
     after = set(os.listdir(paths.VERSIONS))
     for pool in (after - before, after):
         for name in sorted(pool):
@@ -150,14 +173,68 @@ def run_installer(kind, inst, java, prog):
     raise RuntimeError(_tr('The installer finished but no version was created.'))
 
 
+def install_old_forge(jar, mc):
+    """Forge installers up to 1.12.2 have no command line mode, but carry the finished version file. Returns its id, None for a newer installer."""
+    with zipfile.ZipFile(jar) as z:
+        prof = json.loads(z.read("install_profile.json"))
+        v = prof.get("versionInfo")
+        if not v:
+            return None
+        name = prof["install"]["path"]
+        lib = paths.LIBS / maven_path(name)
+        lib.parent.mkdir(parents=True, exist_ok=True)
+        lib.write_bytes(z.read(prof["install"]["filePath"]))
+    v["inheritsFrom"] = v.get("inheritsFrom") or mc  # the oldest ones repeat the whole game instead
+    for x in v["libraries"]:
+        if x.get("url"):
+            x["url"] = x["url"].replace("http://files.minecraftforge.net/maven/", "https://maven.minecraftforge.net/").replace("http://", "https://")
+        if x["name"] == name:
+            x["url"] = ""  # unpacked above, there is nothing to download
+    f = paths.VERSIONS / v["id"] / f"{v['id']}.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(v))
+    return v["id"]
+
+
+JAVA_FIXER = ("https://maven.minecraftforge.net/net/minecraftforge/lex/legacyjavafixer/1.0/legacyjavafixer-1.0.jar", "a11b502bef19f49bfc199722b94da5f3d7b470a8")
+
+
+def needs_java_fixer(kind, mc, lv):
+    """Forge for 1.7.2, and for 1.7.10 before build 1291, stops on Java 8 without Forge's own LegacyJavaFixer."""
+    if kind != "forge" or mc not in ("1.7.2", "1.7.10"):
+        return False
+    m = re.match(r"[\d.]+-\d+\.\d+\.\d+\.(\d+)", lv)
+    return mc == "1.7.2" or bool(m and int(m.group(1)) < 1291)
+
+
+def old_forge_args(kind, mc):
+    """Forge 1.6 and 1.7.2 do not accept the old signature of Minecraft's jar on today's Java (the download was already checked)."""
+    return ["-Dfml.ignoreInvalidMinecraftCertificates=true"] if kind == "forge" and (mc.startswith("1.6") or mc == "1.7.2") else []
+
+
+def add_java_fixer(kind, mc, lv, folder, prog):
+    if needs_java_fixer(kind, mc, lv):
+        url, sha = JAVA_FIXER
+        download(url, Path(folder) / "mods" / Path(url).name, sha, prog=prog)
+
+
+def run_jar(kind, java, jar, root, prog):
+    prog.status(_tr('Running {} installer (this can take a minute)…').format(sources.LOADERS[kind]))
+    p = subprocess.run([java, "-jar", str(jar), "--installClient", str(root)],
+                       capture_output=True, text=True, cwd=str(root), creationflags=NO_WINDOW)
+    if p.returncode != 0:
+        tail = "\n".join((p.stdout + p.stderr).strip().splitlines()[-12:])
+        raise RuntimeError(_tr('{} installer failed:\n{}').format(sources.LOADERS[kind], tail))
+
+
 def ensure_loader(inst, java, prog):
     k = inst.loader
     if k == "vanilla":
         return inst.mc
     if inst.version_id and (paths.VERSIONS / inst.version_id / f"{inst.version_id}.json").exists():
         return inst.version_id
-    if k in ("fabric", "quilt"):
-        base = sources.FABRIC if k == "fabric" else sources.QUILT
+    if k in sources.META:
+        base = sources.META[k]
         prog.status(_tr('Installing {} {}…').format(sources.LOADERS[k], inst.loader_version))
         j = get_json(f"{base}/versions/loader/{inst.mc}/{inst.loader_version}/profile/json")
         vid = j["id"]
@@ -247,6 +324,7 @@ def prepare(inst, acct, settings, prog):
 
     game_dir = inst.game_dir
     game_dir.mkdir(parents=True, exist_ok=True)
+    add_java_fixer(inst.loader, inst.mc, inst.loader_version, game_dir, prog)
     game_assets = paths.ASSETS
     if idx.get("map_to_resources") or idx.get("virtual"):
         game_assets = game_dir / "resources" if idx.get("map_to_resources") else paths.ASSETS / "virtual" / ai["id"]
@@ -287,5 +365,5 @@ def prepare(inst, acct, settings, prog):
     mn = inst.min_mem or settings["min_mem"]
     mx = inst.max_mem or settings["max_mem"]
     extra = shlex.split(settings["jvm_args"]) + shlex.split(inst.jvm_args)
-    cmd = [java, f"-Xms{mn}M", f"-Xmx{mx}M", *extra, *jvm, *([logarg] if logarg else []), v["mainClass"], *game]
+    cmd = [java, f"-Xms{mn}M", f"-Xmx{mx}M", *old_forge_args(inst.loader, inst.mc), *extra, *jvm, *([logarg] if logarg else []), v["mainClass"], *game]
     return Plan(cmd, game_dir)

@@ -143,3 +143,10 @@ GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang 
   Ctrl+Shift+T reopen a closed tab, Alt+1…5 create recipe/loot table/advancement/item/boss, Ctrl+Shift+D new datapack, Ctrl+Shift+R show folder, Ctrl++ / Ctrl+- / Ctrl+0 text size. F1 lists all.
 - Fixed: Ctrl+S, Ctrl+N, F5, F6 and Ctrl+Shift+I did nothing while typing in the Datapack Editor, and Ctrl+N, F5 and Shift+F5 did nothing in the server list.
 - Fixed: the Delete key in the file list did nothing in Portuguese; shortcuts stopped working after closing a tab with Ctrl+W.
+
+## 2.7.0
+- **More versions:** NeoForge for Minecraft 1.20.1 (it also runs Forge 1.20.1 mods), and **Legacy Fabric** for 1.3 to 1.13, in instances and servers.
+- **CurseForge** next to Modrinth in the download window: mods, resource packs and shaders, with the required mods. It needs your own free API key
+  ([console.curseforge.com](https://console.curseforge.com/)) in Settings → Advanced; CurseForge forbids sharing keys. When an author only allows downloading on the site, Igor's Box opens the page instead.
+- **Fixed: old Forge.** Forge 1.6 to 1.12.2 could not be installed at all. Forge up to 1.5.2 is no longer offered (no installer, or it ignores the instance folder).
+- **Fixed: Forge servers up to 1.16.5 were started as plain Minecraft, without loading the mods.** Servers you already have are repaired the next time you start them: make a backup of the world first.

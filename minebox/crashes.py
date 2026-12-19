@@ -69,7 +69,7 @@ def explain(text, code=None, max_mem=0):
 
     for who, name, ver in _missing(text)[:8]:
         add(_tr("The mod “{}” is missing").format(name),
-            _tr("“{}” needs it ({}). Install it in the Mods tab (Download from Modrinth), for the same Minecraft version.").format(who, ver), action="mods")
+            _tr("“{}” needs it ({}). Install it in the Mods tab (Download…), for the same Minecraft version.").format(who, ver), action="mods")
     for who, name, ver, have in _wrong_version(text)[:8]:
         add(_tr("“{}” is in the wrong version ({})").format(name, have),
             _tr("“{}” asks for {}. Update or change that version. If it is Minecraft or the loader, use another version of the mod.").format(who, ver), action="mods")

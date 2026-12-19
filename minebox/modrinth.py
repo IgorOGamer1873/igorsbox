@@ -1,19 +1,23 @@
 import json
+from pathlib import Path
 
 from .i18n import _tr
-from . import paths
+from . import sources
 from .core import get_json, download
 
 API = "https://api.modrinth.com/v2"
-TAGS = {"fabric": ["fabric"], "quilt": ["quilt", "fabric"], "forge": ["forge"], "neoforge": ["neoforge"],
-        "paper": ["paper", "spigot", "bukkit"]}
 FOLDER = {"mod": "mods", "resourcepack": "resourcepacks", "shader": "shaderpacks"}
+
+
+def tags(loader, mc):
+    """Modrinth's loader names whose files work on this loader."""
+    return ["paper", "spigot", "bukkit"] if loader == "paper" else sources.mod_loaders(loader, mc)
 
 
 def search(query, mc, loader, ptype, offset=0):
     facets = [[f"project_type:{ptype}"], [f"versions:{mc}"]]
-    if ptype == "mod" and loader in TAGS:
-        facets.append([f"categories:{t}" for t in TAGS[loader]])
+    if ptype == "mod" and loader != "vanilla":
+        facets.append([f"categories:{t}" for t in tags(loader, mc)])
     params = {"query": query, "facets": json.dumps(facets), "limit": 30, "offset": offset,
               "index": "relevance" if query else "downloads"}
     return get_json(f"{API}/search", params=params)["hits"]
@@ -27,7 +31,7 @@ def install_project(pid, mc, loader, ptype, game_dir, seen=None, out=None, top=T
     seen.add(pid)
     params = {"game_versions": json.dumps([mc])}
     if ptype == "mod":
-        params["loaders"] = json.dumps(TAGS.get(loader, [loader]))
+        params["loaders"] = json.dumps(tags(loader, mc))
     versions = get_json(f"{API}/project/{pid}/version", params=params)
     if not versions:
         if top:
@@ -35,7 +39,7 @@ def install_project(pid, mc, loader, ptype, game_dir, seen=None, out=None, top=T
         return out
     v = versions[0]
     f = next((x for x in v["files"] if x.get("primary")), v["files"][0])
-    download(f["url"], game_dir / (folder or FOLDER[ptype]) / f["filename"], f.get("hashes", {}).get("sha1"))
+    download(f["url"], game_dir / (folder or FOLDER[ptype]) / Path(f["filename"]).name, f.get("hashes", {}).get("sha1"))
     out.append(f["filename"])
     if ptype == "mod":
         for d in v.get("dependencies", []):

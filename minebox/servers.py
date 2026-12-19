@@ -15,10 +15,9 @@ from . import paths, sources, installer, java as javamod
 from .core import NO_WINDOW, download, get_json
 
 SERVERS = paths.DATA / "servers"
-KINDS = {"vanilla": "Vanilla", "paper": "Paper", "fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge"}
+KINDS = {"vanilla": "Vanilla", "paper": "Paper", "fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "legacy-fabric": "Legacy Fabric"}
 EULA_URL = "https://aka.ms/MinecraftEULA"
 PAPER = "https://fill.papermc.io/v3/projects/paper"  # the old api.papermc.io/v2 was shut down
-FABRIC = "https://meta.fabricmc.net/v2"
 
 
 @dataclass
@@ -167,10 +166,20 @@ def detect_launch(d):
     args = sorted(d.glob("libraries/**/" + ("win_args.txt" if paths.IS_WIN else "unix_args.txt")))
     if args:
         return ["@user_jvm_args.txt", "@" + args[0].relative_to(d).as_posix()]
-    jars = [j for j in d.glob("*.jar") if "installer" not in j.name]
+    # old Forge: its jar loads minecraft_server.X.jar, which is bigger but is plain Minecraft without mods
+    jars = [j for j in d.glob("*.jar") if "installer" not in j.name and not j.name.startswith("minecraft_server")]
     if jars:
         return ["-jar", max(jars, key=lambda j: j.stat().st_size).name]
     raise RuntimeError(_tr('The installer finished but no server launcher was found.'))
+
+
+def fix_launch(srv):
+    """Up to 2.6.1 old Forge servers were started through minecraft_server.X.jar, so no mod was loaded."""
+    if srv.kind == "forge" and any(Path(a).name.startswith("minecraft_server") for a in srv.launch):
+        srv.launch = installer.old_forge_args(srv.kind, srv.mc) + detect_launch(srv.dir)
+        srv.save()
+        return True
+    return False
 
 
 DEFAULT_PROPS = {"online-mode": "true", "enable-command-block": "false"}
@@ -199,20 +208,20 @@ def install(srv, custom_java, prog):
         sha = (pick.get("checksums") or {}).get("sha256")
         _download_sha256(pick["url"], d / "server.jar", sha, prog)
         srv.launch, srv.loader_version = ["-jar", "server.jar"], str(build)
-    elif k == "fabric":
-        inst = next((i["version"] for i in get_json(f"{FABRIC}/versions/installer", ttl=3600) if i.get("stable", True)), None)
+    elif k in ("fabric", "legacy-fabric"):
+        meta = sources.META[k]
+        inst = next((i["version"] for i in get_json(f"{meta}/versions/installer", ttl=3600) if i.get("stable", True)), None)
         if not inst:
             raise RuntimeError(_tr('Could not find the Fabric installer version.'))
         prog.status(_tr('Downloading Fabric server {}…').format(srv.mc))
-        download(f"{FABRIC}/versions/loader/{srv.mc}/{srv.loader_version}/{inst}/server/jar", d / "fabric-server-launch.jar", prog=prog)
+        download(f"{meta}/versions/loader/{srv.mc}/{srv.loader_version}/{inst}/server/jar", d / "fabric-server-launch.jar", prog=prog)
         srv.launch = ["-jar", "fabric-server-launch.jar"]
     elif k in ("forge", "neoforge"):
         if k == "forge":
             full = srv.loader_version
             url = f"https://maven.minecraftforge.net/net/minecraftforge/forge/{full}/forge-{full}-installer.jar"
         else:
-            v = srv.loader_version
-            url = f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{v}/neoforge-{v}-installer.jar"
+            url = sources.neo_installer(srv.loader_version)
         jar = paths.CACHE / "installers" / Path(url).name
         prog.status(_tr('Downloading the {} installer…').format(KINDS[k]))
         download(url, jar, prog=prog)
@@ -223,6 +232,8 @@ def install(srv, custom_java, prog):
             tail = "\n".join((p.stdout + p.stderr).strip().splitlines()[-12:])
             raise RuntimeError(_tr('{} installer failed:\n{}').format(KINDS[k], tail))
         srv.launch = detect_launch(d)
+        srv.launch = installer.old_forge_args(k, srv.mc) + srv.launch
+        installer.add_java_fixer(k, srv.mc, srv.loader_version, d, prog)
     else:
         raise RuntimeError(_tr('Unknown server software: {}').format(k))
     props = d / "server.properties"

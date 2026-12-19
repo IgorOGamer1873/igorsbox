@@ -28,7 +28,7 @@ QLabel {{ background: transparent; }}
 QFrame#sidebar {{ background: {c['panel']}; border-right: 1px solid {c['border']}; }}
 QPushButton {{ background: {c['card']}; border: 1px solid {c['border']}; border-radius: 8px; padding: 6px 14px; }}
 QPushButton:hover {{ background: {c['hover']}; }}
-QPushButton:disabled {{ color: {c['muted']}; }}
+QPushButton:disabled, QPushButton:default:disabled {{ color: {c['muted']}; background: {c['card']}; }}
 QPushButton#primary, QPushButton[primary="true"] {{ background: {c['accent']}; color: {c['on_accent']}; border: none; font-weight: 600; }}
 QPushButton#primary:hover, QPushButton[primary="true"]:hover {{ background: {c['accent']}; }}
 QPushButton[nav="true"] {{ text-align: left; padding: 10px 14px; border: none; border-radius: 8px; background: transparent; }}

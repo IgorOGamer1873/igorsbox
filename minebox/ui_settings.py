@@ -230,6 +230,11 @@ class SettingsDialog(EscDialog):
             f.addRow("", self.x11)
         f.addRow(_tr('Microsoft client ID'), self.cid)
         f.addRow("", _note(_tr("Advanced, leave empty: Igor's Box signs in on the normal Microsoft page. Only fill this in to use your own Azure app (it must be approved by Mojang).")))
+        self.cf = QLineEdit(s["curseforge_key"])
+        self.cf.setEchoMode(QLineEdit.Password)
+        self.cf.setPlaceholderText(_tr('Paste your key here to use CurseForge'))
+        f.addRow(_tr('CurseForge API key'), self.cf)
+        f.addRow("", _note(_tr("CurseForge only answers programs with a key, and its terms forbid sharing one, so each person uses their own. Ask for it at console.curseforge.com. It is kept only in this computer's settings file.")))
         f.addRow("", folder)
         f.addRow("", cfg)
         from . import rebrand
@@ -258,6 +263,13 @@ class SettingsDialog(EscDialog):
             return QMessageBox.warning(self, _tr('Transfer'), _tr('Transfer failed: {}').format(e))
         QMessageBox.information(self, _tr('Transfer'), _tr("Copied {} item(s). Restart Igor's Box to see them.").format(n))
 
+    def show_field(self, w):
+        """Open on the page that holds this field, with the cursor in it."""
+        for i in range(self.pages.count()):
+            if self.pages.widget(i).isAncestorOf(w):
+                self.nav.setCurrentRow(i)
+        w.setFocus()
+
     def accept(self):
         s = self.s
         vals = {
@@ -279,6 +291,7 @@ class SettingsDialog(EscDialog):
             "server_auto_restart": self.sv_restart.isChecked(), "server_backup_keep": self.sv_keep.value(),
             "server_backup_on_stop": self.sv_stop.isChecked(),
             "close_to_tray": self.tray.isChecked(), "x11_mode": self.x11.isChecked(), "ms_client_id": self.cid.text().strip(),
+            "curseforge_key": self.cf.text().strip(),
         }
         for k, v in vals.items():
             s[k] = v

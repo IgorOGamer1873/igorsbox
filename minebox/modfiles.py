@@ -201,14 +201,14 @@ def sha512_file(p):
 
 def check_updates(files, mc, loader):
     """Ask Modrinth for newer versions. Returns {path: (new_version_dict, file_dict)}."""
-    from .modrinth import API, TAGS
+    from .modrinth import API, tags
     hashes = {}
     for mf in files:
         if mf.enabled and Path(mf.path).is_file():
             hashes[sha1_file(mf.path)] = mf
     if not hashes:
         return {}
-    body = {"hashes": list(hashes), "algorithm": "sha1", "loaders": TAGS.get(loader, [loader]) if loader != "vanilla" else [],
+    body = {"hashes": list(hashes), "algorithm": "sha1", "loaders": tags(loader, mc) if loader != "vanilla" else [],
             "game_versions": [mc]}
     r = S.post(f"{API}/version_files/update", json=body, timeout=30)
     r.raise_for_status()

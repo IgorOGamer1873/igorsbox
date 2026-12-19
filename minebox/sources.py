@@ -13,7 +13,11 @@ FORGE_META = "https://files.minecraftforge.net/net/minecraftforge/forge/maven-me
 FORGE_PROMOS = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"
 NEO_API = "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge"
 NEO_XML = "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml"
-LOADERS = {"vanilla": "Vanilla", "fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"}
+# NeoForge's first version (Minecraft 1.20.1) lives under another name; its versions here keep the "1.20.1-" prefix
+NEO_FIRST = "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/forge"
+LEGACY_FABRIC = "https://meta.legacyfabric.net/v2"
+META = {"fabric": FABRIC, "quilt": QUILT, "legacy-fabric": LEGACY_FABRIC}  # loaders that share Fabric's kind of API
+LOADERS = {"vanilla": "Vanilla", "fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt", "legacy-fabric": "Legacy Fabric"}
 TTL = 120
 STATUS = {}  # per-source result of the last minecraft_versions() call
 
@@ -80,7 +84,58 @@ def forge_meta():
         return out
 
 
+def neo_first(v):
+    return v.startswith("1.20.1-")
+
+
+def neo_installer(v):
+    name = "forge" if neo_first(v) else "neoforge"
+    return f"https://maven.neoforged.net/releases/net/neoforged/{name}/{v}/{name}-{v}-installer.jar"
+
+
+def mod_loaders(loader, mc):
+    """The loaders whose mods run on this one, its own first. NeoForge 1.20.1 still runs Forge mods."""
+    if loader == "quilt":
+        return ["quilt", "fabric"]
+    if loader == "neoforge" and mc == "1.20.1":
+        return ["neoforge", "forge"]
+    return [loader]
+
+
+def is_old(mc):
+    """Releases before 1.14, where only Legacy Fabric exists."""
+    m = re.match(r"1\.(\d+)", mc or "")
+    return bool(m) and int(m.group(1)) < 14
+
+
+def from_pack(deps):
+    """(loader, version as Igor's Box keeps it) from the dependencies of a Modrinth pack."""
+    mc = deps.get("minecraft", "")
+    for key, ld in (("fabric-loader", "fabric"), ("quilt-loader", "quilt"), ("forge", "forge"), ("neoforge", "neoforge")):
+        if key in deps:
+            return from_names(ld, deps[key], mc)
+    return "vanilla", ""
+
+
+def from_names(ld, lv, mc):
+    if ld == "fabric" and is_old(mc):
+        ld = "legacy-fabric"
+    if mc and not lv.startswith(mc + "-") and (ld == "forge" or (ld == "neoforge" and mc == "1.20.1")):
+        lv = f"{mc}-{lv}"
+    return ld, lv
+
+
+def to_pack(ld, lv):
+    """{dependency name: version} of a Modrinth pack for a loader."""
+    key = {"fabric": "fabric-loader", "legacy-fabric": "fabric-loader", "quilt": "quilt-loader", "forge": "forge", "neoforge": "neoforge"}.get(ld)
+    if not key:
+        return {}
+    return {key: lv.split("-", 1)[1] if (ld == "forge" and "-" in lv) or (ld == "neoforge" and neo_first(lv)) else lv}
+
+
 def neo_mc(v):
+    if neo_first(v):
+        return "1.20.1"
     m = re.match(r"(\d+)\.(\d+)\.(\d+)", v)
     if not m:
         return None
@@ -91,6 +146,15 @@ def neo_mc(v):
 
 
 def neo_versions():
+    """Oldest first, as the server sends them."""
+    try:
+        first = [v for v in get_json(NEO_FIRST, ttl=300)["versions"] if neo_first(v)]
+    except Exception:  # noqa: BLE001  (the other versions still work)
+        first = []
+    return first + _neo_versions()
+
+
+def _neo_versions():
     try:
         return get_json(NEO_API, ttl=300)["versions"]
     except Exception:  # noqa: BLE001
@@ -101,12 +165,10 @@ def neo_versions():
 
 def supported_mc(kind):
     """Set of Minecraft versions a loader supports (None = all)."""
-    if kind == "fabric":
-        return _game_set(FABRIC)
-    if kind == "quilt":
-        return _game_set(QUILT)
-    if kind == "forge":
-        return set(forge_meta().keys())
+    if kind in META:
+        return _game_set(META[kind])
+    if kind == "forge":  # up to 1.5.1 there is no installer; 1.5.2 ignores the instance folder and writes in the user's own .minecraft
+        return {m.replace("_", "-") for m in forge_meta() if not re.match(r"1\.[1-5](\D|$)", m)}
     if kind == "neoforge":
         return {m for m in map(neo_mc, neo_versions()) if m}
     return None
@@ -114,8 +176,8 @@ def supported_mc(kind):
 
 def loader_versions(kind, mc):
     """Newest-first list of {id, label, stable}."""
-    if kind in ("fabric", "quilt"):
-        base = FABRIC if kind == "fabric" else QUILT
+    if kind in META:
+        base = META[kind]
         res = []
         for e in get_json(f"{base}/versions/loader/{mc}", ttl=300):
             v = e["loader"]["version"]
@@ -123,7 +185,7 @@ def loader_versions(kind, mc):
                         "stable": e["loader"].get("stable", not re.search(r"alpha|beta|rc|pre", v))})
         return res
     if kind == "forge":
-        full = forge_meta().get(mc, [])
+        full = forge_meta().get(mc.replace("-", "_"), [])
         return [{"id": f, "label": f.split("-", 1)[1] if "-" in f else f, "stable": True} for f in reversed(full)]
     if kind == "neoforge":
         vs = [v for v in neo_versions() if neo_mc(v) == mc]

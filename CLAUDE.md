@@ -132,3 +132,13 @@ Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps o
   the same keys cancel each other (the window's Ctrl+N is only enabled in the launcher). Test shortcuts with `QTest.keyClick`, not by calling the function.
 - Key names given to `QKeySequence` are never translated (`_tr('Delete')` broke the key in Portuguese). After closing a tab, put the focus back inside the page.
 - Tests: `tests/test_v261.py`, `tests/test_ui_v261.py` (real downloads and key presses; accepts `CHECKER_HOME`, `SHOTS`).
+
+## 2.7.0
+- Loaders: `sources.META` (Fabric-like APIs), `mod_loaders(loader, mc)` (whose mods run where), `from_pack/to_pack` (names in .mrpack). NeoForge 1.20.1 lives in
+  `net/neoforged/forge`, keeps the `1.20.1-` prefix in `loader_version`, and is renamed to `1.20.1-neoforge-*` because its installer uses real Forge's folder name.
+- Old Forge (installer with `versionInfo`) is unpacked by `install_old_forge`; 1.6/1.7.2 need `old_forge_args`, 1.7.2 and early 1.7.10 need LegacyJavaFixer. Old libraries with `natives` have no main jar.
+- 1.5.2 is excluded on purpose: it writes in the user's real `~/.minecraft`. Java reads the home from the system, not from `HOME`: tests that start old games need `-Duser.home`.
+- `servers.detect_launch` must never pick `minecraft_server*.jar` (plain game); `fix_launch` repairs servers made before.
+- `curseforge.py`: the key is the user's own (terms: not shareable, answers not cached), goes only to curseforge.com/forgecdn.net, and a file without `downloadUrl` is never fetched another way.
+  Only tested against `tests/cf_fake.py` until someone with a key tries it.
+- Tests: `tests/test_v27.py`, `tests/test_ui_v27.py`. To check a loader for real: `installer.prepare`, then start without DISPLAY, WAYLAND_DISPLAY and XDG_RUNTIME_DIR; reaching "Could not open X display" means it loaded.

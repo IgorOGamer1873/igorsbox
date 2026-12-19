@@ -39,7 +39,7 @@ def versions(kind, releases):
 
 
 def best_loader(kind, mc):
-    if kind not in ("fabric", "forge", "neoforge"):
+    if kind not in ("fabric", "forge", "neoforge", "legacy-fabric"):
         return ""
     vs = sources.loader_versions(kind, mc)
     if not vs:
@@ -58,12 +58,12 @@ def check_mods(srv, mc):
 
 def check_files(folder, kind, mc):
     """check_mods for any folder of mods; kind: the loader they must run on."""
-    from .modrinth import API, TAGS
+    from .modrinth import API, tags
     files = [f for f in modfiles.list_files(folder) if f.enabled]
     hashes = {modfiles.sha1_file(f.path): f for f in files}
     if not hashes:
         return {}, [], []
-    r = S.post(f"{API}/version_files/update", timeout=30, json={"hashes": list(hashes), "algorithm": "sha1", "loaders": TAGS.get(kind, [kind]),
+    r = S.post(f"{API}/version_files/update", timeout=30, json={"hashes": list(hashes), "algorithm": "sha1", "loaders": tags(kind, mc),
                                                                 "game_versions": [mc]})
     r.raise_for_status()
     got = r.json()
