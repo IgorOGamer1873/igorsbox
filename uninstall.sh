@@ -11,7 +11,7 @@ main() {
   cfg="${XDG_CONFIG_HOME:-$HOME/.config}/igorsbox"
   cache="${XDG_CACHE_HOME:-$HOME/.cache}/igorsbox"
   data="$share/igorsbox"
-  # data of the old Igor's Box name: only removed together with --purge
+  # data of the old MineBox name: never removed here (its worlds are not counted or backed up), only mentioned
   oldcfg="${XDG_CONFIG_HOME:-$HOME/.config}/minebox"; oldcache="${XDG_CACHE_HOME:-$HOME/.cache}/minebox"; olddata="$share/minebox"
   yes=0; dry=0; purge=""; backup=""; fail=0
   while [ $# -gt 0 ]; do
@@ -94,9 +94,10 @@ main() {
   echo "Removing Igor's Box..."
   for p in "${program[@]}"; do remove "$p"; done
   remove "$cache"
-  if [ "$purge" = y ]; then remove "$data"; remove "$cfg"; remove "$olddata"; remove "$oldcfg"; remove "$oldcache"; else
+  if [ "$purge" = y ]; then remove "$data"; remove "$cfg"; remove "$oldcache"; else
     [ -d "$data" ] && echo "  kept your data: $data and $cfg"
   fi
+  for p in "$olddata" "$oldcfg"; do [ -d "$p" ] && echo "  kept old MineBox data: $p (it may have worlds; delete it yourself if you do not need it)"; done
   if [ "$dry" = 0 ]; then
     update-desktop-database "$share/applications" 2>/dev/null || true
     gtk-update-icon-cache -q "$share/icons/hicolor" 2>/dev/null || true

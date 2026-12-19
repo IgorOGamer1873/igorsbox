@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Igor's Box</title>
-<meta name="description" content="Launcher de Minecraft Java, editor de datapacks e gerenciador de servidores num app só, para Linux.">
+<meta name="description" content="Launcher de Minecraft Java, editor de datapacks e gerenciador de servidores num app só, para Linux e Windows.">
 <meta property="og:title" content="Igor's Box">
-<meta property="og:description" content="Launcher, editor de datapacks e servidores de Minecraft num app só, para Linux.">
+<meta property="og:description" content="Launcher, editor de datapacks e servidores de Minecraft num app só, para Linux e Windows.">
 <meta property="og:image" content="https://igorogamer1873.github.io/igorsbox/img/editor.webp">
 <meta name="theme-color" content="#c4202e">
 <link rel="icon" href="img/igorsbox.svg">
@@ -60,8 +60,8 @@ footer{padding:36px max(5vw,18px);font-size:15px}
 <div class="hero">
 <div>
 <h1>Teu Minecraft inteiro numa caixa só</h1>
-<p>Igor's Box junta launcher, editor de datapacks e gerenciador de servidores de Minecraft Java num app para Linux, em português e inglês.</p>
-<div class="go"><a href="#instalar">Instalar no Linux</a><a href="https://github.com/IgorOGamer1873/igorsbox">Ver o código</a></div>
+<p>Igor's Box junta launcher, editor de datapacks e gerenciador de servidores de Minecraft Java num app para Linux e Windows, em português e inglês.</p>
+<div class="go"><a href="#instalar">Instalar no Linux</a><a href="#windows">Instalar no Windows</a></div>
 </div>
 <svg viewBox="30 10 226 226" role="img" aria-label="Uma caixa vermelha aberta, com a letra I na frente e uma luz dourada dentro">
 <defs>
@@ -101,9 +101,14 @@ makepkg -si</pre><p>Para atualizar: <code>git pull</code> e <code>makepkg -si</c
 cd igorsbox
 ./install.sh</pre><p>Para remover: <code>igorsbox-uninstall</code>.</p></div>
 </div></section>
+<section class="band two" id="windows"><div class="in cols">
+<div><h2>Instalar no Windows</h2><p>Baixe o .zip, extraia e dê dois cliques em <code>install.bat</code>. Não precisa ser administrador. Se faltar o Python, o instalador oferece para baixar.</p>
+<div class="go"><a href="https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox-windows.zip">Baixar para Windows</a></div></div>
+<div><h2>Ainda sem teste real</h2><p>A versão de Windows só foi simulada no Linux, nunca num PC com Windows. Se algo falhar, abra <code>igorsbox-console.bat</code> na pasta de instalação para ver o erro.</p></div>
+</div></section>
 <section class="band status"><div class="in cols">
 <div><h2>Ainda em construção</h2><p>É um projeto pessoal, feito com ajuda de IA. Achou um bug? <a href="https://github.com/IgorOGamer1873/igorsbox/issues">Conta no GitHub</a>.</p></div>
-<ul><li>Não há AppImage nem .exe da Igor's Box por enquanto.</li><li>Flatpak, Wine e Horizon só foram testados com programas falsos.</li><li>Faça backup dos mundos importantes antes de testar.</li></ul>
+<ul><li>Não há AppImage nem instalador .exe da Igor's Box por enquanto.</li><li>Flatpak, Wine e Horizon só foram testados com programas falsos.</li><li>Faça backup dos mundos importantes antes de testar.</li></ul>
 </div></section>
 </main>
 <footer><div class="in">Feito por IgorOGamer1873. Código livre sob a <a href="https://github.com/IgorOGamer1873/igorsbox/blob/main/LICENSE">GPLv3</a>. Projeto não oficial, sem ligação com a Mojang ou a Microsoft. Minecraft é marca da Microsoft.</div></footer>

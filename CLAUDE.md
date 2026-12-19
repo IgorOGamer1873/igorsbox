@@ -13,7 +13,7 @@ Sections: Launcher, Datapack Editor, Server Manager, Apps (with Games as a sub-t
   `ui_datapacks.py` + `ui_dpextra.py`, `ui_servers.py` + `ui_servers_extra.py`, and logic modules without Qt
   (`core, instances, installer, sources, modrinth, modfiles, worldfiles, gamelog, modpacks, servers, datapacks, cmdtree, ...`).
 - `theme.py` builds colours and the style sheet (dark/light + accent). `core.py` has the settings defaults (`DEFAULTS`).
-- Packaging: `PKGBUILD` (Arch), `install.sh`/`update.sh`/`uninstall.sh` (user install), Windows scripts live in the Windows zip only.
+- Packaging: `PKGBUILD` (Arch), `install.sh`/`update.sh`/`uninstall.sh` (user install), Windows scripts live in `windows/`. `tools/make_release.sh` builds both packages from the last commit into `dist/`.
 - User data is outside the program folder: `~/.local/share/igorsbox`, `~/.config/igorsbox` (old name `minebox` is migrated by `rebrand.py`). Updates must never touch it.
   If the on-disk layout changes, bump `DATA_VERSION` and add a step in `migrate.py`.
 

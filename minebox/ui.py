@@ -1320,7 +1320,7 @@ class MainWindow(QMainWindow):
         proc.finished.connect(finished)
         con.kill.clicked.connect(proc.kill)
         if paths.IS_WIN:
-            proc.start("powershell.exe", ["-NoProfile", "-ExecutionPolicy", _tr('Bypass'), "-File", str(script), "-Package", f, "-Silent"])
+            proc.start("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Package", f, "-Silent"])
         else:
             proc.start("bash", [str(script), "--yes", f])
         con.show()

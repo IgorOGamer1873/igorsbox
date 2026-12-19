@@ -19,7 +19,7 @@ optdepends=('jre-openjdk: use your own Java (the app can also download the right
 # The sources are the files next to this PKGBUILD (minebox/ and packaging/), so there is nothing to download.
 source=()
 sha256sums=()
-options=(!strip)
+options=(!strip !debug)
 
 pkgver() {
   sed -n 's/^__version__ = "\(.*\)"/\1/p' "$startdir/minebox/__init__.py"

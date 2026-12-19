@@ -1,6 +1,6 @@
 # Igor's Box
 
-Minecraft Java toolbox for Linux (Python + PySide6). Sections: Launcher, Datapack Editor, Server Manager, Apps, Desper.
+Minecraft Java toolbox for Linux and Windows (Python + PySide6). Sections: Launcher, Datapack Editor, Server Manager, Apps, Desper.
 
 Site: https://igorogamer1873.github.io/igorsbox/
 
@@ -9,6 +9,7 @@ Update = extract the new tar and run `makepkg -si` again. Remove = `sudo pacman 
 **Any distro (no root):** `sudo pacman -S pyside6 python-requests python-psutil python-xlib` (or `pip install --user PySide6 requests psutil python-xlib`), then `./install.sh`
 Update later (install.sh method): `igorsbox-update new-igorsbox.tar.gz` (add `--backup-worlds` to copy your worlds first), or Igor's Box home screen > Update from file
 Uninstall: `igorsbox-uninstall` (see `--help`)
+**Windows:** download `igorsbox-windows.zip` from the releases page, extract it and double-click `install.bat` (details in `windows/README.txt`). Not tested on a real Windows PC yet.
 Run without installing: `python3 -m minebox`
 
 Your worlds, instances, accounts and settings live in `~/.local/share/igorsbox` and `~/.config/igorsbox`.
