@@ -10,6 +10,8 @@ from . import paths
 
 NAME_RE = re.compile(r"^[a-z0-9_.\-]+$")
 PATH_RE = re.compile(r"^[a-z0-9_.\-/]+$")
+MIN_MAX_FROM = 82
+TYPED_LOOT_FROM = 121  # 26.3: loot conditions and functions are named by "type"
 SINGULAR_FROM = 45  # registry folders became singular in 1.21 (pack_format 45+)
 
 # (first version, last version, data pack format)
@@ -113,7 +115,9 @@ def template(kind, ns, name, fmt):
     if kind == "advancement":
         icon = {"id" if fmt >= 41 else "item": "minecraft:diamond"}
         return _dump({"display": {"icon": icon, "title": _tr('My advancement'), "description": _tr('Describe it here'),
-                                  "frame": "task", "show_toast": True, "announce_to_chat": True},
+                                  "frame": "task", "show_toast": True, "announce_to_chat": True,
+                                  "background": "minecraft:gui/advancements/backgrounds/stone" if fmt >= 71 else
+                                  "minecraft:textures/gui/advancements/backgrounds/stone.png"},
                       "criteria": {"requirement": {"trigger": "minecraft:tick"}}})
     if kind == "recipe":
         stick = "minecraft:stick" if fmt >= 57 else {"item": "minecraft:stick"}
@@ -124,9 +128,9 @@ def template(kind, ns, name, fmt):
         return _dump({"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [
             {"type": "minecraft:item", "name": "minecraft:diamond"}]}]})
     if kind == "predicate":
-        return _dump({"condition": "minecraft:random_chance", "chance": 0.5})
+        return _dump({"type" if fmt >= TYPED_LOOT_FROM else "condition": "minecraft:random_chance", "chance": 0.5})
     if kind == "item_modifier":
-        return _dump({"function": "minecraft:set_count", "count": 1})
+        return _dump({"type" if fmt >= TYPED_LOOT_FROM else "function": "minecraft:set_count", "count": 1})
     if kind == "tag_function":
         return _dump({"values": [f"{ns}:{name}"]})
     if kind == "tag_item":
@@ -181,6 +185,11 @@ def create_load_tick(root, ns, fmt):
     return made
 
 
+def pack_meta(fmt, desc):
+    """From 1.21.9 (format 82+) Minecraft wants min_format/max_format instead of pack_format."""
+    return {"min_format": fmt, "max_format": fmt, "description": desc} if fmt >= MIN_MAX_FROM else {"pack_format": fmt, "description": desc}
+
+
 def create_pack(parent, name, desc, fmt, ns):
     name = name.strip()
     if not name or any(c in name for c in '/\\:*?"<>|') or name in (".", ".."):
@@ -192,7 +201,7 @@ def create_pack(parent, name, desc, fmt, ns):
     if dest.exists():
         raise FileExistsError(_tr('“{}” already exists in that folder.').format(name))
     (dest / "data" / ns / folder("function", int(fmt))).mkdir(parents=True)
-    (dest / "pack.mcmeta").write_text(_dump({"pack": {"pack_format": int(fmt), "description": desc}}), encoding="utf-8")
+    (dest / "pack.mcmeta").write_text(_dump({"pack": pack_meta(int(fmt), desc)}), encoding="utf-8")
     return dest
 
 

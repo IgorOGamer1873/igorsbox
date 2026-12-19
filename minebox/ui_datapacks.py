@@ -10,11 +10,11 @@ from PySide6.QtGui import (QColor, QDesktopServices, QFont, QKeySequence, QPaint
 from PySide6.QtWidgets import (QApplication, QCheckBox, QCompleter, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
-                               QStyle, QTabWidget, QTextBrowser, QTextEdit, QToolBar, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QStyle, QTabWidget, QTextBrowser, QTextEdit, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import _tr
 from . import cmdtree, completions, datapacks as dp, json_hints, paths, servers, sources, texttools as T
-from .ui import EscDialog, run_async, err_text
+from .ui import EscDialog, TallRows, run_async, err_text
 
 
 # ---------- syntax highlighting ----------
@@ -589,6 +589,7 @@ class ProblemsDialog(EscDialog):
         n = {lv: sum(1 for p in problems if p[0] == lv) for lv in ("error", "warn", "info")}
         lay.addWidget(QLabel(_tr('{} error(s), {} warning(s), {} note(s). Double-click to open a file.').format(n['error'], n['warn'], n['info'])))
         lst = QListWidget()
+        lst.setItemDelegate(TallRows(lst))
         for level, rel, msg in problems:
             it = QListWidgetItem(f"{ {'error': '✖', 'warn': '⚠'}.get(level, 'ℹ') }  {rel}\n      {msg}")
             it.setData(Qt.UserRole, rel)
@@ -606,6 +607,7 @@ SHORTCUTS = [
         ("Delete", _tr("Delete the selected file or folder (file tree)"))]),
     (_tr("Datapack tools"), [
         ("Ctrl+Shift+L", _tr("Add load & tick, using the datapack's namespace")), ("F5", _tr("Validate the whole datapack")),
+        ("F6", _tr("Test in a temporary Minecraft server")),
         ("Ctrl+Shift+F", "Format JSON"), ("Ctrl+Shift+I", _tr("Install into a world")), ("Ctrl+Shift+E", _tr("Export as .zip")),
         ("F1", _tr("Show this help"))]),
     (_tr("Editor"), [
@@ -755,8 +757,14 @@ class DatapackPage(QWidget):
         self.tb.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         SP, st = QStyle.StandardPixmap, self.style()
 
+        self.mono, in_menu = [], None
+
         def act(text, icon, fn, keys=None, tip=None):
-            a = self.tb.addAction(st.standardIcon(icon), text)
+            a = (in_menu or self.tb).addAction(st.standardIcon(icon), text)
+            if in_menu:
+                self.addAction(a)  # keeps the shortcut working while the menu is closed
+            if icon in (SP.SP_MediaPlay, SP.SP_ArrowDown):
+                self.mono.append((a, st.standardIcon(icon)))
             a.triggered.connect(lambda _=False: fn())
             a.setToolTip(tip or text)
             if keys:
@@ -770,20 +778,43 @@ class DatapackPage(QWidget):
         self.tb.addSeparator()
         act(_tr('Save'), SP.SP_DialogSaveButton, self.save, "Ctrl+S")
         act(_tr('New File'), SP.SP_FileIcon, lambda: self.new_file(), "Ctrl+N")
-        act(_tr('New Folder'), SP.SP_FileDialogNewFolder, lambda: self.new_folder())
-        act(_tr('Format JSON'), SP.SP_FileDialogDetailedView, self.format_json, "Ctrl+Shift+F")
         act(_tr('Validate'), SP.SP_DialogApplyButton, self.validate, "F5")
-        act(_tr('Load / Tick'), SP.SP_BrowserReload, self.add_load_tick, "Ctrl+Shift+L",
-            _tr("Add load.json and tick.json using this datapack's namespace"))
+        act(_tr('Test'), SP.SP_MediaPlay, self.open_test, "F6", _tr('Run this datapack in a temporary Minecraft server and see the errors (F6)'))
+        from .ui_dpcreators import CREATORS
+        make, menu = QToolButton(), QMenu(self)
+        make.setText(_tr('Create'))
+        make.setIcon(st.standardIcon(SP.SP_FileDialogListView))
+        make.setIconSize(QSize(26, 26))
+        make.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        make.setPopupMode(QToolButton.InstantPopup)
+        make.setToolTip(_tr('Recipes, loot, advancements, items and bosses with forms, without writing JSON'))
+        for cls in CREATORS:
+            menu.addAction(cls.TITLE + "…").triggered.connect(lambda _=False, cls=cls: self.open_creator(cls))
+        make.setMenu(menu)
+        self.tb.addWidget(make)
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.tb.addWidget(spacer)
         act(_tr('Install to World'), SP.SP_ArrowDown, self.install, "Ctrl+Shift+I", _tr('Copy this datapack into one of your worlds'))
+        tools, tmenu = QToolButton(), QMenu(self)
+        tools.setText(_tr('Tools'))
+        tools.setIcon(st.standardIcon(SP.SP_FileDialogContentsView))
+        tools.setIconSize(QSize(26, 26))
+        tools.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        tools.setPopupMode(QToolButton.InstantPopup)
+        in_menu = tmenu
+        act(_tr('Export .zip'), SP.SP_DialogOpenButton, self.export_zip, "Ctrl+Shift+E")
+        act(_tr('New Folder'), SP.SP_FileDialogNewFolder, lambda: self.new_folder())
         act(_tr('Search'), SP.SP_FileDialogContentsView, self.open_search, "Ctrl+Alt+F", _tr('Search and replace in the whole datapack (Ctrl+Alt+F)'))
         act(_tr('Tellraw'), SP.SP_MessageBoxInformation, self.open_tellraw, "Ctrl+Alt+T", _tr('Tellraw / title generator (Ctrl+Alt+T)'))
-        act(_tr('Export .zip'), SP.SP_DialogOpenButton, self.export_zip, "Ctrl+Shift+E")
+        act(_tr('Format JSON'), SP.SP_FileDialogDetailedView, self.format_json, "Ctrl+Shift+F")
+        act(_tr('Load / Tick'), SP.SP_BrowserReload, self.add_load_tick, "Ctrl+Shift+L",
+            _tr("Add load.json and tick.json using this datapack's namespace"))
         act(_tr('Show Folder'), SP.SP_DirIcon, self.show_folder)
         act(_tr('Help'), SP.SP_DialogHelpButton, self.show_help, "F1", _tr('Keyboard shortcuts and tips (F1)'))
+        in_menu = None
+        tools.setMenu(tmenu)
+        self.tb.addWidget(tools)
 
         def shortcut(keys, fn, widget=None):
             sc = QShortcut(QKeySequence(keys), widget or self)
@@ -1207,6 +1238,19 @@ class DatapackPage(QWidget):
             if text != tab.edit.toPlainText():
                 tab.edit.setPlainText(text)
                 tab.edit.document().setModified(False)
+
+    def open_creator(self, cls):
+        if not self.root:
+            return self.say(_tr('Open or create a datapack first.'))
+        self.creator = cls(self)
+        self.creator.show()
+
+    def open_test(self):
+        if not self.root:
+            return self.say(_tr('Open or create a datapack first.'))
+        from .ui_dpcreators import TestDialog
+        self.tester = TestDialog(self)
+        self.tester.show()
 
     def open_tellraw(self):
         tab = self.tabs.currentWidget()

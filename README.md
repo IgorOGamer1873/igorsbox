@@ -73,7 +73,7 @@ warns when the world is newer than the destination (older versions can refuse or
 old world next to it. Server (Paper) worlds bring their Nether/End folders along when they go to an instance. The destination server must be stopped.
 
 ## Not done yet
-Server version changes, go-to-definition/hover docs in the editor, UPnP/tunnels, AppImage/.exe, a real update server.
+Go-to-definition/hover docs in the editor, UPnP/tunnels, AppImage/.exe.
 
 ## Horizon launcher download (1.8.0)
 MineBox Versions can download the **official Horizon launcher** from GitHub (checked against the release's `SHA256SUMS`) into MineBox's own folder, install a game build with `horizon-launcher install latest`, and start it with `horizon-launcher play`. It also sets documented launcher settings (prune old versions, keep 2, minimize while playing). MineBox never downloads Horizon game builds itself and does not touch Horizon's signing/account checks. Horizon still needs your own Minecraft 26.3 copy and Microsoft account (set up once in Horizon's window). Linux x86-64 / Windows x64 only. The Ed25519 signature on `SHA256SUMS` is not verified by MineBox. Untested against the real Horizon.
@@ -107,6 +107,17 @@ Fixes Forge/NeoForge instances that crashed at start with `Module minecraft cont
 
 ## 2.4.0
 Skins window: 3D preview (drag to rotate, scroll to zoom, double-click to reset, Spin and Walk options). Drawn in software with QPainter, so it needs no OpenGL. Supports classic/slim arms, 64x32 skins and the overlay layers (hat, jacket, sleeves, pants).
+
+## 2.5.0
+- **New version notice.** At startup the app asks GitHub for the newest release and offers to update (checksum verified; nothing is installed without asking; can be turned off in Settings → Network and privacy). pacman installs get the command to run.
+- **Crash explainer.** When the game closes with an error, the app says in plain words what probably happened (missing or wrong mod, wrong Java, memory, video driver…). "Explain this log" does the same for old logs.
+- **World backups** (off by default): before each launch, changed worlds are copied and only the last N are kept. Settings → Backups; restore in instance → Worlds → Backups. The replaced world is kept aside.
+- **Datapack Editor → Create:** forms for recipes, loot tables, advancements, items and bosses (items and bosses need 1.20.5+).
+- **Datapack Editor → Test (F6):** runs the datapack in a temporary vanilla server on this computer and shows what Minecraft complained about. Needs your agreement to the Minecraft EULA. No player joins, so player-only parts are not exercised.
+- **Server → Modpack:** export a `.mrpack` for friends (server-only mods left out, config only if you ask) or create a server from a `.mrpack` (no Quilt).
+- **Server → Version:** change the Minecraft version with a full backup, mod check and automatic rollback; "Go back to a previous version" undoes it later. Backups in `version-backups/` are never deleted by the app.
+- **Diary** (instances and servers): play time, deaths, blocks, advancements and play sessions. **Gallery:** screenshots of every instance, by world and date.
+- Fixes: the command checker rejected every command after `execute … run`, did not understand the 26.4 command data, and new datapacks for format 82+ now use `min_format`/`max_format`.
 
 ## License
 GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang or Microsoft.

@@ -9,12 +9,14 @@ from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QInputDialog,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QStyle,
-                               QTabWidget, QToolBar, QVBoxLayout, QWidget)
+                               QMenu, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from . import datapacks as dpmod, java as javamod, paths, servers, sources
 from .i18n import _tr
 from .core import Cancelled, Progress
-from .ui import EscDialog, ProgressDialog, hide_console, run_async, ui_call, err_text
+from .ui import EscDialog, ProgressDialog, TallRows, hide_console, run_async, ui_call, err_text
+from . import ui_serverpack
+from .ui_extras import DiaryTab
 from .ui_logview import LogView
 from .ui_servers_extra import BackupsTab, PlayersTab, ModsHolder, track_players
 
@@ -231,6 +233,7 @@ class ServerPage(QWidget):
     def __init__(self, win):
         super().__init__()
         self.win, self.servers, self.runners, self.restart_ids = win, [], {}, set()
+        self.busy = set()  # servers whose files are being changed right now
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -253,6 +256,12 @@ class ServerPage(QWidget):
 
         act(_tr('New Server'), SP.SP_FileDialogNewFolder, self.new_server, "Ctrl+N")
         act(_tr('Import Server'), SP.SP_DialogOpenButton, self.import_server)
+        self.tb.addWidget(self.menu_button(_tr('Modpack'), st.standardIcon(SP.SP_FileDialogContentsView), (
+            (_tr('Modpack for friends (.mrpack)…'), lambda: ui_serverpack.export_pack(self)),
+            (_tr('New server from a .mrpack…'), lambda: ui_serverpack.import_pack(self)))))
+        self.tb.addWidget(self.menu_button(_tr('Version'), st.standardIcon(SP.SP_ComputerIcon), (
+            (_tr('Change the Minecraft version…'), lambda: ui_serverpack.change_version(self)),
+            (_tr('Go back to a previous version…'), lambda: ui_serverpack.revert_version(self)))))
         act(_tr('Start'), SP.SP_MediaPlay, self.start_server, "F5")
         act(_tr('Stop'), SP.SP_MediaStop, self.stop_server, "Shift+F5")
         act(_tr('Restart'), SP.SP_BrowserReload, self.restart_server)
@@ -282,6 +291,7 @@ class ServerPage(QWidget):
         split = QSplitter()
         self.list = QListWidget()
         self.list.setObjectName("instances")
+        self.list.setItemDelegate(TallRows(self.list))
         right = QWidget()
         rl = QVBoxLayout(right)
         rl.setContentsMargins(8, 8, 8, 8)
@@ -293,6 +303,8 @@ class ServerPage(QWidget):
         self.tabs.addTab(self.players, _tr('Players'))
         self.tabs.addTab(self.mods_holder, _tr('Mods / Plugins'))
         self.tabs.addTab(self.backups, _tr('Backups'))
+        self.diary = DiaryTab(self.win, self.diary_source)
+        self.tabs.addTab(self.diary, _tr('Diary'))
         self.tabs.addTab(self.build_info(), _tr('Info'))
         rl.addWidget(self.tabs)
         split.addWidget(self.list)
@@ -308,6 +320,23 @@ class ServerPage(QWidget):
         self.perf.timeout.connect(lambda: self.show_state(self.current()) if self.current() else None)
         self.perf.start()
         self.refresh()
+
+    def menu_button(self, text, icon, entries):
+        b, m = QToolButton(), QMenu(self)
+        b.setText(text)
+        b.setIcon(icon)
+        b.setIconSize(QSize(26, 26))
+        b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        b.setPopupMode(QToolButton.InstantPopup)
+        for label, fn in entries:
+            m.addAction(label).triggered.connect(lambda _=False, fn=fn: fn())
+        b.setMenu(m)
+        return b
+
+    def diary_source(self):
+        srv = self.current()
+        w = srv.world_dir() if srv else None
+        return ([(w.name, w, w.name)] if w and w.is_dir() else []), ([srv.dir] if srv else []), None
 
     # ---------- tabs ----------
     def build_console(self):
@@ -452,6 +481,8 @@ class ServerPage(QWidget):
         self.backups.set_server(srv)
         self.players.set_server(srv)
         self.mods_holder.set_server(srv)
+        if self.diary.isVisible():
+            self.diary.reload()
 
     def show_state(self, srv):
         names = {"stopped": _tr('Stopped'), "starting": _tr('Starting…'), "running": _tr('Running'), "stopping": _tr('Stopping…')}
@@ -522,6 +553,8 @@ class ServerPage(QWidget):
 
     def begin_start(self, srv):
         r = self.runner(srv)
+        if srv.id in self.busy:
+            return self.say(_tr('Wait: the version of {} is being changed.').format(srv.name))
         if r and r.running():
             return self.say(_tr('{} is already running.').format(srv.name))
         if not srv.eula_ok():
@@ -603,7 +636,7 @@ class ServerPage(QWidget):
         if not srv:
             return
         r = self.runner(srv)
-        if r and r.running():
+        if srv.id in self.busy or (r and r.running()):
             return QMessageBox.information(self, _tr('Delete server'), _tr('Stop the server first.'))
         if QMessageBox.question(self, _tr('Delete server'), _tr('Delete “{}” with its world and all files? This cannot be undone.').format(srv.name)) == QMessageBox.Yes:
             self.runners.pop(srv.id, None)
@@ -661,6 +694,9 @@ class ServerPage(QWidget):
 
     def confirm_close(self):
         """Called when MineBox is closing: running servers must be stopped properly (so the world is saved)."""
+        if self.busy:
+            QMessageBox.information(self, _tr('Server Manager'), _tr('Wait: the version of a server is being changed.'))
+            return False
         live = [r for r in self.runners.values() if r.running()]
         if not live:
             return True

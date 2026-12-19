@@ -114,6 +114,8 @@ DEFAULTS = {
     "editor_autosave": False,
     "server_ram": 2048, "server_port": 25565, "server_auto_restart": False, "server_backup_keep": 5,
     "server_backup_on_stop": False, "view": "grid", "horizon_path": "",
+    "auto_check_updates": True, "skipped_version": "",
+    "world_backup": False, "world_backup_keep": 5, "world_backup_max_mb": 2048, "world_backup_dir": "", "test_eula": False,
 }
 
 

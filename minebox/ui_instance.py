@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QForm
 from .i18n import _tr
 from . import gamelog, modfiles, modpacks, paths, sources, worldfiles
 from .ui import EscDialog, ProgressDialog, run_async, err_text, ui_call
+from .ui_extras import DiaryTab, WorldBackupsDialog, explain_log
 from .ui_logview import LogView
 
 KIND_TITLES = {"mods": "Mods", "resourcepacks": "Resource packs", "shaderpacks": "Shader packs"}
@@ -284,6 +285,7 @@ class WorldsTab(QWidget):
         self.drop.clicked.connect(self.pick)
         row = QHBoxLayout()
         for text, fn in ((_tr('Play this world'), self.play), (_tr('Import world…'), self.pick), (_tr('Export .zip…'), self.export),
+                         (_tr('Backups…'), self.backups),
                          (_tr('Duplicate'), self.duplicate), (_tr('Delete'), self.delete), (_tr('Open folder'), self.open_folder)):
             b = QPushButton(text)
             b.clicked.connect(fn)
@@ -315,6 +317,12 @@ class WorldsTab(QWidget):
         if not w:
             self.status.setText(_tr('Select a world first.'))
         return w
+
+    def backups(self):
+        w = self.need()
+        if w:
+            WorldBackupsDialog(self, self.win, self.inst, w).exec()
+            self.reload()
 
     def play(self):
         w = self.need()
@@ -443,10 +451,14 @@ class LogTab(QWidget):
         row = QHBoxLayout()
         row.addWidget(QLabel(_tr('Show:')))
         row.addWidget(self.source, 1)
+        why = QPushButton(_tr('Explain this log'))
+        why.clicked.connect(self.explain)
         row.addWidget(refresh)
         row.addWidget(folder)
+        row.addWidget(why)
         lay.addLayout(row)
         lay.addWidget(self.log, 1)
+        self.raw, self.explained = "", None
         self.sources = []
         self.fill()
 
@@ -469,7 +481,11 @@ class LogTab(QWidget):
             text = gamelog.read_text(p) if p else gamelog.load_launch_log(self.inst.id)
         except Exception as e:  # noqa: BLE001
             text = _tr('Could not read the file: {}').format(err_text(e))
+        self.raw = text or ""
         self.log.set_text(text or "(empty)")
+
+    def explain(self):
+        self.explained = explain_log(self, self.raw[-1_500_000:], None, self.inst.max_mem)
 
     def open_folder(self):
         d = self.inst.game_dir / "logs"
@@ -628,6 +644,7 @@ class InstanceWindow(QDialog):
         self.shaders = FilesTab(win, inst, "shaderpacks")
         self.worlds = WorldsTab(win, inst, self)
         self.shots = ShotsTab(win, inst)
+        self.diary = DiaryTab(win, self.diary_source)
         self.logtab = LogTab(win, inst)
         self.notes = NotesTab(win, inst)
         self.set = SettingsTab(win, inst, self)
@@ -636,6 +653,7 @@ class InstanceWindow(QDialog):
         self.tabs.addTab(self.res, _tr('Resource packs'))
         self.tabs.addTab(self.shaders, _tr('Shader packs'))
         self.tabs.addTab(self.worlds, _tr('Worlds'))
+        self.tabs.addTab(self.diary, _tr('Diary'))
         self.tabs.addTab(self.shots, _tr('Screenshots'))
         self.tabs.addTab(self.logtab, _tr('Log'))
         self.tabs.addTab(self.notes, _tr('Notes'))
@@ -647,9 +665,13 @@ class InstanceWindow(QDialog):
         if start_tab:
             self.go(start_tab)
 
+    def diary_source(self):
+        ws = [(w.name if w.name == w.folder else f"{w.name} ({w.folder})", w.path, w.folder) for w in worldfiles.list_worlds(self.inst.game_dir)]
+        return ws, [self.inst.game_dir], self.inst.id
+
     def go(self, name):
         w = {"mods": self.mods, "resourcepacks": self.res, "shaderpacks": self.shaders, "worlds": self.worlds,
-             "log": self.logtab, "settings": self.set}.get(name)
+             "log": self.logtab, "diary": self.diary, "settings": self.set}.get(name)
         if w is not None and self.tabs.indexOf(w) >= 0:
             self.tabs.setCurrentWidget(w)
 

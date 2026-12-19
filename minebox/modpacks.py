@@ -141,3 +141,145 @@ def import_prism(folder, name=None):
         pass
     inst.save()
     return inst
+
+
+# ---------- servers ----------
+SERVER_LOADERS = {"fabric": "fabric-loader", "forge": "forge", "neoforge": "neoforge"}
+PROTECTED = {"minebox-server.json", "eula.txt", "version-backups", "backups"}  # a pack may never write these into a server
+
+
+def servers_dat(name, address):
+    """The multiplayer list file (uncompressed NBT) with one server in it."""
+    import struct
+
+    def s(x):
+        b = x.encode("utf-8")
+        return struct.pack(">H", len(b)) + b
+
+    entry = b"\x08" + s("name") + s(name) + b"\x08" + s("ip") + s(address) + b"\x00"
+    return b"\x0a" + s("") + b"\x09" + s("servers") + b"\x0a" + struct.pack(">i", 1) + entry + b"\x00"
+
+
+def _lookup(todo):
+    """{path: (file dict, project dict)} for the files Modrinth knows."""
+    from .core import S
+    from .modrinth import API
+    hs = {sha1_file(p): p for p in todo}
+    r = S.post(f"{API}/version_files", json={"hashes": list(hs), "algorithm": "sha1"}, timeout=30)
+    r.raise_for_status()
+    found = r.json()
+    ids = sorted({v["project_id"] for v in found.values()})
+    projects = {}
+    if ids:
+        r = S.get(f"{API}/projects", params={"ids": json.dumps(ids)}, timeout=30)
+        r.raise_for_status()
+        projects = {p["id"]: p for p in r.json()}
+    out = {}
+    for h, v in found.items():
+        f = next((x for x in v["files"] if x.get("hashes", {}).get("sha1") == h), None)
+        if f and h in hs:
+            out[hs[h]] = (f, projects.get(v["project_id"], {}))
+    return out
+
+
+def export_server_mrpack(srv, dest, address="", include_config=False, version="1.0.0", lookup=_lookup):
+    """A modpack for the friends who will play on this server: same Minecraft, same loader, the mods players need.
+    Server-only mods are left out; files Modrinth does not know are bundled. Server files, worlds and passwords never go in.
+    Returns (listed, bundled, left_out) as lists of paths."""
+    deps = {"minecraft": srv.mc}
+    key = SERVER_LOADERS.get(srv.kind)
+    if key:
+        lv = srv.loader_version
+        deps[key] = lv.split("-", 1)[1] if srv.kind == "forge" and "-" in lv else lv
+    todo = [p for p in sorted((srv.dir / "mods").glob("*.jar")) if p.is_file()] if key else []
+    known = lookup(todo) if todo else {}
+    files, listed, bundled, left = [], [], [], []
+    for p in todo:
+        f, proj = known.get(p, (None, {}))
+        if f is None:
+            bundled.append(p)
+            continue
+        if proj.get("client_side") == "unsupported":
+            left.append(p)
+            continue
+        env = {"client": "required", "server": "unsupported" if proj.get("server_side") == "unsupported" else "required"}
+        files.append({"path": f"mods/{p.name}", "hashes": {"sha1": f["hashes"]["sha1"], "sha512": f["hashes"]["sha512"]}, "env": env,
+                      "downloads": [f["url"]], "fileSize": p.stat().st_size})
+        listed.append(p)
+    index = {"formatVersion": 1, "game": "minecraft", "versionId": version, "name": srv.name, "files": files, "dependencies": deps}
+    dest = Path(dest)
+    tmp = dest.with_name(dest.name + ".part")
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("modrinth.index.json", json.dumps(index, indent=2))
+            for p in bundled:
+                z.write(p, f"overrides/mods/{p.name}")
+            if address.strip():
+                z.writestr("client-overrides/servers.dat", servers_dat(srv.name, address.strip()))
+            cfg = srv.dir / "config"
+            if include_config and key and cfg.is_dir():
+                for f in sorted(cfg.rglob("*")):
+                    if f.is_file():
+                        z.write(f, f"overrides/config/{f.relative_to(cfg).as_posix()}")
+        tmp.replace(dest)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return listed, bundled, left
+
+
+def read_index(path):
+    """(index, minecraft version, loader kind, loader version) of a .mrpack."""
+    with zipfile.ZipFile(path) as z:
+        idx = json.loads(z.read("modrinth.index.json"))
+    deps = idx.get("dependencies", {})
+    mc, kind, lv = deps.get("minecraft", ""), "vanilla", ""
+    if "quilt-loader" in deps:
+        raise RuntimeError(_tr("This modpack uses Quilt, and Igor's Box does not create Quilt servers."))
+    for k, d in SERVER_LOADERS.items():
+        if d in deps:
+            kind, lv = k, deps[d]
+    if not mc:
+        raise RuntimeError(_tr("This modpack does not say which Minecraft version it needs."))
+    if kind == "forge" and "-" not in lv:
+        lv = f"{mc}-{lv}"
+    return idx, mc, kind, lv
+
+
+def import_server_mrpack(path, name, port, max_mem, prog=None):
+    """Create a server from a modpack (server files only). The caller installs the server software afterwards."""
+    from . import servers
+    idx, mc, kind, lv = read_index(path)
+    srv = servers.create(name or idx.get("name", "Modpack"), kind, mc, lv, port, max_mem)
+    try:
+        files = [f for f in idx.get("files", []) if f.get("env", {}).get("server") != "unsupported"]
+
+        def target(rel):
+            t = safe_target(srv.dir, rel)
+            return None if t == srv.dir.resolve() or t.relative_to(srv.dir.resolve()).parts[0].lower() in PROTECTED else t
+
+        for n, f in enumerate(files):
+            dst, url = target(f["path"]), next((u for u in f.get("downloads") or [] if u.startswith("https://")), None)
+            if not dst:
+                continue
+            if not url:
+                raise RuntimeError(_tr("The modpack has no safe download address for {}.").format(Path(f["path"]).name))
+            if prog:
+                prog.status(_tr('Downloading {} ({}/{})').format(dst.name, n + 1, len(files)))
+            download(url, dst, f.get("hashes", {}).get("sha1"))
+        with zipfile.ZipFile(path) as z:
+            for prefix in ("overrides/", "server-overrides/"):
+                for n in z.namelist():
+                    if n.startswith(prefix) and not n.endswith("/"):
+                        dst = target(n[len(prefix):])
+                        if dst is None:
+                            continue
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        with z.open(n) as a, open(dst, "wb") as b:
+                            shutil.copyfileobj(a, b)
+        props = srv.dir / "server.properties"
+        servers.write_props(props, {**({} if props.exists() else servers.DEFAULT_PROPS), "server-port": srv.port})
+    except BaseException:
+        srv.delete()
+        raise
+    return srv

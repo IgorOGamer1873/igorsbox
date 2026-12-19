@@ -8,6 +8,7 @@ from PySide6.QtGui import QKeySequence, QShortcut, QIcon, QImage, QPixmap, QPain
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
+    QTextBrowser, QStyledItemDelegate,
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame,
     QHBoxLayout, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QMenu,
     QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
@@ -22,7 +23,7 @@ from . import java as javamod
 from .skin3d import SkinView3D
 from .core import Settings, Progress, Cancelled, apply_proxy
 from .i18n import T
-from . import gamelog, modpacks, worldfiles
+from . import diary, gamelog, modpacks, worldbackups, worldfiles
 from .instances import Instance, list_instances
 
 LOGO = Path(__file__).parent / "assets" / "igorsbox.svg"
@@ -170,6 +171,15 @@ class EscDialog(QDialog):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         QShortcut(QKeySequence(Qt.Key_Escape), self).activated.connect(self.reject)
+
+
+class TallRows(QStyledItemDelegate):
+    """Rows with several lines: symbols such as ✖ or ○ come from taller fonts, and without spare height Qt hides the last lines ("…")."""
+
+    def sizeHint(self, option, index):
+        r = super().sizeHint(option, index)
+        r.setHeight(r.height() + 4 * (str(index.data() or "").count("\n") + 1))
+        return r
 
 
 class ProgressDialog(EscDialog):
@@ -934,6 +944,10 @@ class HomePage(QWidget):
         upd.setFlat(True)
         upd.clicked.connect(lambda: win.update_from_file())
         lay.addWidget(upd, 0, Qt.AlignHCenter)
+        look = QPushButton(_tr("Check for updates"))
+        look.setFlat(True)
+        look.clicked.connect(lambda: win.look_for_update())
+        lay.addWidget(look, 0, Qt.AlignHCenter)
 
     def play_recent(self, item):
         r = self.recent.row(item)
@@ -1063,6 +1077,7 @@ class MainWindow(QMainWindow):
         self.settings, self.accounts = Settings(), accmod.Accounts()
         self.instances, self.consoles, self.servers, self.instance_windows = [], [], [], []
         self.tray, self.quitting, self.running = None, False, {}
+        self.before_play = {}  # instance id -> world totals when the game started (for the diary)
         apply_proxy(self.settings)
         self.sync_editor_prefs()
         st = self.style()
@@ -1149,6 +1164,7 @@ class MainWindow(QMainWindow):
         act(T("Add Instance"), SP.SP_FileDialogNewFolder, self.add_instance)
         act(_tr('Versions'), SP.SP_ComputerIcon, self.open_versions)
         act(_tr('Transfer'), SP.SP_BrowserReload, self.open_transfer)
+        act(_tr('Gallery'), SP.SP_FileDialogContentsView, self.open_gallery)
         imp = QToolButton()
         imp.setText(_tr('Import'))
         imp.setIcon(st.standardIcon(SP.SP_ArrowDown))
@@ -1245,6 +1261,8 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+N"), self).activated.connect(lambda: self.pages.currentIndex() == 1 and self.add_instance())
         if self.settings["check_updates"] and self.settings["update_url"]:
             run_async(self.fetch_update_info, self.show_update_info)
+        elif self.settings["auto_check_updates"]:
+            self.look_for_update(quiet=True)
 
     # --- navigation ---
     def show_page(self, i):
@@ -1305,8 +1323,38 @@ class MainWindow(QMainWindow):
             return QMessageBox.information(self, _tr("Update Igor's Box"), _tr("Run the installer from the new Igor's Box package once; it sets up the updater. Your worlds are never touched."))
         f = QFileDialog.getOpenFileName(self, _tr("Choose the new Igor's Box package"), str(Path.home() / _tr('Downloads')),
                                         _tr("Igor's Box package (*.zip)") if paths.IS_WIN else _tr("Igor's Box package (*.tar.gz *.tgz)"))[0]
-        if not f:
-            return
+        if f:
+            self.run_updater(f)
+
+    def busy_with_games(self):
+        return any(p.state() != QProcess.NotRunning for p in self.running.values()) or any(r.running() for r in self.sv.runners.values())
+
+    def look_for_update(self, quiet=False):
+        """Ask GitHub for the newest release. quiet = at startup: only speak when there is something new."""
+        from . import updates
+        from .ui_extras import UpdateDialog
+
+        def ok(info):
+            if updates.is_newer(info) and not (quiet and info["version"] == self.settings["skipped_version"]):
+                self.update_dialog = UpdateDialog(self, info)
+                self.update_dialog.show()
+            elif not quiet:
+                QMessageBox.information(self, _tr("Update Igor's Box"), _tr("You already have the newest version ({}).").format(__version__))
+
+        def fail(e):
+            if not quiet:
+                QMessageBox.warning(self, _tr("Update Igor's Box"), _tr("Could not check for updates: {}").format(err_text(e)))
+
+        run_async(updates.latest, ok, fail)
+
+    def open_gallery(self):
+        from .ui_extras import GalleryDialog
+        self.gallery = GalleryDialog(self)
+        self.gallery.show()
+
+    def run_updater(self, f):
+        from . import updates
+        script, f = updates.updater_script(), str(f)
         con = ConsoleWindow(_tr("Update Igor's Box"))
         con.kill.setText(_tr('Cancel update'))
         proc = QProcess(self)
@@ -1390,6 +1438,9 @@ class MainWindow(QMainWindow):
             w.setIcon(mono_icon(ic, col))
         if hasattr(self, "sv"):
             self.sv.tint(col)
+        if hasattr(self, "dp"):
+            for w, ic in self.dp.mono:
+                w.setIcon(mono_icon(ic, col))
 
     def apply_settings(self):
         """Called after the Settings dialog saved."""
@@ -1623,7 +1674,7 @@ class MainWindow(QMainWindow):
                 m.addAction(label).triggered.connect(lambda _=False, fn=fn: fn())
         m.exec(self.list.mapToGlobal(pos))
 
-    def launch(self, inst=None, world=None):
+    def launch(self, inst=None, world=None, skip_backup=False):
         inst = inst or self.need_instance()
         if not inst:
             return
@@ -1639,8 +1690,21 @@ class MainWindow(QMainWindow):
 
         def work():
             prog = Progress(lambda t, f: ui_call(lambda: dlg.update_(t, f)), cancel)
+            if self.settings["world_backup"] and not skip_backup:
+                try:
+                    _made, skipped = worldbackups.backup_instance(self.settings, inst, prog)
+                except Cancelled:
+                    raise
+                except Exception as e:  # noqa: BLE001
+                    raise BackupFailed(err_text(e)) from e
+                if skipped:
+                    ui_call(lambda: self.statusBar().showMessage(_tr('Too big for the automatic backup, so not copied: {}').format(", ".join(skipped)), 15000))
             plan = installer.prepare(run_inst, acct, self.settings, prog)
             self.accounts.save()
+            try:
+                self.before_play[inst.id] = diary.snapshot(inst.game_dir)
+            except Exception:  # noqa: BLE001  (the diary must never stop the game)
+                self.before_play.pop(inst.id, None)
             return plan
 
         def ok(plan):
@@ -1649,11 +1713,20 @@ class MainWindow(QMainWindow):
 
         def fail(e):
             dlg.accept()
-            if not isinstance(e, Cancelled):
+            if isinstance(e, BackupFailed):
+                if QMessageBox.question(self, _tr('World backup'), _tr('The automatic world backup failed:\n{}\n\nLaunch the game without a backup?').format(e)) == QMessageBox.Yes:
+                    self.launch(inst, world, skip_backup=True)
+            elif not isinstance(e, Cancelled):
                 QMessageBox.critical(self, _tr('Could not launch'), err_text(e))
 
         run_async(work, ok, fail)
         dlg.exec()
+
+    def open_tab(self, inst, tab):
+        from .ui_instance import InstanceWindow
+        w = InstanceWindow(self, inst, tab)
+        self.instance_windows.append(w)
+        w.show()
 
     def is_running(self, iid):
         p = self.running.get(iid)
@@ -1686,6 +1759,9 @@ class MainWindow(QMainWindow):
                     fresh.save()
             except Exception:  # noqa: BLE001
                 pass
+            before = self.before_play.pop(inst.id, None)
+            if before is not None:
+                run_async(diary.record, None, lambda e: None, inst.id, before, inst.game_dir, started)
             if self.settings["after_launch"] != "keep":
                 self.showNormal()
             self.statusBar().showMessage(_tr('{} closed (code {})').format(inst.name, code), 8000)
@@ -1714,6 +1790,10 @@ class MainWindow(QMainWindow):
             self.hide() if self.tray else self.showMinimized()
 
 
+class BackupFailed(Exception):
+    pass
+
+
 class CrashDialog(EscDialog):
     """Shown when the game exits with an error: what happened, and quick ways to look at or share the log."""
 
@@ -1737,6 +1817,24 @@ class CrashDialog(EscDialog):
         body.setWordWrap(True)
         body.setTextFormat(Qt.PlainText if not self.summary else Qt.RichText)
         lay.addWidget(head)
+        from . import crashes
+        from .ui_extras import findings_html
+        try:
+            mem = inst.max_mem or parent.settings["max_mem"]
+            found = crashes.explain(gamelog.load_launch_log(inst.id)[-1_500_000:] + "\n" + text, code, mem)
+        except Exception:  # noqa: BLE001
+            found = []
+        if found:
+            why = QTextBrowser()
+            why.setHtml(findings_html(found))
+            why.setMinimumHeight(170)
+            lay.addWidget(QLabel(_tr('What probably happened:')))
+            lay.addWidget(why, 1)
+            self.summary = "\n".join(f"- {f.title}: {f.advice}" for f in found) + "\n\n" + self.summary
+            if any(f.action == "mods" for f in found) and inst.loader != "vanilla":
+                mb = QPushButton(_tr('Open mods'))
+                mb.clicked.connect(lambda: (self.accept(), parent.open_tab(inst, "mods")))
+                lay.addWidget(mb)
         lay.addWidget(body)
         row = QHBoxLayout()
         view = QPushButton(_tr('View log'))

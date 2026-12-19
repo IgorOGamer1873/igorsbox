@@ -146,16 +146,39 @@ class SettingsDialog(EscDialog):
         self.proxy.setPlaceholderText(_tr('e.g. http://127.0.0.1:8080 (empty = none)'))
         self.upload = QCheckBox(_tr('Allow uploading logs to mclo.gs (always asks first)'))
         self.upload.setChecked(bool(s["allow_log_upload"]))
-        self.check_upd = QCheckBox(_tr("Check for Igor's Box updates at startup"))
+        self.auto_upd = QCheckBox(_tr("Tell me when there is a new version of Igor's Box"))
+        self.auto_upd.setChecked(bool(s["auto_check_updates"]))
+        self.check_upd = QCheckBox(_tr("Use my own update address instead"))
         self.check_upd.setChecked(bool(s["check_updates"]))
         self.upd_url = QLineEdit(s["update_url"])
         self.upd_url.setPlaceholderText(_tr('URL of a JSON file: {"version": "1.6.0", "url": "https://…"}'))
         f.addRow(_tr('HTTP proxy'), self.proxy)
         f.addRow("", self.upload)
+        f.addRow("", self.auto_upd)
+        f.addRow("", _note(_tr("At startup, Igor's Box asks GitHub which version is the newest. Nothing about you is sent, and nothing is installed without asking.")))
         f.addRow("", self.check_upd)
         f.addRow(_tr('Update info URL'), self.upd_url)
-        f.addRow("", _note(_tr("Igor's Box has no official download site yet, so update checking only works if you point it at your own JSON file. Nothing is sent anywhere unless you turn something on.")))
         add_page(_tr('Network and privacy'), w)
+
+        # --- Backups
+        w, f = _page()
+        self.wb_on = QCheckBox(_tr('Back up changed worlds automatically before launching the game'))
+        self.wb_on.setChecked(bool(s["world_backup"]))
+        self.wb_keep = _spin(1, 100, int(s["world_backup_keep"]), 1, " backups")
+        self.wb_max = _spin(0, 1048576, int(s["world_backup_max_mb"]), 256, " MB", _tr('No limit'))
+        self.wb_dir = QLineEdit(s["world_backup_dir"])
+        self.wb_dir.setPlaceholderText(str(paths.DATA / "world-backups"))
+        wbb = QPushButton(_tr('Browse…'))
+        wbb.clicked.connect(lambda: self.wb_dir.setText(QFileDialog.getExistingDirectory(self, _tr('Backup folder')) or self.wb_dir.text()))
+        wr = QHBoxLayout()
+        wr.addWidget(self.wb_dir, 1)
+        wr.addWidget(wbb)
+        f.addRow("", self.wb_on)
+        f.addRow(_tr('Keep last'), self.wb_keep)
+        f.addRow(_tr('Skip worlds bigger than'), self.wb_max)
+        f.addRow(_tr('Backup folder'), wr)
+        f.addRow("", _note(_tr('Off by default. A world is copied only when it changed since its last backup, and only the newest copies of each world are kept. To restore one, open the instance → Worlds → Backups.')))
+        add_page(_tr('Backups'), w)
 
         # --- Editor
         w, f = _page()
@@ -246,6 +269,8 @@ class SettingsDialog(EscDialog):
             "game_args": self.gargs.text().strip(), "after_launch": self.after.currentData(),
             "show_console": self.show_console.isChecked(), "confirm_quit_running": self.confirm_quit.isChecked(),
             "http_proxy": self.proxy.text().strip(), "allow_log_upload": self.upload.isChecked(),
+            "auto_check_updates": self.auto_upd.isChecked(), "world_backup": self.wb_on.isChecked(), "world_backup_keep": self.wb_keep.value(),
+            "world_backup_max_mb": self.wb_max.value(), "world_backup_dir": self.wb_dir.text().strip(),
             "check_updates": self.check_upd.isChecked(), "update_url": self.upd_url.text().strip(),
             "editor_font_size": self.e_font.value(), "editor_tab_size": self.e_tab.value(),
             "editor_suggest": self.e_sug.isChecked(), "editor_lint": self.e_lint.isChecked(),

@@ -46,7 +46,7 @@ Check each new component supports the preset's Minecraft version before adding i
 Never delete or overwrite the source; anything replaced at the destination is renamed aside (".before-transfer"). Untested with real Paper layouts.
 
 ## Not done yet
-Server version change, go-to-definition and hover docs in the editor, 3D skin preview, embedding apps on Windows (HWND reparenting, untestable here) and on native Wayland (impossible), AppImage/.exe packaging of Igor's Box itself, a real update server.
+Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps on Windows (HWND reparenting, untestable here) and on native Wayland (impossible), AppImage/.exe packaging of Igor's Box itself.
 
 ## Horizon runtime (1.8.0)
 `horizon_runtime.py` downloads the official launcher (sha256 vs SHA256SUMS) and drives its documented CLI only. Never fetch game builds directly or bypass its signing/account/registration checks. No compat layer. Tested only with a fake launcher.
@@ -94,6 +94,17 @@ Server version change, go-to-definition and hover docs in the editor, 3D skin pr
 - `skin3d.py`: boxes per body part, orthographic camera, faces are parallelograms so an affine QTransform maps the texture exactly; back-face culling + painter's sort. NO OpenGL/Qt3D on purpose (works on any machine). Pure geometry (`parts`, `project`, `legacy_to_modern`) is unit-tested in test_new1.py; look checked only on synthetic skins rendered offscreen, not on real skins on the user's screen.
 - 64x32 skins: left limbs are built mirrored (`legacy_to_modern`), always classic arms.
 - Widget attrs avoid Qt names (`load_skin`, `clear_skin`, `tick`, `reset_view`).
+
+## 2.5.0
+- Logic without Qt: `updates, crashes, worldbackups, diary, dpbuild, dptest, serverversion`, plus server packs at the end of `modpacks.py`. UI: `ui_extras.py` (`run_job` = thread + progress + cancel), `ui_serverpack.py`, `ui_dpcreators.py`.
+- Datapack formats (checked with the official data): 41 item components, 48 attribute `id`, 57 plain ingredient ids and no `generic.`, 71 text objects in NBT + `equipment`, 82 `min_format/max_format`, 121 (26.3) loot/advancement conditions use `type`, `condition`, `modifier`. From 26.3 one broken recipe/loot/advancement stops the whole world from opening.
+- 26.4 command data uses `argument: {type…}` instead of `parser/properties` (`cmdtree._argument`). A literal without children, redirect or `executable` (`execute run`, `return run`) means "any command".
+- `dptest` listens on 127.0.0.1 only, needs the person's EULA agreement, deletes its world. Never point it at a real world.
+- World backups are opt-in. `serverversion.change` must always roll back on failure; its snapshots are never pruned automatically. `ServerPage.busy` blocks start, delete and quit meanwhile.
+- `.mrpack` server import never writes `eula.txt`, `minebox-server.json`, `backups`, `version-backups` (`modpacks.PROTECTED`). Export never includes server.properties; config only when asked.
+- Multi-line list rows with symbols need the `ui.TallRows` delegate.
+- Tests: `tests/test_v25.py` (logic), `tests/test_ui_v25.py` (windows, `SHOTS=folder`), `tests/test_minecraft_real.py <versions>` (real vanilla servers, needs `IGORSBOX_TEST_EULA=1`).
+- Run for real: the 8 server versions 1.20.6 to 26.4.1 and a Fabric server 1.21.1 -> 1.21.4 -> back. NOT tested: boss and items with a player in the game, real crashes, the update button replacing a real install, version change with Paper/Forge/NeoForge, Windows.
 
 ## Repository and site
 - Folder: `~/Projetos/igorsbox`. GitHub: `IgorOGamer1873/igorsbox`. Site: plain HTML in `docs/` (GitHub Pages, branch main, folder /docs), in Portuguese.

@@ -110,14 +110,36 @@ class TNode:
     __slots__ = ("name", "kind", "parser", "props", "executable", "children", "redirect")
 
 
+BRIGADIER = {"minecraft:bool": "bool", "minecraft:integer": "integer", "minecraft:long": "long", "minecraft:float": "float",
+             "minecraft:double": "double", "minecraft:word": "word", "minecraft:quoted_string": "phrase", "minecraft:greedy_string": "greedy"}
+
+
+def _argument(d):
+    """(parser, properties) of an argument node. 26.4 replaced "parser"/"properties" by one "argument" object with other names."""
+    a = d.get("argument")
+    if not isinstance(a, dict):
+        return d.get("parser"), d.get("properties") or {}
+    pr = {k: v for k, v in a.items() if k != "type"}
+    p = a.get("type")
+    b = BRIGADIER.get(p)
+    if b in ("word", "phrase", "greedy"):
+        return "brigadier:string", {"type": b}
+    if b:
+        return "brigadier:" + b, pr
+    if p == "minecraft:entity":
+        pr = {"type": "players" if pr.get("players_only") else "entities", "amount": "single" if pr.get("single_result") else "multiple"}
+    return p, pr
+
+
 class Tree:
     def __init__(self, data):
         self.root = self._build("", data)
 
     def _build(self, name, d):
         n = TNode()
-        n.name, n.kind, n.parser = name, d.get("type", "literal"), d.get("parser")
-        n.props, n.executable, n.redirect = d.get("properties") or {}, bool(d.get("executable")), d.get("redirect")
+        n.name, n.kind = name, d.get("type", "literal")
+        n.parser, n.props = _argument(d)
+        n.executable, n.redirect = bool(d.get("executable")), d.get("redirect")
         n.children = {k: self._build(k, v) for k, v in (d.get("children") or {}).items()}
         return n
 
@@ -131,6 +153,8 @@ class Tree:
 
     def kids(self, node):
         kids = dict(node.children)
+        if not kids and node.redirect is None and not node.executable:
+            return self.root.children  # "execute ... run" and "return run": any command may follow
         if node.redirect is not None:
             t = self.target(node.redirect)
             if t:
