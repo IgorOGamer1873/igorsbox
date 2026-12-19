@@ -142,3 +142,7 @@ Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps o
 - `curseforge.py`: the key is the user's own (terms: not shareable, answers not cached), goes only to curseforge.com/forgecdn.net, and a file without `downloadUrl` is never fetched another way.
   Only tested against `tests/cf_fake.py` until someone with a key tries it.
 - Tests: `tests/test_v27.py`, `tests/test_ui_v27.py`. To check a loader for real: `installer.prepare`, then start without DISPLAY, WAYLAND_DISPLAY and XDG_RUNTIME_DIR; reaching "Could not open X display" means it loaded.
+
+## 2.7.1
+- Seen with a real new key: it was refused everywhere, minutes later it worked everywhere except `mods/search` (403 from another server of theirs) -> `SearchClosed`. `mods/search/` (final slash) accepts the key
+  but its cache ignores the query and returns somebody else's search: never use it.

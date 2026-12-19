@@ -1,7 +1,8 @@
 """A fake CurseForge (answers shaped like docs.curseforge.com) put in place of the network session."""
 import hashlib
+import requests
 from urllib.parse import urlparse
-KEY, LOG = "good-key", []
+KEY, NEW, LOG = "good-key", "new-key", []
 
 
 def f(fid, mod, name, vers, rel=1, date="2024-01-01T00:00:00Z", url=True, deps=(), **k):
@@ -12,7 +13,7 @@ def f(fid, mod, name, vers, rel=1, date="2024-01-01T00:00:00Z", url=True, deps=(
 
 
 def mod(i, name, n=10, **k):
-    return {"id": i, "name": name, "summary": f"{name} <b>sum</b>", "downloadCount": n, "authors": [{"name": "Ann"}], "links": {"websiteUrl": f"https://www.curseforge.com/minecraft/mc-mods/m{i}"}, "allowModDistribution": True, **k}
+    return {"id": i, "gameId": 432, "classId": 6, "name": name, "summary": f"{name} <b>sum</b>", "downloadCount": n, "authors": [{"name": "Ann"}], "links": {"websiteUrl": f"https://www.curseforge.com/minecraft/mc-mods/m{i}"}, "allowModDistribution": True, **k}
 
 
 MODS = {1: mod(1, "Big"), 2: mod(2, "Lib"), 3: mod(3, "Closed", allowModDistribution=False), 4: mod(4, "NeoOnly"), 5: mod(5, "Gone"), 6: mod(6, "Bad"), 7: mod(7, "Redirect")}
@@ -29,7 +30,7 @@ class R:
 
     def json(self): return self.js
     def raise_for_status(self):
-        if self.status_code >= 400: raise IOError(self.status_code)
+        if self.status_code >= 400: raise requests.HTTPError(self.status_code)
     def iter_content(self, _n): yield self.body
     def __enter__(self): return self
     def __exit__(self, *a): pass
@@ -40,16 +41,18 @@ def get(url, params=None, headers=None, **k):
     LOG.append((u.hostname, u.path, dict(p), key))
     if u.hostname == "cdn.elsewhere.net":
         return R(body=b"data 70")
-    if key != KEY:
+    if key not in (KEY, NEW) or (key == NEW and u.path.endswith("/search")):
         return R(403)
     if u.path == "/api/r":
         return R(302, loc="https://cdn.elsewhere.net/r.jar")
     if u.hostname == "edge.forgecdn.net":
         return R(body=b"data " + u.path.split("/")[2].encode())
     parts = u.path.split("/")[2:]
+    if parts[0] == "games":
+        return R(js={"data": {"id": 432}})
     if parts == ["mods", "search"]:
         ids = {1: [1, 3, 4], 6: [4], 4: [2], None: [1]}.get(p.get("modLoaderType"), [])
         return R(js={"data": [MODS[i] for i in ids if p["searchFilter"].lower() in MODS[i]["name"].lower()]})
     if len(parts) == 3:
         return R(js={"data": FILES[int(parts[1])].get(p.get("modLoaderType"), [])})
-    return R(js={"data": MODS[int(parts[1])]})
+    return R(js={"data": MODS[int(parts[1])]}) if int(parts[1]) in MODS else R(404)

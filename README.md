@@ -150,3 +150,7 @@ GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang 
   ([console.curseforge.com](https://console.curseforge.com/)) in Settings → Advanced; CurseForge forbids sharing keys. When an author only allows downloading on the site, Igor's Box opens the page instead.
 - **Fixed: old Forge.** Forge 1.6 to 1.12.2 could not be installed at all. Forge up to 1.5.2 is no longer offered (no installer, or it ignores the instance folder).
 - **Fixed: Forge servers up to 1.16.5 were started as plain Minecraft, without loading the mods.** Servers you already have are repaired the next time you start them: make a backup of the world first.
+
+## 2.7.1
+- CurseForge: the window now says whether the key is missing, refused, or right but not accepted by CurseForge's search yet (that can happen with a new key). Before, it asked for a key even when there was one.
+- CurseForge: search for a number to find a project by its **Project ID** (shown on the mod's page). It works even while the search is closed.

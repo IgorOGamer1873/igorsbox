@@ -1077,7 +1077,11 @@ class ModsDialog(EscDialog):
         self.status.setText(_tr('Error: {}').format(err_text(e)))
         if isinstance(e, curseforge.KeyProblem):
             self.status.setText(str(e))
+            if isinstance(e, curseforge.SearchClosed):
+                return self.detail.setText(_tr("<h3>The search is not open for your key yet</h3><p>Your key is right: CurseForge accepts it for everything else, only its search server still refuses it. This happens on their side, usually with a new key. Try again later.</p><p>Meanwhile you can install by number: copy the <b>Project ID</b> from the mod's page on CurseForge and search for it here.</p>"))
             self.setkey.show()
+            if self.cf_key():
+                return self.detail.setText(_tr("<h3>CurseForge refused your key</h3><p>The key in Settings → Advanced was sent, but CurseForge says it is not valid. Copy it again with the copy button at <b>console.curseforge.com</b>. A new key can take some minutes to work.</p><p>Modrinth works without a key.</p>"))
             self.detail.setText(_tr("<h3>CurseForge needs a key</h3><p>CurseForge only answers programs with an API key, and its terms forbid sharing one. Ask for yours at <b>console.curseforge.com</b> and paste it in Settings → Advanced.</p><p>Modrinth works without a key.</p>"))
 
     def open_key(self):

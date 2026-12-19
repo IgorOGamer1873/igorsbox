@@ -63,6 +63,15 @@ for key in ("", "wrong", "ключ"):
         C.search(key, "", V, "forge", "mod"); check(False, f"key {key!r} refused")
     except C.KeyProblem:
         check(True, f"key {key!r}: clear message")
+try:
+    C.search(F.NEW, "", V, "forge", "mod"); check(False, "search closed")
+except C.SearchClosed:
+    check(True, "a good key that only the search refuses is not called wrong")
+try:
+    C.search("wrong", "", V, "forge", "mod"); check(False, "bad key")
+except C.KeyProblem as e:
+    check(not isinstance(e, C.SearchClosed), "a bad key is still called bad")
+check([x["title"] for x in C.search(F.NEW, "1", V, "forge", "mod")] == ["Big"] and C.search(K, "999", V, "forge", "mod") == [] and C.search(K, "1", V, "forge", "shader") == [], "by Project ID, also while the search is closed")
 real = F.get
 core.S.get = lambda *a, **k: (_ for _ in ()).throw(UnicodeError("latin-1"))
 try:

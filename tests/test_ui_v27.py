@@ -63,6 +63,11 @@ def search():
     d.setkey.click(); assert pump(lambda: d.list.count() == 3), d.status.text()
     assert core.Settings()["curseforge_key"] == "good-key" and not d.setkey.isVisible(); shot(d, "curseforge")
     assert "&lt;b&gt;" in d.detail.text(), "text from the site is shown as text"
+    for key, word in (("new-key", "Project ID"), ("bad", "console.curseforge.com")):
+        w.settings["curseforge_key"] = key; d.do_search(); assert pump(lambda: word in d.detail.text()), d.detail.text()
+        assert d.setkey.isVisible() == (key == "bad"); shot(d, "key_" + key)
+    d.site.setCurrentIndex(1); w.settings["curseforge_key"] = "new-key"; d.q.setText("1"); d.do_search(); assert pump(lambda: len(d.hits) == 1), d.status.text()
+    w.settings["curseforge_key"] = "good-key"; d.q.clear(); d.do_search(); assert pump(lambda: len(d.hits) == 3)
     row = next(i for i, h in enumerate(d.hits) if h["title"] == "Closed"); d.list.setCurrentRow(row)
     assert not d.install.isEnabled() and "⚠" in d.detail.text(); shot(d, "blocked"); d.page.click(); assert opened[-1].endswith("/m3")
     n = len(opened); d.list.setCurrentRow(next(i for i, h in enumerate(d.hits) if h["title"] == "Big")); d.install.click()

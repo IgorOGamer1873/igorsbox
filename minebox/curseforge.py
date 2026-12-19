@@ -25,6 +25,10 @@ class KeyProblem(Exception):
     """No key, or CurseForge refuses it."""
 
 
+class SearchClosed(KeyProblem):
+    """The key is good, but CurseForge's search server refuses it (seen for a while with a new key)."""
+
+
 def ask(key, path, **params):
     if not key:
         raise KeyProblem(_tr("CurseForge needs an API key. Put yours in Settings."))
@@ -57,8 +61,29 @@ def _hit(m):
             "blocked": m.get("allowModDistribution") is False}
 
 
+def _class(loader, ptype):
+    return PLUGINS if ptype == "mod" and loader == "paper" else CLASS[ptype]
+
+
 def search(key, query, mc, loader, ptype):
-    cls = PLUGINS if ptype == "mod" and loader == "paper" else CLASS[ptype]
+    cls = _class(loader, ptype)
+    if query.isascii() and query.isdigit():  # the Project ID shown on the mod's page
+        try:
+            m = ask(key, f"mods/{query}")["data"]
+        except requests.HTTPError:
+            return []
+        return [_hit(m)] if m.get("gameId") == GAME and m.get("classId", cls) == cls else []
+    try:
+        return _search(key, query, mc, loader, ptype)
+    except KeyProblem:
+        if not key:
+            raise
+        ask(key, f"games/{GAME}")  # raises the same when the key really is bad
+        raise SearchClosed(_tr("Your key is right, but CurseForge's search does not accept it yet. Try again later.")) from None
+
+
+def _search(key, query, mc, loader, ptype):
+    cls = _class(loader, ptype)
     found, seen = [], set()
     lists = [ask(key, "mods/search", gameId=GAME, classId=cls, searchFilter=query, sortField=2 if query else 6, sortOrder="desc", pageSize=PAGE,
                  **_filter(mc, t))["data"] for t in _types(loader, mc, ptype)]
