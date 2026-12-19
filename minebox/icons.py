@@ -11,7 +11,7 @@ from . import paths
 
 FOLDER = Path(__file__).parent / "assets" / "icons"
 colors = {"text": "#e6e9ee", "muted": "#8b95a5", "accent": "#e5383b", "on_accent": "#ffffff"}  # replaced by retint()
-_text, _used = {}, []
+_text, _used, _kept = {}, [], []
 
 
 def svg(name, color):
@@ -61,8 +61,20 @@ def label(lb, name, color="text", size=24):
     return lb
 
 
+def keep(widget, fn):
+    """Runs fn(widget) now and again whenever the theme changes."""
+    fn(widget)
+    _kept.append((weakref.ref(widget), fn))
+
+
 def retint(c):
     colors.update({k: c[k] for k in colors})
+    for ref, fn in list(_kept):
+        try:
+            if ref() is not None:
+                fn(ref())
+        except RuntimeError:
+            pass
     for ref, name, how in list(_used):
         t = ref()
         try:

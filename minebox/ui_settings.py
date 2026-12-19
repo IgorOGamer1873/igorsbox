@@ -1,13 +1,14 @@
 """Settings dialog with a page for every area of Igor's Box."""
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QMessageBox, QPushButton, QSpinBox, QStackedWidget,
                                QVBoxLayout, QWidget)
 
 from .i18n import _tr
-from . import i18n, paths, theme
+from . import i18n, icons, paths, theme
 from .core import apply_proxy
+from .ui_shell import scrolled
 from .ui import EscDialog
 
 
@@ -55,9 +56,27 @@ class SettingsDialog(EscDialog):
         body.addWidget(self.pages, 1)
         lay.addLayout(body, 1)
 
+        names = []
+        about = (("palette", _tr("Colours, size of the text and language.")), ("cpu", _tr("How much of the PC the game can use. Each instance can have its own.")), ("gamepad-2", _tr("What happens when you press Play.")),
+                 ("shield-check", _tr("What Igor's Box may do on the internet.")), ("archive", _tr("Copies of your worlds, made before the game opens.")), ("braces", _tr("How the editor helps while you type.")),
+                 ("server", _tr("What new servers start with.")), ("sliders-horizontal", _tr("For special cases. Most people never need this.")))
+
         def add_page(name, w):
             self.nav.addItem(name)
-            self.pages.addWidget(w)
+            icon, text = about[self.nav.count() - 1]
+            names.append(icon)
+            page = QWidget()
+            pl = QVBoxLayout(page)
+            pl.setContentsMargins(14, 0, 6, 0)
+            t, d = QLabel(name), QLabel(text)
+            t.setObjectName("section")
+            d.setObjectName("muted")
+            d.setWordWrap(True)
+            for x in (t, d):
+                pl.addWidget(x)
+            pl.addSpacing(8)
+            pl.addWidget(w, 1)
+            self.pages.addWidget(scrolled(page))
 
         # --- Appearance
         w, f = _page()
@@ -245,6 +264,8 @@ class SettingsDialog(EscDialog):
             f.addRow("", old)
         add_page(_tr('Advanced'), w)
 
+        self.nav.setIconSize(QSize(18, 18))
+        icons.keep(self.nav, lambda n: [n.item(i).setIcon(icons.icon(x)) for i, x in enumerate(names)])
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(0)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)

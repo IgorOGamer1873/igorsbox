@@ -138,6 +138,24 @@ class EscDialog(QDialog):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         QShortcut(QKeySequence(Qt.Key_Escape), self).activated.connect(self.reject)
+        self._dressed = False
+
+    def showEvent(self, e):
+        if not self._dressed:
+            self._dressed = True
+            from .ui_look import dress_window
+            dress_window(self)
+        super().showEvent(e)
+        QTimer.singleShot(0, self, self.fit)
+
+    def fit(self):
+        from .ui_look import fit_texts
+        if self.layout() is not None:
+            for _ in range(2):  # the second time with the final width
+                self.layout().activate()
+                fit_texts(self)
+            need = max(self.layout().totalMinimumSize().height(), self.layout().totalMinimumHeightForWidth(self.width()))
+            self.resize(self.width(), max(self.height(), min(need, 800)))
 
 
 class TallRows(QStyledItemDelegate):
@@ -162,9 +180,15 @@ class ProgressDialog(EscDialog):
         self.bar = QProgressBar()
         self.bar.setRange(0, 0)
         btn = QPushButton(_tr('Cancel'))
+        btn.setAutoDefault(False)
         btn.clicked.connect(self.reject)
-        for w in (t, self.label, self.bar, btn):
+        t.setObjectName("section")
+        self.label.setObjectName("muted")
+        lay.setContentsMargins(20, 18, 20, 16)
+        lay.setSpacing(10)
+        for w in (t, self.label, self.bar):
             lay.addWidget(w)
+        lay.addWidget(btn, 0, Qt.AlignRight)
 
     def update_(self, text, frac):
         self.label.setText(text)
@@ -196,6 +220,8 @@ class ConsoleWindow(QWidget):
         row.addWidget(self.kill)
         lay.addWidget(self.log, 1)
         lay.addLayout(row)
+        from .ui_look import dress_buttons
+        dress_buttons(self)
 
     def add(self, s):
         self.log.append_text(s)
@@ -554,10 +580,11 @@ class LegacyLoginDialog(EscDialog):
         for w in (self.open_btn, copy):
             r0.addWidget(w)
         r0.addStretch()
-        r0.addWidget(alt)
+        alt.setFlat(True)
         for w in (self.info, self.code):
             l0.addWidget(w)
         l0.addLayout(r0)
+        l0.addWidget(alt, 0, Qt.AlignLeft)
         # page 1: paste
         p1 = QWidget()
         l1 = QVBoxLayout(p1)
@@ -615,6 +642,8 @@ class LegacyLoginDialog(EscDialog):
         self.code.setText(code)
         self.open_btn.setEnabled(True)
         self.info.setText(_tr("Open <b>{}</b>, enter this code and sign in with your Microsoft account. Igor's Box continues by itself.").format(url))
+        self.layout().activate()
+        self.resize(max(self.width(), 600), max(self.height(), 390))
         QDesktopServices.openUrl(QUrl(url))
 
     def dev_fail(self, e, n):
@@ -739,6 +768,7 @@ class SkinsDialog(EscDialog):
         self.apply_btn.setDefault(True)
         self.apply_btn.clicked.connect(self.apply)
         self.del_btn = QPushButton(_tr('Delete from library'))
+        self.del_btn.setAutoDefault(False)
         self.del_btn.clicked.connect(self.delete)
         rl.addWidget(self.big, 1)
         rl.addLayout(opts)
@@ -751,6 +781,8 @@ class SkinsDialog(EscDialog):
         self.status = QLabel("")
         self.status.setObjectName("muted")
         lay.addWidget(self.status)
+        from .ui_look import EmptyHint
+        self.hint = EmptyHint(self.grid, "shirt", _tr("No skins saved yet"), _tr("Add a picture from your PC, or copy the skin of any player by name."))
         self.reload()
 
     def reload(self, select=None):
@@ -890,6 +922,10 @@ class ModsDialog(EscDialog):
         lay.addLayout(top)
         split = QSplitter()
         self.list = QListWidget()
+        self.list.setIconSize(QSize(40, 40))
+        self.list.setSpacing(1)
+        from .ui_look import EmptyHint
+        self.hint = EmptyHint(self.list, "search", _tr("Nothing here"), _tr("Try another word, or the other site."))
         self.list.currentRowChanged.connect(self.show_hit)
         right = QWidget()
         rl = QVBoxLayout(right)
@@ -972,10 +1008,38 @@ class ModsDialog(EscDialog):
         self.hits = hits
         self.list.clear()
         for h in hits:
-            self.list.addItem(f"{h['title']}  —  {h['author']}")
+            n = h.get("downloads", 0)
+            short = f"{n / 1e6:.1f} M" if n >= 1e6 else f"{n / 1e3:.0f} k" if n >= 1e3 else str(n)
+            self.list.addItem(QListWidgetItem(icons.icon("puzzle", "muted", 40), f"{h['title']}\n{h['author']}  ·  " + _tr("{} downloads").format(short)))
+        self.pictures(self.turn, [(i, h["icon_url"]) for i, h in enumerate(hits) if str(h.get("icon_url") or "").startswith("https://cdn.modrinth.com/")])
         self.status.setText(_tr('{} results').format(len(hits)))
         if hits:
             self.list.setCurrentRow(0)
+
+    def _pics(self, mine, turn, put):
+        from .core import S
+        for i, url in mine:
+            if turn != self.turn:
+                return
+            try:
+                got = S.get(url, timeout=10)
+                if got.ok and len(got.content) < 3_000_000:
+                    ui_call(lambda i=i, b=got.content: put(i, b))
+            except Exception:  # noqa: BLE001  (a missing picture is not a problem)
+                pass
+
+    def pictures(self, turn, todo):
+        """The icons of the projects, four at a time; only in memory, and a search made meanwhile stops them."""
+        def put(i, data):
+            from PySide6.QtGui import QPixmap
+            pm = QPixmap()
+            if turn == self.turn and i < self.list.count() and pm.loadFromData(data):
+                self.list.item(i).setIcon(QIcon(pm.scaled(80, 80, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
+
+        for k in range(4):
+            mine = todo[k::4]
+            if mine:
+                threading.Thread(target=lambda mine=mine: self._pics(mine, turn, put), daemon=True).start()
 
     def page_of(self, h):
         return h["url"] if "url" in h else f"https://modrinth.com/project/{h['project_id']}"
@@ -1266,6 +1330,11 @@ class MainWindow(QMainWindow):
                 self.list.setCurrentRow(r)
 
     def show_page(self, i):
+        page = self.pages.widget(i) if hasattr(self, "pages") else None
+        if page is not None and not page.property("dressed"):
+            from .ui_look import dress_buttons
+            page.setProperty("dressed", True)
+            dress_buttons(page)
         self.pages.setCurrentIndex(i)
         for page, btn in self.nav_pages.items():
             btn.setChecked(i == page)
@@ -1700,7 +1769,8 @@ class MainWindow(QMainWindow):
                 m.addSeparator()
             else:
                 m.addAction(label).triggered.connect(lambda _=False, fn=fn: fn())
-        m.exec(self.list.mapToGlobal(pos))
+        from .ui_look import popup
+        popup(m, self.list.mapToGlobal(pos))
 
     def launch(self, inst=None, world=None, skip_backup=False):
         inst = inst or self.need_instance()
@@ -1871,7 +1941,7 @@ class CrashDialog(EscDialog):
             if any(f.action == "mods" for f in found) and inst.loader != "vanilla":
                 mb = QPushButton(_tr('Open mods'))
                 mb.clicked.connect(lambda: (self.accept(), parent.open_tab(inst, "mods")))
-                lay.addWidget(mb)
+                lay.addWidget(mb, 0, Qt.AlignLeft)
         lay.addWidget(body)
         row = QHBoxLayout()
         view = QPushButton(_tr('View log'))

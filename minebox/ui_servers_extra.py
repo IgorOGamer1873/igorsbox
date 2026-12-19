@@ -6,11 +6,12 @@ from types import SimpleNamespace
 
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QMessageBox,
+from PySide6.QtWidgets import (QGroupBox, QCheckBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QMessageBox,
                                QPushButton, QVBoxLayout, QWidget, QFileDialog)
 
 from .i18n import _tr
 from . import servers, worldfiles
+from .ui_look import EmptyHint, more, needs_selection
 from .ui import run_async, err_text
 from .ui_instance import FilesTab, human_size
 
@@ -36,15 +37,24 @@ class BackupsTab(QWidget):
         self.status = QLabel("")
         self.status.setObjectName("muted")
         self.status.setWordWrap(True)
-        row = QHBoxLayout()
-        for text, fn in ((_tr('Back up now'), self.make), (_tr('Restore selected…'), self.restore), (_tr('Delete'), self.delete),
-                         (_tr('Open folder'), self.open_folder)):
+        bs = []
+        for text, fn in ((_tr('Back up now'), self.make), (_tr('Restore selected…'), self.restore), (_tr('Delete'), self.delete), (_tr('Open folder'), self.open_folder)):
             b = QPushButton(text)
             b.clicked.connect(lambda _=False, fn=fn: fn())
-            row.addWidget(b)
+            bs.append(b)
+        bs[0].setDefault(True)
+        row = QHBoxLayout()
+        row.addWidget(bs[0])
+        row.addWidget(bs[1])
         row.addStretch()
-        lay.addWidget(QLabel(_tr('Backups of the world folder. Restoring keeps your current world next to it, nothing is deleted.')))
+        row.addWidget(more(bs[2], None, bs[3]))
+        needs_selection(self.list, bs[1], bs[2])
+        EmptyHint(self.list, "archive", _tr("No backups yet"), _tr("Make one before changing the version or adding mods."))
+        note = QLabel(_tr('Backups of the world folder. Restoring keeps your current world next to it, nothing is deleted.'))
+        note.setObjectName("muted")
+        note.setWordWrap(True)
         lay.addLayout(row)
+        lay.addWidget(note)
         lay.addWidget(self.list, 1)
         lay.addWidget(self.status)
 
@@ -139,28 +149,34 @@ class PlayersTab(QWidget):
         self.lists.setTextFormat(Qt.PlainText)
         self.note = QLabel("")
         self.note.setObjectName("muted")
-        row = QHBoxLayout()
-        for text, fn in ((_tr('Op'), lambda: self.act("op {}")), (_tr('De-op'), lambda: self.act("deop {}")),
-                         (_tr('Kick'), lambda: self.act("kick {}")), (_tr('Ban'), lambda: self.act("ban {}"))):
+        row, ops = QHBoxLayout(), []
+        for text, tip, cmd in ((_tr('Make operator'), _tr("Can use all commands"), "op {}"), (_tr('Remove operator'), "", "deop {}"), (_tr('Kick'), _tr("Leaves now, and can come back"), "kick {}"), (_tr('Ban'), _tr("Leaves and cannot come back"), "ban {}")):
             b = QPushButton(text)
-            b.clicked.connect(lambda _=False, fn=fn: fn())
+            b.setToolTip(tip)
+            b.clicked.connect(lambda _=False, c=cmd: self.act(c))
             row.addWidget(b)
+            ops.append(b)
         row.addStretch()
+        needs_selection(self.online, *ops)
+        EmptyHint(self.online, "users", _tr("Nobody is playing now"), _tr("Who joins shows up here."))
+        g1, g2 = QGroupBox(_tr("Online now")), QGroupBox(_tr("By name (the person can be offline)"))
+        o, n = QVBoxLayout(g1), QVBoxLayout(g2)
+        o.addWidget(self.online, 1)
+        o.addLayout(row)
         row2 = QHBoxLayout()
         self.name = QLineEdit()
         self.name.setPlaceholderText(_tr('Player name…'))
-        for text, cmd in ((_tr('Whitelist add'), "whitelist add {}"), (_tr('Whitelist remove'), "whitelist remove {}"), (_tr('Unban'), "pardon {}")):
+        row2.addWidget(self.name, 1)
+        for text, cmd in ((_tr('Add to whitelist'), "whitelist add {}"), (_tr('Remove from whitelist'), "whitelist remove {}"), (_tr('Unban'), "pardon {}")):
             b = QPushButton(text)
             b.clicked.connect(lambda _=False, c=cmd: self.by_name(c))
             row2.addWidget(b)
-        lay.addWidget(QLabel(_tr('<b>Online now</b>')))
-        lay.addWidget(self.online, 1)
-        lay.addLayout(row)
-        lay.addSpacing(8)
-        lay.addWidget(self.name)
-        lay.addLayout(row2)
-        lay.addWidget(self.lists)
+        self.lists.setObjectName("muted")
+        n.addLayout(row2)
+        n.addWidget(self.lists)
         lay.addWidget(self.note)
+        lay.addWidget(g1, 1)
+        lay.addWidget(g2)
         self.timer = QTimer(self)
         self.timer.setInterval(2000)
         self.timer.timeout.connect(self.reload)
@@ -225,6 +241,7 @@ class ModsHolder(QWidget):
     def set_server(self, srv):
         if self.tab is not None:
             self.lay.removeWidget(self.tab)
+            self.tab.hide()  # it is deleted only later, and until then it would show through the new one
             self.tab.deleteLater()
             self.tab = None
         self.info.setVisible(not srv or srv.kind == "vanilla")

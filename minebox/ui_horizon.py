@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QInputDialog, QLabel, Q
 from .i18n import _tr
 from . import horizon_runtime as hr
 from .core import Progress
+from .ui_look import EmptyHint
 from .ui import EscDialog, ProgressDialog, err_text, run_async, ui_call
 
 
@@ -23,8 +24,12 @@ class HorizonDialog(EscDialog):
         note.setWordWrap(True)
         note.setObjectName("muted")
         self.builds = QListWidget()
+        self.builds.setMinimumHeight(100)
+        EmptyHint(self.builds, "package", _tr("No build installed"))
         self.builds.setMaximumHeight(110)
         self.insts = QListWidget()
+        self.insts.setMinimumHeight(100)
+        EmptyHint(self.insts, "rocket", _tr("No Horizon instance yet"))
         self.insts.setMaximumHeight(110)
         self.btn = {}
 
@@ -62,7 +67,7 @@ class HorizonDialog(EscDialog):
         lay.addWidget(QLabel(_tr('<b>Installed builds</b>')))
         lay.addWidget(self.builds)
         lay.addLayout(row1)
-        lay.addWidget(QLabel("<b>Instances</b>"))
+        lay.addWidget(QLabel("<b>" + _tr("Instances") + "</b>"))
         lay.addWidget(self.insts)
         lay.addLayout(row2)
         lay.addLayout(row3)

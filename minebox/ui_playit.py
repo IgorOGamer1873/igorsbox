@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialogButtonBox, QFormLayo
 
 from . import icons, playit
 from .i18n import _tr
+from .ui_look import more
 from .ui import EscDialog, err_text, hide_console, run_async
 from .ui_shell import empty_page
 
@@ -335,8 +336,10 @@ class PlayitTab(QWidget):
                                     ("log", _tr("Show log"), "scroll-text", self.toggle_log)):
             made[key] = b = icons.put(QPushButton(text), icon)
             b.clicked.connect(lambda _=False, fn=fn: fn())
-            row.addWidget(b)
+        for k in ("copy", "new", "del"):
+            row.addWidget(made[k])
         row.addStretch()
+        row.addWidget(more(made["again"], made["site"], made["log"]))
         self.b_del, self.b_log = made["del"], made["log"]
         self.b_del.setEnabled(False)
         ol.addLayout(row)

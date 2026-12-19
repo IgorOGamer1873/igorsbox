@@ -340,7 +340,7 @@ class NewPackDialog(EscDialog):
         form = QFormLayout(self)
         self.name = QLineEdit()
         self.name.setPlaceholderText("my_datapack")
-        self.desc = QLineEdit(_tr('A MineBox datapack'))
+        self.desc = QLineEdit(_tr("A Igor's Box datapack"))
         self.ns = QLineEdit()
         self.ns.setPlaceholderText(_tr('same as the name'))
         self.ns.textEdited.connect(lambda _: setattr(self, "ns_touched", True))
@@ -1065,7 +1065,8 @@ class DatapackPage(QWidget):
             m.addSeparator()
             m.addAction(_tr('Rename…')).triggered.connect(self.rename)
             m.addAction(_tr('Delete')).triggered.connect(self.delete)
-        m.exec(self.tree.mapToGlobal(pos))
+        from .ui_look import popup
+        popup(m, self.tree.mapToGlobal(pos))
 
     # --- files and tabs
     def open_item(self, it):
@@ -1537,7 +1538,7 @@ class DatapackPage(QWidget):
         if f:
             extra = None
             if not (self.root / "pack.png").exists() and QMessageBox.question(
-                    self, _tr('Pack icon'), _tr('This datapack has no pack.png icon. Add the MineBox icon to the exported zip?\n(Your folder is not changed.)')) == QMessageBox.Yes:
+                    self, _tr('Pack icon'), _tr("This datapack has no pack.png icon. Add the Igor's Box icon to the exported zip?\n(Your folder is not changed.)")) == QMessageBox.Yes:
                 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
                 from .ui import instance_icon
                 buf = QBuffer()

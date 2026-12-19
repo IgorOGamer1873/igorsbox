@@ -51,6 +51,8 @@ QFrame#side QPushButton:default {{ background: {c['accent']}; }}
 QFrame#side QPushButton:default:hover {{ background: {c['accent_hover']}; }}
 QFrame#side QPushButton#navitem:hover {{ background: {c['hover']}; }}
 QFrame#head {{ background: {c['bg']}; border: none; }}
+QFrame#subside {{ background: {c['bg']}; border: none; border-right: 1px solid {c['border']}; }}
+QFrame#subside QWidget {{ background: transparent; }}
 QFrame#line {{ background: {c['border']}; border: none; max-height: 1px; }}
 QPushButton#brandbtn {{ background: transparent; border: none; text-align: left; font-size: {font_pt + 5}pt; font-weight: 700; padding: 4px; }}
 QPushButton#navitem {{ text-align: left; background: transparent; border: none; border-radius: 8px; padding: 7px 12px; font-weight: 500; }}
@@ -107,7 +109,8 @@ QListWidget::item, QTreeWidget::item {{ padding: 5px; border-radius: 6px; }}
 QListWidget::item:hover, QTreeWidget::item:hover {{ background: {c['hover']}; }}
 QListWidget::item:selected, QTreeWidget::item:selected, QTableView::item:selected {{ background: {c['accent_soft']}; color: {c['text']}; }}
 QListWidget#navlist {{ border: none; background: transparent; }}
-QListWidget#navlist::item {{ padding: 8px 10px; }}
+QListWidget#navlist::item {{ padding: 7px 10px; border-radius: 8px; }}
+QListWidget#navlist::item:selected {{ font-weight: 600; }}
 QListWidget#instances {{ border: none; border-radius: 0; background: {c['bg']}; }}
 QListWidget#instances::item {{ border-radius: 10px; padding: 8px; }}
 QListWidget#instances::item:selected {{ border: 1px solid {c['accent']}; }}

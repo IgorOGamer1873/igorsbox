@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QObject, QProcess, QSize, QTimer, QUrl, Signal
 from PySide6.QtGui import QAction, QDesktopServices
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QInputDialog,
+from PySide6.QtWidgets import (QFrame, QGroupBox, QApplication, QCheckBox, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QInputDialog,
                                QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QStyle,
                                QMenu, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
@@ -17,6 +17,7 @@ from .core import Cancelled, Progress
 from .ui import EscDialog, ProgressDialog, TallRows, hide_console, run_async, ui_call, err_text
 from . import ui_serverpack
 from .ui_extras import DiaryTab
+from .ui_look import EmptyHint, dress_buttons, more, needs_selection, side_nav
 from .ui_playit import Hub, PlayitTab
 from .ui_shell import empty_page, fill_menu, scrolled, tool
 from .ui_logview import LogView
@@ -61,7 +62,7 @@ class ServerRunner(QObject):
         self.proc.errorOccurred.connect(self.process_error)
         self.state, self.user_stop = "starting", False
         self.online.clear()
-        self.add("[MineBox] " + " ".join(cmd))
+        self.add("[Igor's Box] " + " ".join(cmd))
         self.proc.start(cmd[0], cmd[1:])
         self.changed.emit()
 
@@ -73,7 +74,7 @@ class ServerRunner(QObject):
         was_user = self.user_stop or self.state == "stopping"
         self.state = "stopped"
         self.online.clear()
-        self.add(_tr('[MineBox] Server stopped (exit code {})').format(code))
+        self.add(_tr("[Igor's Box] Server stopped (exit code {})").format(code))
         self.changed.emit()
         if was_user or code == 0:
             self.stopped_ok.emit()
@@ -83,7 +84,7 @@ class ServerRunner(QObject):
     def process_error(self, err):
         if err == QProcess.FailedToStart:
             self.state = "stopped"
-            self.add(_tr('[MineBox] The server could not be started (is Java installed?)'))
+            self.add(_tr("[Igor's Box] The server could not be started (is Java installed?)"))
             self.changed.emit()
 
     def send_command(self, text):
@@ -253,7 +254,7 @@ class NewServerDialog(EscDialog):
         if self.needs_loader() and not lv:
             return QMessageBox.warning(self, _tr('New server'), _tr('Pick a loader version.'))
         if self.port.value() in self.used:
-            return QMessageBox.warning(self, _tr('New server'), _tr('Another MineBox server already uses that port.'))
+            return QMessageBox.warning(self, _tr('New server'), _tr("Another Igor's Box server already uses that port."))
         self.data = {"name": name, "kind": k, "mc": mc, "loader_version": lv or "", "port": self.port.value(),
                      "max_mem": self.ram.value(), "eula": self.eula.isChecked(), "share": self.net.isChecked()}
         super().accept()
@@ -307,28 +308,40 @@ class ServerPage(QWidget):
         rl.setSpacing(8)
         rl.addLayout(self.build_head())
         self.tabs = QTabWidget()
-        self.tabs.addTab(self.build_console(), _tr('Console'))
-        self.playit = PlayitTab(self)
-        self.tabs.addTab(self.playit, "playit")
-        self.tabs.addTab(scrolled(self.build_settings()), _tr('Settings'))
-        self.tabs.addTab(scrolled(self.build_datapacks()), _tr('Datapacks'))
-        self.backups, self.players, self.mods_holder = BackupsTab(self), PlayersTab(self), ModsHolder(self)
-        self.tabs.addTab(self.players, _tr('Players'))
-        self.tabs.addTab(self.mods_holder, _tr('Mods / Plugins'))
-        self.tabs.addTab(self.backups, _tr('Backups'))
-        self.diary = DiaryTab(self.win, self.diary_source)
-        self.tabs.addTab(self.diary, _tr('Diary'))
-        self.tabs.addTab(self.build_info(), _tr('Info'))
-        rl.addWidget(self.tabs)
-        split.addWidget(self.list)
+        self.playit, self.players, self.mods_holder, self.backups, self.diary = PlayitTab(self), PlayersTab(self), ModsHolder(self), BackupsTab(self), DiaryTab(self.win, self.diary_source)
+        pages = ((self.build_console(), _tr('Console'), "terminal"), (self.playit, "playit", "globe"), (self.players, _tr('Players'), "users"), (scrolled(self.build_settings()), _tr('Settings'), "settings"),
+                 (self.mods_holder, _tr('Mods / Plugins'), "puzzle"), (scrolled(self.build_datapacks()), _tr('Datapacks'), "braces"), (self.backups, _tr('Backups'), "archive"), (self.diary, _tr('Diary'), "book-open"), (self.build_info(), _tr('Info'), "info"))
+        for w, text, _icon in pages:
+            self.tabs.addTab(w, text)
+        self.nav = side_nav(self.tabs, [p[2] for p in pages], 200)
+        self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        rl.addWidget(self.tabs, 1)
+        left = QFrame()
+        left.setObjectName("subside")
+        ll = QVBoxLayout(left)
+        ll.setContentsMargins(6, 10, 6, 8)
+        ll.setSpacing(4)
+        l1, self.nav_title = QLabel(_tr("Your servers").upper()), QLabel("")
+        for lb in (l1, self.nav_title):
+            lb.setObjectName("group")
+        ll.addWidget(l1)
+        ll.addWidget(self.list, 10)
+        ll.addSpacing(6)
+        ll.addWidget(self.nav_title)
+        ll.addWidget(self.nav)
+        ll.addStretch(1)
+        split.addWidget(left)
         split.addWidget(right)
-        self.list.setMinimumWidth(190)
+        left.setFixedWidth(212)
+        self.list.setMinimumHeight(60)
+        self.nav.setFixedHeight(self.nav.sizeHintForRow(0) * self.nav.count() + 12)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         split.setStretchFactor(0, 0)
         split.setStretchFactor(1, 1)
         split.setHandleWidth(1)
-        split.setSizes([230, 790])
+        split.setSizes([212, 808])
         self.stack.addWidget(split)
+        dress_buttons(self)
         self.list.currentRowChanged.connect(lambda _r: self.on_select())
         self.perf = QTimer(self)
         self.perf.setInterval(3000)
@@ -417,16 +430,25 @@ class ServerPage(QWidget):
         self.state_label = QLabel("")
         self.kill_btn = QPushButton(_tr('Force stop'))
         self.kill_btn.clicked.connect(lambda: self.force_stop())
+        self.kill_btn.setToolTip(_tr("Only for a server that does not answer. What was not saved yet is lost."))
+        send = icons.put(QPushButton(_tr("Send")), "arrow-right")
+        send.clicked.connect(lambda: self.send_command())
         row.addWidget(self.cmd, 1)
-        row.addWidget(self.kill_btn)
+        row.addWidget(send)
+        self.state_label.setObjectName("muted")
+        low = QHBoxLayout()
+        low.addWidget(self.state_label, 1)
+        low.addWidget(self.kill_btn)
+        l.setContentsMargins(0, 4, 0, 0)
         l.addWidget(self.console, 1)
         l.addLayout(row)
-        l.addWidget(self.state_label)
+        l.addLayout(low)
         return w
 
     def build_settings(self):
         w = QWidget()
-        f = QFormLayout(w)
+        outer = QVBoxLayout(w)
+        outer.setContentsMargins(0, 0, 6, 0)
         self.f_name, self.f_motd, self.f_level, self.f_java = QLineEdit(), QLineEdit(), QLineEdit(), QLineEdit()
         self.f_java.setPlaceholderText(_tr('Automatic'))
         self.f_min, self.f_max, self.f_port, self.f_players, self.f_view = (QSpinBox() for _ in range(5))
@@ -437,18 +459,26 @@ class ServerPage(QWidget):
         self.f_min.setSuffix(" MB")
         self.f_max.setSuffix(" MB")
         self.f_mode, self.f_diff = QComboBox(), QComboBox()
-        self.f_mode.addItems(GAMEMODES)
-        self.f_diff.addItems(DIFFICULTIES)
-        self.f_online, self.f_pvp, self.f_white = QCheckBox(_tr('Online mode (only real accounts)')), QCheckBox("PvP"), QCheckBox(_tr('Whitelist'))
+        for box, values, names in ((self.f_mode, GAMEMODES, (_tr("Survival"), _tr("Creative"), _tr("Adventure"), _tr("Spectator"))), (self.f_diff, DIFFICULTIES, (_tr("Peaceful"), _tr("Easy"), _tr("Normal"), _tr("Hard")))):
+            for v, n in zip(values, names):
+                box.addItem(n, v)
+        self.f_motd.setPlaceholderText(_tr("The sentence under the name in the list of servers"))
+        self.f_online, self.f_pvp, self.f_white = QCheckBox(_tr('Online mode (only real accounts)')), QCheckBox(_tr("Players can hurt each other (PvP)")), QCheckBox(_tr("Only who is on the list (whitelist)"))
         self.save_btn = QPushButton(_tr('Save settings'))
         self.save_btn.setDefault(True)
         self.save_btn.clicked.connect(lambda: self.save_settings())
-        for label, wd in ((_tr('Name'), self.f_name), (_tr('Message of the day'), self.f_motd), (_tr('Port'), self.f_port),
-                          (_tr('Min memory'), self.f_min), (_tr('Max memory'), self.f_max), (_tr('Game mode'), self.f_mode),
-                          (_tr('Difficulty'), self.f_diff), (_tr('Max players'), self.f_players), (_tr('View distance'), self.f_view),
-                          (_tr('World folder name'), self.f_level), (_tr('Java path'), self.f_java), ("", self.f_online),
-                          ("", self.f_pvp), ("", self.f_white), ("", self.save_btn)):
-            f.addRow(label, wd)
+        for title, rows in ((_tr("The server"), ((_tr('Name'), self.f_name), (_tr('Message of the day'), self.f_motd), (_tr('Max players'), self.f_players))),
+                            (_tr("The game"), ((_tr('Game mode'), self.f_mode), (_tr('Difficulty'), self.f_diff), ("", self.f_pvp))),
+                            (_tr("Who can join"), (("", self.f_online), ("", self.f_white))),
+                            (_tr("Memory and advanced"), ((_tr('Min memory'), self.f_min), (_tr('Max memory'), self.f_max), (_tr('View distance'), self.f_view), (_tr('Port'), self.f_port),
+                                                          (_tr('World folder name'), self.f_level), (_tr('Java path'), self.f_java)))):
+            g = QGroupBox(title)
+            f = QFormLayout(g)
+            for label, wd in rows:
+                f.addRow(label, wd)
+            outer.addWidget(g)
+        outer.addWidget(self.save_btn, 0, Qt.AlignLeft)
+        outer.addStretch()
         return w
 
     def build_datapacks(self):
@@ -458,15 +488,23 @@ class ServerPage(QWidget):
         self.dp_label.setObjectName("muted")
         self.dp_label.setWordWrap(True)
         self.dp_list = QListWidget()
-        row = QHBoxLayout()
-        for text, fn in ((_tr('Install from Datapack Editor'), self.dp_install_current), (_tr('Add .zip…'), self.dp_add_zip),
-                         (_tr('Remove'), self.dp_remove), (_tr('Open folder'), self.dp_open), (_tr('Run /reload'), self.dp_reload)):
+        bs = []
+        for text, fn in ((_tr('Install from Datapack Editor'), self.dp_install_current), (_tr('Add .zip…'), self.dp_add_zip), (_tr('Remove'), self.dp_remove),
+                         (_tr('Run /reload'), self.dp_reload), (_tr('Open folder'), self.dp_open)):
             b = QPushButton(text)
             b.clicked.connect(lambda _=False, fn=fn: fn())
+            bs.append(b)
+        row = QHBoxLayout()
+        bs[0].setDefault(True)
+        for b in bs[:2]:
             row.addWidget(b)
+        row.addStretch()
+        row.addWidget(more(bs[2], None, *bs[3:]))
+        needs_selection(self.dp_list, bs[2])
+        EmptyHint(self.dp_list, "braces", _tr("No datapacks in this server"), _tr("Bring the one that is open in the editor, or a .zip from the internet."))
+        l.addLayout(row)
         l.addWidget(self.dp_label)
         l.addWidget(self.dp_list, 1)
-        l.addLayout(row)
         return w
 
     def build_info(self):
@@ -515,6 +553,8 @@ class ServerPage(QWidget):
         for s in self.servers:
             self.list.addItem(QListWidgetItem(self.item_text(s)))
         self.list.blockSignals(False)
+        if self.servers:
+            self.list.setMaximumHeight(self.list.sizeHintForRow(0) * len(self.servers) + 10)
         self.list.setCurrentRow(next((i for i, s in enumerate(self.servers) if s.id == keep), 0 if self.servers else -1))
         self.stack.setCurrentIndex(1 if self.servers else 0)
         self.on_select()
@@ -560,6 +600,7 @@ class ServerPage(QWidget):
         self.state_label.setText(txt)
         state, up = self.state_of(srv), self.state_of(srv) != "stopped"
         self.h_name.setText(srv.name)
+        self.nav_title.setText(srv.name.upper()[:22])
         self.h_state.setText(names[state])
         self.h_state.setProperty("state", {"running": "on", "stopped": ""}.get(state, "wait"))
         self.h_state.style().unpolish(self.h_state)
@@ -773,9 +814,9 @@ class ServerPage(QWidget):
         now = time.time()
         r.crash_times = [t for t in r.crash_times if now - t < 600] + [now]
         if len(r.crash_times) > 3:
-            r.add(_tr('[MineBox] The server crashed 3 times in 10 minutes. Auto-restart gave up.'))
+            r.add(_tr("[Igor's Box] The server crashed 3 times in 10 minutes. Auto-restart gave up."))
             return
-        r.add(_tr('[MineBox] The server stopped unexpectedly. Restarting in 5 seconds…'))
+        r.add(_tr("[Igor's Box] The server stopped unexpectedly. Restarting in 5 seconds…"))
         QTimer.singleShot(5000, lambda: self.begin_start(srv) if not r.running() else None)
 
     def on_clean_stop(self, sid):
@@ -817,8 +858,8 @@ class ServerPage(QWidget):
         self.f_max.setValue(srv.max_mem)
         self.f_players.setValue(int(p.get("max-players", 20) or 20))
         self.f_view.setValue(int(p.get("view-distance", 10) or 10))
-        self.f_mode.setCurrentText(p.get("gamemode", "survival"))
-        self.f_diff.setCurrentText(p.get("difficulty", "easy"))
+        self.f_mode.setCurrentIndex(max(0, self.f_mode.findData(p.get("gamemode", "survival"))))
+        self.f_diff.setCurrentIndex(max(0, self.f_diff.findData(p.get("difficulty", "easy"))))
         self.f_online.setChecked(p.get("online-mode", "true") == "true")
         self.f_pvp.setChecked(p.get("pvp", "true") == "true")
         self.f_white.setChecked(p.get("white-list", "false") == "true")
@@ -830,8 +871,8 @@ class ServerPage(QWidget):
         b = lambda c: "true" if c.isChecked() else "false"  # noqa: E731
         servers.write_props(srv.dir / "server.properties", {
             "motd": self.f_motd.text(), "server-port": self.f_port.value(), "max-players": self.f_players.value(),
-            "view-distance": self.f_view.value(), "gamemode": self.f_mode.currentText(),
-            "difficulty": self.f_diff.currentText(), "online-mode": b(self.f_online), "pvp": b(self.f_pvp),
+            "view-distance": self.f_view.value(), "gamemode": self.f_mode.currentData(),
+            "difficulty": self.f_diff.currentData(), "online-mode": b(self.f_online), "pvp": b(self.f_pvp),
             "white-list": b(self.f_white), "level-name": self.f_level.text().strip() or "world"})
         srv.name = self.f_name.text().strip() or srv.name
         srv.port, srv.max_mem = self.f_port.value(), self.f_max.value()

@@ -18,7 +18,7 @@ class VersionsDialog(EscDialog):
     def __init__(self, win):
         super().__init__(win)
         self.win, self.checks, self.created = win, {}, None
-        self.setWindowTitle(_tr('MineBox Versions'))
+        self.setWindowTitle(_tr("Ready-made versions"))
         self.setMinimumWidth(620)
         lay = QVBoxLayout(self)
         self.preset_list = QListWidget()
@@ -38,10 +38,10 @@ class VersionsDialog(EscDialog):
         self.hz_btn = QPushButton("Horizon…")
         self.hz_btn.setToolTip(_tr('Download or detect the Horizon launcher, manage builds and instances, or remove it.'))
         self.hz_btn.clicked.connect(self.open_horizon)
-        note = QLabel(_tr('Horizon (Minecraft rewritten in Rust) is a separate program that only plays 26.3 and uses its own .hmod mods, not Fabric. MineBox downloads the official Horizon launcher and uses its documented commands; Horizon itself needs your own Minecraft 26.3 copy and Microsoft account (set up in its window once).'))
+        note = QLabel(_tr("Horizon (Minecraft rewritten in Rust) is a separate program that only plays 26.3 and uses its own .hmod mods, not Fabric. Igor's Box downloads the official Horizon launcher and uses its documented commands; Horizon itself needs your own Minecraft 26.3 copy and Microsoft account (set up in its window once)."))
         note.setWordWrap(True)
         note.setObjectName("muted")
-        lay.addWidget(QLabel("<b>Presets</b>"))
+        lay.addWidget(QLabel("<b>" + _tr("Presets") + "</b>"))
         lay.addWidget(self.preset_list)
         lay.addWidget(self.summary)
         lay.addLayout(self.parts)
@@ -73,11 +73,15 @@ class VersionsDialog(EscDialog):
         self.summary.setText(p.summary)
         self.name.setText(f"{p.name} {p.mc}")
         for c in p.components:
-            cb = QCheckBox(f"{c.title}  —  {c.note}")
+            cb = QCheckBox(f"{c.title}  —  {c.note}" if len(c.note) < 70 else c.title)
+            cb.setToolTip(c.note)
+            cb.setMinimumHeight(24)
             cb.setChecked(c.default)
             self.checks[c.slug] = cb
             self.parts.addWidget(cb)
         self.warn.setText("\n".join("• " + w for w in p.warnings))
+        self.layout().activate()
+        self.resize(max(self.width(), 680), max(self.height(), self.sizeHint().height()))
 
     def create(self):
         p = self.preset()
@@ -98,14 +102,14 @@ class VersionsDialog(EscDialog):
             msg = _tr('Created “{}” with {} component(s).').format(inst.name, len(installed))
             if skipped:
                 msg += _tr('\n\nNot installed:\n') + "\n".join(f"• {s}: {r}" for s, r in skipped)
-            QMessageBox.information(self, _tr('MineBox Versions'), msg)
+            QMessageBox.information(self, _tr("Ready-made versions"), msg)
             self.win.refresh()
             self.accept()
 
         def fail(e):
             dlg.accept()
             if not isinstance(e, Cancelled):
-                QMessageBox.critical(self, _tr('MineBox Versions'), err_text(e))
+                QMessageBox.critical(self, _tr("Ready-made versions"), err_text(e))
 
         run_async(work, ok, fail)
         dlg.exec()

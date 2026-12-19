@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QButtonGroup, QColorDialog, QComboBox, QDialogBut
 
 from .i18n import _tr
 from . import icons, paths, rp, sources
+from .ui_look import tab_icons
 from .ui import EscDialog, err_text, run_async
 from .ui_extras import buttons, run_job
 from .ui_shell import empty_page
@@ -1070,6 +1071,7 @@ class ResourcePackPage(QWidget):
         self.textures, self.sounds, self.texts, self.files = TextureTab(self), SoundTab(self), TextTab(self), FileTab(self)
         for w, t in ((self.textures, _tr("Textures")), (self.sounds, _tr("Sounds")), (self.texts, _tr("Texts")), (self.files, _tr("Files"))):
             self.tabs.addTab(w, t)
+        tab_icons(self.tabs, "image", "volume-2", "text-cursor-input", "file-text")
         self.tabs.currentChanged.connect(lambda _i: self.sounds.quiet())
         bl.addWidget(self.head)
         bl.addWidget(self.get_game)

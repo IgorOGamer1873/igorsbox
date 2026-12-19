@@ -245,7 +245,7 @@ def remove_managed_launcher():
     and not Horizon's own data (worlds, builds): remove builds first with remove_version()."""
     h = home().resolve()
     if paths.DATA.resolve() not in h.parents:
-        raise RuntimeError(_tr("Refusing to delete outside MineBox's data folder."))
+        raise RuntimeError(_tr("Refusing to delete outside Igor's Box's data folder."))
     if not h.exists():
-        raise RuntimeError(_tr('MineBox did not install a Horizon launcher.'))
+        raise RuntimeError(_tr("Igor's Box did not install a Horizon launcher."))
     shutil.rmtree(h)

@@ -24,7 +24,7 @@ class TransferDialog(EscDialog):
             self.src.addItem(e.label)
             self.dst.addItem(e.label)
         for k, v in transfer.CATEGORIES.items():
-            self.cat.addItem(v, k)
+            self.cat.addItem(_tr(v), k)
         self.items = QListWidget()
         self.items.setSelectionMode(QListWidget.ExtendedSelection)
         self.status = QLabel("")
@@ -51,6 +51,8 @@ class TransferDialog(EscDialog):
         if not self.eps:
             self.status.setText(_tr('Create an instance or a server first.'))
             self.go.setEnabled(False)
+        from .ui_look import EmptyHint
+        EmptyHint(self.items, "arrow-left-right", _tr("Nothing of this kind here."), _tr("Choose another thing in “What”, or another place in “From”."))
         self.reload()
 
     def ep(self, combo):

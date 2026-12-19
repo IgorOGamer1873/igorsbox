@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QHBoxLayout
                                QPushButton, QTextEdit, QVBoxLayout, QWidget)
 
 from .i18n import _tr
+from .ui_look import more
 from . import gamelog, paths
 from .ui import run_async, err_text
 
@@ -66,7 +67,9 @@ class LogView(QWidget):
         row.addWidget(self.search, 1)
         low = QHBoxLayout()
         low.addWidget(self.count, 1)
-        for w in (self.wrap, self.follow, btn_copy, btn_save, self.btn_up, btn_clear):
+        for b in (btn_copy, btn_save, self.btn_up, btn_clear):
+            b.setAutoDefault(False)
+        for w in (self.wrap, self.follow, btn_copy, more(btn_save, self.btn_up, None, btn_clear)):
             low.addWidget(w)
         lay.addLayout(row)
         lay.addWidget(self.view, 1)

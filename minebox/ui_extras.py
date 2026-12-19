@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QHBoxLayout, QLa
 from .i18n import _tr
 from . import __version__, crashes, diary, updates, worldbackups as wb
 from .core import Cancelled, Progress
+from . import icons
+from .ui_look import EmptyHint, icon_for
 from .ui import EscDialog, ProgressDialog, err_text, run_async, ui_call
 
 
@@ -51,6 +53,10 @@ def buttons(*pairs):
         b = QPushButton(text)
         b.setAutoDefault(False)
         b.clicked.connect(lambda _=False, fn=fn: fn())
+        b.setText(text.strip("▶■ "))
+        name = icon_for(text)
+        if name:
+            icons.put(b, name)
         row.addWidget(b)
     row.addStretch()
     return row
@@ -335,7 +341,8 @@ class GalleryDialog(EscDialog):
         self.grid = QListWidget()
         self.grid.setViewMode(QListView.IconMode)
         self.grid.setIconSize(QSize(220, 124))
-        self.grid.setGridSize(QSize(240, 172))
+        self.grid.setGridSize(QSize(248, 186))
+        self.hint = EmptyHint(self.grid, "image", _tr("No pictures here"), _tr("Press F2 in the game to take one."))
         self.grid.setResizeMode(QListView.Adjust)
         self.grid.setMovement(QListView.Static)
         self.grid.setWordWrap(True)
@@ -385,7 +392,7 @@ class GalleryDialog(EscDialog):
         blank = QIcon(blank)
         for x in self.shown_items:
             where = ", ".join(x["worlds"]) or x["inst"].name
-            it = QListWidgetItem(blank, f"{where}\n{time.strftime('%d/%m/%Y %H:%M', time.localtime(x['time']))}")
+            it = QListWidgetItem(blank, f"{where if len(where) < 28 else where[:26] + '…'}\n{time.strftime('%d/%m/%Y %H:%M', time.localtime(x['time']))}")
             it.setToolTip(f"{x['inst'].name}\n{x['path']}")
             self.grid.addItem(it)
         self.turn += 1

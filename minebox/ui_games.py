@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHB
 
 from .i18n import _tr
 from . import games, paths
+from . import icons
+from .ui_look import EmptyHint, more
 from .ui import EscDialog, err_text, ui_call
 
 
@@ -82,8 +84,10 @@ class GameDialog(EscDialog):
 
     def _pick(self, edit, title, folder, flt=""):
         row = QHBoxLayout()
-        b = QPushButton("…")
-        b.setFixedWidth(34)
+        b = icons.put(QPushButton(""), "folder-open")
+        b.setAutoDefault(False)
+        b.setToolTip(_tr("Browse…"))
+        b.setFixedWidth(44)
 
         def choose():
             if folder:
@@ -126,8 +130,6 @@ class GamesPage(QWidget):
         super().__init__()
         self.win = win
         self.steam, self.local, self.rows, self.running = [], [], [], {}
-        title = QLabel(_tr('Games'))
-        title.setObjectName("title")
         self.search = QLineEdit()
         self.search.setPlaceholderText(_tr('Search…'))
         self.search.textChanged.connect(self.fill)
@@ -143,10 +145,7 @@ class GamesPage(QWidget):
         folder.setToolTip(_tr('Only needed if Steam is installed somewhere unusual.'))
         folder.clicked.connect(self.pick_steam)
         top = QHBoxLayout()
-        for w in (title,):
-            top.addWidget(w)
-        top.addStretch(1)
-        top.addWidget(self.search)
+        top.addWidget(self.search, 1)
         top.addWidget(self.filter)
         self.list = QListWidget()
         self.list.setIconSize(QSize(48, 48))
@@ -166,16 +165,16 @@ class GamesPage(QWidget):
         self.b_open = QPushButton(_tr('Open folder'))
         self.b_open.clicked.connect(self.open_folder)
         bar = QHBoxLayout()
-        for b in (self.b_play, self.b_edit, self.b_open, self.b_remove):
-            bar.addWidget(b)
-        bar.addStretch(1)
-        for b in (add, refresh, folder):
-            bar.addWidget(b)
+        bar.addWidget(self.b_play)
+        bar.addWidget(self.b_open)
+        bar.addWidget(self.status, 1)
+        bar.addWidget(add)
+        bar.addWidget(more(self.b_edit, self.b_remove, None, refresh, folder))
+        EmptyHint(self.list, "gamepad-2", _tr("No games yet"), _tr("Steam games show up by themselves. For the others, press “Add game”."))
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(18, 14, 18, 14)
+        lay.setContentsMargins(0, 8, 0, 0)
         lay.addLayout(top)
         lay.addWidget(self.list, 1)
-        lay.addWidget(self.status)
         lay.addLayout(bar)
         self.loaded = False
         self.update_buttons()

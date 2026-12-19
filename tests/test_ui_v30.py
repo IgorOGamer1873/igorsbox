@@ -124,5 +124,32 @@ def tunnel():
     t.disconnect_now(); assert not playit.secret() and t.stack.currentIndex() == 0 and not playit.links()
 
 
-for name, fn in (("first steps", newcomer), ("play without an account", no_account), ("side menu, icons and themes", side_menu), ("small screen", small_screen), ("search", search), ("new server", new_server), ("playit", tunnel)): step(name, fn)
+def every_window():
+    """Each page and window in the new look: heading, icons, no text cut, empty lists that explain themselves."""
+    from audit import audit
+    from minebox import ui_cleanup, ui_extras, ui_games, ui_horizon, ui_look, ui_settings, ui_transfer, ui_versions
+    i = Instance.create("Mods", "1.21.4", "fabric", "0.16.14"); w.refresh(); w.select(i.id); w.manage_instance(); iw = w.instance_windows[-1]; bad = []
+
+    def look(x, name):
+        pump(limit=0.15); bad.extend(f"{name}: {b}" for b in audit(x) if not b.endswith((": +", ": −")))
+    assert iw.nav.count() == iw.tabs.count() == 9 and not iw.tabs.tabBar().isVisible()
+    for k in range(9): iw.nav.setCurrentRow(k); assert iw.tabs.currentIndex() == k; look(iw, f"instance {k}")
+    iw.go("worlds"); assert iw.nav.currentRow() == iw.tabs.currentIndex() == 1
+    m = iw.mods; assert m.tree.topLevelItemCount() == 0 and any(x.box.isVisibleTo(m.tree) for x in m.tree.findChildren(ui_look.EmptyHint)) and not m.btn_toggle.isEnabled() and m.btn_update.isHidden()
+    (i.game_dir / "mods").mkdir(parents=True, exist_ok=True); (i.game_dir / "mods" / "a.jar").write_bytes(b"x"); m.reload(); assert pump(lambda: m.tree.topLevelItemCount() == 1); assert not any(x.box.isVisibleTo(m.tree) for x in m.tree.findChildren(ui_look.EmptyHint))
+    m.tree.topLevelItem(0).setSelected(True); assert m.btn_toggle.isEnabled() and m.btn_remove.isEnabled()
+    if not sv.servers: servers.create("Look", "paper", "1.21.8", port=25590); sv.refresh()
+    for p in range(w.pages.count()): w.show_page(p); look(w, f"page {p}")
+    w.show_page(3)
+    for k in range(sv.nav.count()): sv.nav.setCurrentRow(k); assert sv.tabs.currentIndex() == k; look(w, f"server {k}")
+    srv = sv.current(); sv.f_mode.setCurrentIndex(sv.f_mode.findData("creative")); sv.f_diff.setCurrentIndex(sv.f_diff.findData("hard")); sv.save_settings(); assert (srv.props()["gamemode"], srv.props()["difficulty"]) == ("creative", "hard"), "Minecraft's words, not the translated ones"
+    for make in (lambda: ui_settings.SettingsDialog(w, w.settings), lambda: ui.SkinsDialog(w, w.accounts, w.settings), lambda: ui_transfer.TransferDialog(w), lambda: ui_versions.VersionsDialog(w), lambda: ui_cleanup.CleanupDialog(w), lambda: ui_extras.GalleryDialog(w),
+                 lambda: ui_games.GameDialog(w), lambda: ui_horizon.HorizonDialog(w), lambda: ui.EditInstanceDialog(w, i)):
+        d = make(); d.show(); look(d, type(d).__name__); n = type(d).__name__; assert n in ui_look.HEADS and d._dressed, n; d.close()
+    for n in ui_look.HEADS.values(): icons.pixmap(n[0], "text", 16)
+    for n in ui_look.ICON_OF: assert icons.pixmap(n, "text", 16).width(), n
+    assert not bad, bad; iw.close()
+
+
+for name, fn in (("first steps", newcomer), ("play without an account", no_account), ("side menu, icons and themes", side_menu), ("small screen", small_screen), ("search", search), ("new server", new_server), ("playit", tunnel), ("every window", every_window)): step(name, fn)
 print("FAILED:", fails, flush=True); os._exit(bool(fails))

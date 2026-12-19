@@ -47,7 +47,7 @@ PRESETS = [
                       "rendering bugs on the client."), True, True),
         ],
         jvm_flags={"oxidizium": "--enable-preview --enable-native-access=ALL-UNNAMED"},
-        warnings=[_tr("Oxidizium needs Java 22 or newer (MineBox picks the Java the game asks for)."),
+        warnings=[_tr("Oxidizium needs Java 22 or newer (Igor's Box picks the Java the game asks for)."),
                   _tr("mcRust (another Rust mod) is not installed automatically: it is at version 0.1.0, has no Modrinth page, uses a "
                   "restrictive licence and was only benchmarked on one machine. If you want it, add its jar yourself in the "
                   "instance's Mods tab.")],

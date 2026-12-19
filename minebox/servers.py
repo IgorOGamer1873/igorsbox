@@ -238,7 +238,7 @@ def install(srv, custom_java, prog):
         raise RuntimeError(_tr('Unknown server software: {}').format(k))
     props = d / "server.properties"
     if not props.exists():
-        write_props(props, {**DEFAULT_PROPS, "server-port": srv.port, "motd": _tr('{} - made with MineBox').format(srv.name)})
+        write_props(props, {**DEFAULT_PROPS, "server-port": srv.port, "motd": _tr("{} - made with Igor's Box").format(srv.name)})
     srv.save()
     return java
 

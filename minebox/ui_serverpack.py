@@ -113,7 +113,7 @@ class ImportPackDialog(EscDialog):
         if not self.name.text().strip():
             return
         if self.port.value() in self.used:
-            return QMessageBox.warning(self, self.windowTitle(), _tr("Another MineBox server already uses that port."))
+            return QMessageBox.warning(self, self.windowTitle(), _tr("Another Igor's Box server already uses that port."))
         super().accept()
 
 

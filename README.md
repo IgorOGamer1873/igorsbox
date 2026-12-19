@@ -168,6 +168,7 @@ GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang 
 - **New interface:** a Home that shows the first steps and then what you were playing, a side menu in groups, one family of icons, screens that explain what to do when they are empty, and short forms with the rest under *More options*.
 - **Search everything with `Ctrl+K`:** pages, instances, worlds, servers, calculators and settings.
 - **Launcher:** click an instance to see its panel with Play, Mods, Worlds, Screenshots and more. A frozen game can be closed there.
+- **Every window redone:** each one says what it is for, buttons have icons, rare actions moved to a *More* menu, and empty lists tell what to do. Instances and servers have a side menu, server settings are grouped, and the mod search shows the picture of each mod.
 - **playit.gg in the Server Manager:** connect once in the browser, and each server you share gets an address that works on the internet. It turns on and off with the server. The *playit* tab shows the address, connections, traffic, log and all addresses of the PC.
   Igor's Box downloads the official playit program (checked by sha256) the first time. playit.gg is a service of another company, with its own [terms](https://playit.gg/terms); Igor's Box is not affiliated with it.
 - Icons by [Lucide](https://lucide.dev) (ISC licence, in `minebox/assets/icons/LICENSE`).

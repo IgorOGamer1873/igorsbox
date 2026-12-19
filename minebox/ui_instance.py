@@ -12,10 +12,12 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QForm
                                QInputDialog, QHeaderView)
 
 from .i18n import _tr
-from . import gamelog, modfiles, modpacks, modupdates, sources, worldfiles
-from .ui import EscDialog, ProgressDialog, run_async, err_text, ui_call
+from . import gamelog, icons, modfiles, modpacks, modupdates, sources, worldfiles
+from .ui import EscDialog, ProgressDialog, instance_icon, run_async, err_text, ui_call
 from .ui_extras import DiaryTab, WorldBackupsDialog, explain_log
 from .ui_logview import LogView
+from .ui_look import EmptyHint, dress_buttons, more, needs_selection, popup, side_nav
+from .ui_shell import scrolled
 
 KIND_TITLES = {"mods": "Mods", "resourcepacks": "Resource packs", "shaderpacks": "Shader packs"}
 MODRINTH_TYPE = {"mods": "mod", "resourcepacks": "resourcepack", "shaderpacks": "shader"}
@@ -48,7 +50,7 @@ class DropZone(QLabel):
         self.setAlignment(Qt.AlignCenter)
         self.setAcceptDrops(True)
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumHeight(54)
+        self.setMinimumHeight(40)
 
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls():
@@ -96,31 +98,36 @@ class FilesTab(QWidget):
         self.drop = DropZone(_tr('Drop {} here, or click to add files…').format(KIND_TITLES[kind].lower()))
         self.drop.dropped.connect(self.add)
         self.drop.clicked.connect(self.pick)
-        row = QHBoxLayout()
-        self.btn_add = QPushButton(_tr('Add files…'))
-        self.btn_add.clicked.connect(self.pick)
-        self.btn_modrinth = QPushButton(_tr('Download…'))
+        what = {"mods": _tr("Search mods"), "resourcepacks": _tr("Search resource packs"), "shaderpacks": _tr("Search shaders")}[kind]
+        if folder_name == "plugins":
+            what = _tr("Search plugins")
+        self.btn_modrinth = icons.put(QPushButton(what), "search", "on_accent")
+        self.btn_modrinth.setDefault(True)
         self.btn_modrinth.clicked.connect(self.browse)
-        self.btn_toggle = QPushButton(_tr('Enable / disable'))
-        self.btn_toggle.clicked.connect(self.toggle_selected)
-        self.btn_remove = QPushButton(_tr('Remove'))
-        self.btn_remove.clicked.connect(self.remove_selected)
-        self.btn_check = QPushButton(_tr('Check for updates'))
-        self.btn_check.clicked.connect(self.check)
-        self.btn_update = QPushButton(_tr('Update all'))
+        self.btn_add, self.btn_check, self.btn_update = QPushButton(_tr('Add files…')), QPushButton(_tr('Check for updates')), QPushButton(_tr('Update all'))
+        self.btn_toggle, self.btn_remove, self.btn_folder = QPushButton(_tr('Enable / disable')), QPushButton(_tr('Remove')), QPushButton(_tr('Open folder'))
+        for b, fn in ((self.btn_add, self.pick), (self.btn_check, self.check), (self.btn_update, self.update_all), (self.btn_toggle, self.toggle_selected),
+                      (self.btn_remove, self.remove_selected), (self.btn_folder, self.open_folder)):
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda _=False, fn=fn: fn())
         self.btn_update.setEnabled(False)
-        self.btn_update.clicked.connect(self.update_all)
-        self.btn_folder = QPushButton(_tr('Open folder'))
-        self.btn_folder.clicked.connect(self.open_folder)
+        self.btn_update.hide()
         self.search = QLineEdit()
         self.search.setPlaceholderText(_tr('Filter…'))
+        self.search.setClearButtonEnabled(True)
+        self.search.setMinimumWidth(90)
+        self.search.setMaximumWidth(220)
         self.search.textChanged.connect(self.apply_filter)
-        for w in (self.btn_add, self.btn_modrinth, self.btn_toggle, self.btn_remove, self.btn_check, self.btn_update):
+        row = QHBoxLayout()
+        narrow = not hasattr(inst, "id")  # inside the server page there is less room
+        for w in (self.btn_modrinth, self.btn_add, *(() if narrow else (self.btn_check,)), self.btn_update):
             row.addWidget(w)
         row.addStretch()
-        row.addWidget(self.search)
-        row.addWidget(self.btn_folder)
+        row.addWidget(self.search, 1)
+        row.addWidget(more(*((self.btn_check, None) if narrow else ()), self.btn_toggle, self.btn_remove, None, self.btn_folder))
         lay.addLayout(row)
+        needs_selection(self.tree, self.btn_toggle, self.btn_remove)
+        EmptyHint(self.tree, {"mods": "puzzle", "resourcepacks": "palette", "shaderpacks": "sparkles"}[kind], _tr("Nothing installed yet"), _tr("Press the red button to search and install, or drop the files here."))
         self.profiles = None
         if kind == "mods" and hasattr(inst, "id"):  # the server page borrows this tab, and profiles belong to instances
             from .ui_mods import ProfileBar
@@ -130,9 +137,9 @@ class FilesTab(QWidget):
         lay.addWidget(self.drop)
         lay.addWidget(self.status)
         self.status.setWordWrap(True)
-        if kind != "mods":
+        if kind != "mods" and not narrow:
             self.btn_check.hide()
-            self.btn_update.hide()
+        dress_buttons(self)
         self.reload()
 
     def reload(self):
@@ -176,7 +183,7 @@ class FilesTab(QWidget):
         try:
             modfiles.set_enabled(mf, it.checkState(0) == Qt.Checked)
         except OSError as e:
-            QMessageBox.warning(self, "MineBox", err_text(e))
+            QMessageBox.warning(self, "Igor's Box", err_text(e))
         self.reload()
 
     def toggle_selected(self):
@@ -185,7 +192,7 @@ class FilesTab(QWidget):
             try:
                 modfiles.set_enabled(mf, not mf.enabled)
             except OSError as e:
-                QMessageBox.warning(self, "MineBox", err_text(e))
+                QMessageBox.warning(self, "Igor's Box", err_text(e))
         self.reload()
 
     def remove_selected(self):
@@ -198,7 +205,7 @@ class FilesTab(QWidget):
             try:
                 modfiles.remove(mf)
             except OSError as e:
-                QMessageBox.warning(self, "MineBox", err_text(e))
+                QMessageBox.warning(self, "Igor's Box", err_text(e))
         self.reload()
 
     def pick(self):
@@ -231,7 +238,7 @@ class FilesTab(QWidget):
         m.addAction(_tr('Remove')).triggered.connect(self.remove_selected)
         m.addAction(_tr('Copy file name')).triggered.connect(
             lambda: QGuiApplication.clipboard().setText("\n".join(f.filename for f in self.selected())))
-        m.exec(self.tree.mapToGlobal(pos))
+        popup(m, self.tree.mapToGlobal(pos))
 
     # --- updates (Modrinth by file hash, then CurseForge for what Modrinth does not know)
     def check(self):
@@ -249,6 +256,7 @@ class FilesTab(QWidget):
                     self.tree.resizeColumnToContents(1)
                     it.setToolTip(1, f"{'CurseForge' if u.site == 'curseforge' else 'Modrinth'}: {u.filename}")
             self.btn_update.setEnabled(bool(self.updates))
+            self.btn_update.setVisible(bool(self.updates))
             text = _tr('{} update(s) available').format(len(self.updates)) if self.updates else _tr('Everything is up to date.')
             if res["note"]:
                 text += "  " + res["note"]
@@ -287,6 +295,7 @@ class FilesTab(QWidget):
 
         def ok(bad):
             self.updates = {}
+            self.btn_update.hide()
             self.reload()
             self.status.setText(_tr('{} mod(s) updated.').format(len(todo) - len(bad)))
             if bad:
@@ -313,14 +322,24 @@ class WorldsTab(QWidget):
         self.drop = DropZone(_tr('Drop a world (.zip or folder) here to import it, or click to choose…'))
         self.drop.dropped.connect(self.import_files)
         self.drop.clicked.connect(self.pick)
+        b = {}
+        for key, text, fn in (("play", _tr('Play this world'), self.play), ("import", _tr('Import world…'), self.pick), ("backups", _tr('Backups…'), self.backups), ("export", _tr('Export .zip…'), self.export),
+                              ("copy", _tr('Duplicate'), self.duplicate), ("delete", _tr('Delete'), self.delete), ("folder", _tr('Open folder'), self.open_folder)):
+            b[key] = QPushButton(text)
+            b[key].setAutoDefault(False)
+            b[key].clicked.connect(lambda _=False, fn=fn: fn())
+        b["play"].setDefault(True)
         row = QHBoxLayout()
-        for text, fn in ((_tr('Play this world'), self.play), (_tr('Import world…'), self.pick), (_tr('Export .zip…'), self.export),
-                         (_tr('Backups…'), self.backups),
-                         (_tr('Duplicate'), self.duplicate), (_tr('Delete'), self.delete), (_tr('Open folder'), self.open_folder)):
-            b = QPushButton(text)
-            b.clicked.connect(fn)
-            row.addWidget(b)
+        for k in ("play", "backups", "import"):
+            row.addWidget(b[k])
         row.addStretch()
+        row.addWidget(more(b["export"], b["copy"], b["delete"], None, b["folder"]))
+        needs_selection(self.tree, b["play"], b["backups"], b["export"], b["copy"], b["delete"])
+        self.tree.itemDoubleClicked.connect(lambda *_: self.play())
+        EmptyHint(self.tree, "globe", _tr("No worlds yet"), _tr("They show up here after you create one in the game. You can also drop a world here to import it."))
+        dress_buttons(self)
+        for x in b.values():
+            x.parent() or x.setParent(self)
         lay.addLayout(row)
         lay.addWidget(self.tree, 1)
         lay.addWidget(self.drop)
@@ -336,6 +355,10 @@ class WorldsTab(QWidget):
             it = QTreeWidgetItem([w.name + (" (hardcore)" if w.hardcore else ""), self.MODES.get(w.game_mode, "?"),
                                   worldfiles.ago(w.last_played), w.version, human_size(w.size), w.folder])
             self.tree.addTopLevelItem(it)
+        for c in range(1, 5):
+            self.tree.resizeColumnToContents(c)
+        if self.worlds:
+            self.tree.setCurrentItem(self.tree.topLevelItem(0))
         self.status.setText(_tr('{} world(s)').format(len(self.worlds)))
 
     def current(self):
@@ -420,13 +443,19 @@ class ShotsTab(QWidget):
         self.list.itemDoubleClicked.connect(self.view)
         self.status = QLabel("")
         self.status.setObjectName("muted")
-        row = QHBoxLayout()
-        for text, fn in ((_tr('Open'), self.view), (_tr('Copy image'), self.copy), (_tr('Delete'), self.delete),
-                         (_tr('Reload'), self.reload), (_tr('Open folder'), self.open_folder)):
+        bs = []
+        for text, fn in ((_tr('Open'), self.view), (_tr('Copy image'), self.copy), (_tr('Delete'), self.delete), (_tr('Reload'), self.reload), (_tr('Open folder'), self.open_folder)):
             b = QPushButton(text)
+            b.setAutoDefault(False)
             b.clicked.connect(lambda _=False, fn=fn: fn())
+            bs.append(b)
+        row = QHBoxLayout()
+        for b in bs[:3]:
             row.addWidget(b)
         row.addStretch()
+        row.addWidget(more(*bs[3:]))
+        needs_selection(self.list, *bs[:3])
+        EmptyHint(self.list, "image", _tr("No screenshots yet"), _tr("Press F2 in the game to take one."))
         lay.addLayout(row)
         lay.addWidget(self.list, 1)
         lay.addWidget(self.status)
@@ -483,9 +512,10 @@ class LogTab(QWidget):
         row.addWidget(self.source, 1)
         why = QPushButton(_tr('Explain this log'))
         why.clicked.connect(self.explain)
-        row.addWidget(refresh)
-        row.addWidget(folder)
+        for b in (refresh, folder, why):
+            b.setAutoDefault(False)
         row.addWidget(why)
+        row.addWidget(more(refresh, folder))
         lay.addLayout(row)
         lay.addWidget(self.log, 1)
         self.raw, self.explained = "", None
@@ -495,7 +525,7 @@ class LogTab(QWidget):
     def fill(self, select=None):
         self.source.blockSignals(True)
         self.source.clear()
-        self.sources = [(_tr('Last launch (MineBox console output)'), None)] + gamelog.list_log_files(self.inst.game_dir)
+        self.sources = [(_tr("Last launch (Igor's Box console output)"), None)] + gamelog.list_log_files(self.inst.game_dir)
         for label, p in self.sources:
             self.source.addItem(label, str(p) if p else "")
         if select:
@@ -512,7 +542,7 @@ class LogTab(QWidget):
         except Exception as e:  # noqa: BLE001
             text = _tr('Could not read the file: {}').format(err_text(e))
         self.raw = text or ""
-        self.log.set_text(text or "(empty)")
+        self.log.set_text(text or _tr("Nothing here yet. Play once and the log shows up."))
 
     def explain(self):
         self.explained = explain_log(self, self.raw[-1_500_000:], None, self.inst.max_mem)
@@ -554,7 +584,7 @@ class SettingsTab(QWidget):
         self.group.addItems([""] + groups)
         self.group.setCurrentText(inst.group)
         self.icon = QLineEdit(inst.icon)
-        self.icon.setPlaceholderText(_tr('Default (MineBox icon)'))
+        self.icon.setPlaceholderText(_tr("Default (Igor's Box icon)"))
         pick = QPushButton(_tr('Choose image…'))
         pick.clicked.connect(self.pick_icon)
         ir = QHBoxLayout()
@@ -617,8 +647,13 @@ class SettingsTab(QWidget):
         f3.addRow("", self.full)
         f3.addRow(_tr('Game arguments'), self.args)
         f3.addRow(_tr('Auto-join server'), self.server)
+        inner = QWidget()
+        il = QVBoxLayout(inner)
+        il.setContentsMargins(0, 0, 6, 0)
         for g in (g1, g2, g3):
-            lay.addWidget(g)
+            il.addWidget(g)
+        il.addStretch()
+        lay.addWidget(scrolled(inner), 1)
         row = QHBoxLayout()
         save = QPushButton(_tr('Save settings'))
         save.setDefault(True)
@@ -628,7 +663,6 @@ class SettingsTab(QWidget):
         row.addWidget(save)
         row.addWidget(self.msg, 1)
         lay.addLayout(row)
-        lay.addStretch()
 
     def version_job(self, name):
         """Runs after this window closes by itself (it holds the old data)."""
@@ -645,7 +679,7 @@ class SettingsTab(QWidget):
                 shutil.copyfile(f, dst)
                 self.icon.setText(str(dst))
             except OSError as e:
-                QMessageBox.warning(self, "MineBox", err_text(e))
+                QMessageBox.warning(self, "Igor's Box", err_text(e))
 
     def save(self):
         i = self.inst
@@ -656,7 +690,7 @@ class SettingsTab(QWidget):
         i.fullscreen, i.game_args, i.join_server = self.full.isChecked(), self.args.text().strip(), self.server.text().strip()
         i.save()
         self.msg.setText(_tr('Saved.'))
-        self.owner.setWindowTitle(_tr('{} — MineBox').format(i.name))
+        self.owner.setWindowTitle(_tr("{} — Igor's Box").format(i.name))
         self.win.refresh()
 
 
@@ -667,21 +701,32 @@ class InstanceWindow(QDialog):
         super().__init__(win)
         self.win, self.inst = win, inst
         QShortcut(QKeySequence(Qt.Key_Escape), self).activated.connect(self.close)
-        self.setWindowTitle(_tr('{} — MineBox').format(inst.name))
+        self.setWindowTitle(_tr("{} — Igor's Box").format(inst.name))
         self.resize(960, 640)
         self.setAcceptDrops(True)
         lay = QVBoxLayout(self)
         head = QHBoxLayout()
-        title = QLabel(f"<b style='font-size:15pt'>{inst.name}</b>")
-        sub = QLabel(f"{sources.LOADERS[inst.loader]} {inst.mc}")
+        pic, title, sub = QLabel(), QLabel(inst.name), QLabel(f"{sources.LOADERS[inst.loader]} {inst.mc}")
+        pic.setPixmap(instance_icon(inst.loader, inst.icon).pixmap(44, 44))
+        title.setObjectName("title")
+        title.setTextFormat(Qt.PlainText)
         sub.setObjectName("muted")
-        self.play = QPushButton(_tr('▶  Launch'))
+        self.play = icons.put(QPushButton(_tr("Play")), "play", "on_accent")
+        self.play.setObjectName("big")
         self.play.setDefault(True)
+        self.play.setMinimumWidth(130)
         self.play.clicked.connect(lambda: win.launch(inst))
-        head.addWidget(title)
-        head.addWidget(sub)
+        names = QVBoxLayout()
+        names.setSpacing(0)
+        names.addWidget(title)
+        names.addWidget(sub)
+        head.setSpacing(12)
+        head.addWidget(pic)
+        head.addLayout(names)
         head.addStretch()
         head.addWidget(self.play)
+        lay.setContentsMargins(16, 14, 16, 12)
+        lay.setSpacing(12)
         lay.addLayout(head)
         self.tabs = QTabWidget()
         self.mods = FilesTab(win, inst, "mods")
@@ -693,20 +738,17 @@ class InstanceWindow(QDialog):
         self.logtab = LogTab(win, inst)
         self.notes = NotesTab(win, inst)
         self.set = SettingsTab(win, inst, self)
-        if inst.loader != "vanilla":
-            self.tabs.addTab(self.mods, _tr('Mods'))
-        self.tabs.addTab(self.res, _tr('Resource packs'))
-        self.tabs.addTab(self.shaders, _tr('Shader packs'))
-        self.tabs.addTab(self.worlds, _tr('Worlds'))
-        self.tabs.addTab(self.diary, _tr('Diary'))
-        self.tabs.addTab(self.shots, _tr('Screenshots'))
-        self.tabs.addTab(self.logtab, _tr('Log'))
-        self.tabs.addTab(self.notes, _tr('Notes'))
-        self.tabs.addTab(self.set, _tr('Settings'))
-        lay.addWidget(self.tabs, 1)
-        self.hint = QLabel(_tr('Tip: drag mods, resource packs, shaders or world .zip files straight onto this window.'))
-        self.hint.setObjectName("muted")
-        lay.addWidget(self.hint)
+        pages = [(self.mods, _tr('Mods'), "puzzle")] if inst.loader != "vanilla" else []
+        pages += [(self.worlds, _tr('Worlds'), "globe"), (self.res, _tr('Resource packs'), "palette"), (self.shaders, _tr('Shader packs'), "sparkles"), (self.shots, _tr('Screenshots'), "image"), (self.diary, _tr('Diary'), "book-open"),
+                  (self.notes, _tr('Notes'), "notebook-pen"), (self.logtab, _tr('Log'), "scroll-text"), (self.set, _tr('Settings'), "settings")]
+        for w, text, _icon in pages:
+            self.tabs.addTab(w, text)
+        self.nav = side_nav(self.tabs, [p[2] for p in pages])
+        body = QHBoxLayout()
+        body.addWidget(self.nav)
+        body.addWidget(self.tabs, 1)
+        lay.addLayout(body, 1)
+        dress_buttons(self)
         if start_tab:
             self.go(start_tab)
 
@@ -775,7 +817,7 @@ class InstanceWindow(QDialog):
         for f in unknown:
             msgs.append(_tr("Don't know what “{}” is, so I did not copy it. Use the Add files… button of the right tab.").format(Path(f).name))
         if msgs:
-            QMessageBox.information(self, "MineBox", "\n".join(msgs))
+            QMessageBox.information(self, "Igor's Box", "\n".join(msgs))
 
     def closeEvent(self, e):
         self.notes.commit()

@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QHeade
 
 from .i18n import _tr
 from . import desper, theme
+from .ui_look import EmptyHint, dress_buttons, more, popup, tab_icons
 from .ui import run_async
 
 COLS = ("Name", "PID", "CPU", "Memory", "Threads", "Kind", "User", "State")
@@ -54,7 +55,7 @@ class DesperPage(QWidget):
         self.logo.setPixmap(eye_pixmap(36, theme.ACCENTS["red"]))
         title = QLabel(_tr('Desper'))
         title.setObjectName("title")
-        sub = QLabel(_tr('Task manager that wakes your PC up.'))
+        sub = QLabel(_tr('See what is slowing this PC down, and close it.'))
         sub.setObjectName("muted")
         head = QHBoxLayout()
         head.addWidget(self.logo)
@@ -78,11 +79,12 @@ class DesperPage(QWidget):
         bars = QHBoxLayout()
         bars.addWidget(self.cpu_bar)
         bars.addWidget(self.mem_bar)
-        bars.addStretch(1)
+        bars.addWidget(self.sys_info, 1)
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(self.build_procs_tab(), _tr('Processes'))
-        self.tabs.addTab(self.build_awaken_tab(), _tr('Awaken'))
+        self.tabs.addTab(self.build_procs_tab(), _tr('Open programs'))
+        self.tabs.addTab(self.build_awaken_tab(), _tr('Make the PC lighter'))
+        tab_icons(self.tabs, "list", "sparkles")
         self.tabs.currentChanged.connect(self.tab_changed)
 
         self.note = QLabel("")
@@ -92,10 +94,10 @@ class DesperPage(QWidget):
         lay.setContentsMargins(18, 14, 18, 14)
         lay.addLayout(head)
         lay.addLayout(bars)
-        lay.addWidget(self.sys_info)
         lay.addWidget(self.tabs, 1)
         lay.addWidget(self.note)
 
+        dress_buttons(self)
         self.timer = QTimer(self)
         self.timer.setInterval(2000)
         self.timer.timeout.connect(self.refresh_data)
@@ -118,23 +120,22 @@ class DesperPage(QWidget):
         self.paused = QCheckBox(_tr('Pause updates'))
         top = QHBoxLayout()
         top.addWidget(self.search, 1)
-        top.addWidget(self.only_mine)
-        top.addWidget(self.paused)
         self.sort_btns = {}
-        sortbar = QHBoxLayout()
-        sortbar.addWidget(QLabel(_tr('Sort by:')))
+        top.addWidget(QLabel(_tr('Sort by:')))
         for key, label in SORTS:
             b = QPushButton(_tr(label))
             b.setCheckable(True)
             b.setChecked(key == self.sort_key)
             b.clicked.connect(lambda _=False, k=key: self.set_sort(k))
             self.sort_btns[key] = b
-            sortbar.addWidget(b)
+            if key in ("cpu", "ram"):  # the headers of the table sort by the others
+                top.addWidget(b)
+            else:
+                b.setParent(w)
+                b.hide()
         b_top = QPushButton(_tr('Go to top'))
         b_top.setToolTip(_tr('Ctrl+Home'))
         b_top.clicked.connect(self.go_top)
-        sortbar.addStretch(1)
-        sortbar.addWidget(b_top)
         self.table = QTableWidget(0, len(COLS))
         self.table.setHorizontalHeaderLabels([_tr(c) for c in COLS])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -160,13 +161,14 @@ class DesperPage(QWidget):
         self.b_copy = QPushButton(_tr('Copy command'))
         self.b_copy.clicked.connect(self.copy_cmd)
         bar = QHBoxLayout()
-        for b in (self.b_end, self.b_force, self.b_pause, self.b_resume, self.b_copy):
-            bar.addWidget(b)
+        bar.addWidget(self.b_end)
+        bar.addWidget(self.only_mine)
+        bar.addWidget(self.paused)
         bar.addStretch(1)
+        bar.addWidget(more(self.b_force, self.b_pause, self.b_resume, None, self.b_copy, b_top))
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 8, 0, 0)
         lay.addLayout(top)
-        lay.addLayout(sortbar)
         lay.addWidget(self.table, 1)
         lay.addLayout(bar)
         self.update_buttons()
@@ -196,6 +198,7 @@ class DesperPage(QWidget):
             bar.addWidget(b)
         bar.addStretch(1)
         bar.addWidget(b_scan)
+        EmptyHint(self.sugg_list, "circle-check", _tr("Nothing to close"), _tr("No program of yours is wasting memory or CPU now."))
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 8, 0, 0)
         lay.addWidget(info)
@@ -249,7 +252,9 @@ class DesperPage(QWidget):
             parts.append(_tr("Hottest sensor {:.0f} °C").format(s.temp))
         parts.append(_tr("{} processes").format(s.procs))
         parts.append(_tr("Up {}").format(desper.fmt_uptime(s.uptime)))
-        self.sys_info.setText(" · ".join(parts))
+        self.sys_info.setText(" · ".join(parts[:1] + parts[-2:]))
+        for x in (self.sys_info, self.cpu_bar, self.mem_bar):
+            x.setToolTip("\n".join(parts))
 
     # ----- table -----
     def set_sort(self, key):
@@ -327,7 +332,7 @@ class DesperPage(QWidget):
         pm.addAction(_tr('High'), lambda: self.priority_selected("high"))
         m.addSeparator()
         m.addAction(_tr('Copy command'), self.copy_cmd)
-        m.exec(self.table.viewport().mapToGlobal(pos))
+        popup(m, self.table.viewport().mapToGlobal(pos))
 
     def copy_cmd(self):
         sel = self.selected()

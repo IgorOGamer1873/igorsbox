@@ -13,6 +13,7 @@ from .i18n import _tr
 from . import apps, paths, xembed
 from .ui import EscDialog, err_text, run_async
 from .ui_shell import scrolled
+from .ui_look import EmptyHint, dress_buttons, head, more, popup, tab_icons
 from .ui_games import GamesPage, letter_icon
 
 MAX_LOG = 400_000
@@ -50,15 +51,12 @@ class AppsPage(QWidget):
         self.tabs.addTab(scrolled(self.build_install_tab()), _tr('Install'))
         self.tabs.addTab(self.build_running_tab(), _tr('Running'))
         self.tabs.currentChanged.connect(self.tab_changed)
-        title = QLabel(_tr('Apps'))
-        title.setObjectName("title")
-        sub = QLabel(_tr("Open any program on this PC, run it inside Igor's Box, or install new ones."))
-        sub.setObjectName("muted")
+        tab_icons(self.tabs, "layout-grid", "gamepad-2", "download", "play")
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(18, 14, 18, 14)
-        lay.addWidget(title)
-        lay.addWidget(sub)
+        lay.setContentsMargins(18, 14, 18, 12)
+        lay.addWidget(head("layout-grid", _tr("Apps and games"), _tr("Open any program on this PC, run it inside Igor's Box, or install new ones.")))
         lay.addWidget(self.tabs, 1)
+        dress_buttons(self)
         self.setAcceptDrops(True)
 
     # ----- apps tab -----
@@ -107,23 +105,17 @@ class AppsPage(QWidget):
         self.b_opts.clicked.connect(self.edit_options)
         self.b_uninstall = QPushButton(_tr('Uninstall…'))
         self.b_uninstall.clicked.connect(self.uninstall_app)
-        manage = QHBoxLayout()
-        for b in (self.b_fav, self.b_hide, self.b_details, self.b_opts, self.b_uninstall):
-            manage.addWidget(b)
-        manage.addStretch(1)
         bar = QHBoxLayout()
         bar.addWidget(self.b_open)
         bar.addWidget(self.b_embed)
-        bar.addWidget(self.b_inapp)
-        bar.addStretch(1)
-        bar.addWidget(b_refresh)
+        bar.addWidget(self.status, 1)
+        bar.addWidget(more(self.b_fav, self.b_hide, self.b_details, self.b_opts, None, self.b_inapp, b_refresh, None, self.b_uninstall))
+        EmptyHint(self.list, "layout-grid", _tr("No program found"), _tr("Try another word or another filter."))
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 8, 0, 0)
         lay.addLayout(top)
         lay.addWidget(self.list, 1)
-        lay.addWidget(self.status)
         lay.addLayout(bar)
-        lay.addLayout(manage)
         self.update_buttons()
         return w
 
@@ -226,7 +218,7 @@ class AppsPage(QWidget):
         m.addAction(_tr('Launch options…'), self.edit_options)
         m.addSeparator()
         m.addAction(_tr('Uninstall…'), self.uninstall_app)
-        m.exec(self.list.viewport().mapToGlobal(pos))
+        popup(m, self.list.viewport().mapToGlobal(pos))
 
     def keep_selection(self, app_id):
         for i, a in enumerate(self.rows):
@@ -372,6 +364,7 @@ class AppsPage(QWidget):
     def build_running_tab(self):
         w = QWidget()
         self.run_list = QListWidget()
+        EmptyHint(self.run_list, "play", _tr("Nothing running"))
         self.run_list.setMaximumWidth(260)
         self.run_list.currentRowChanged.connect(self.show_run_log)
         self.run_log = QPlainTextEdit()
@@ -592,6 +585,7 @@ class AppsPage(QWidget):
         self.b_gear.clicked.connect(self.open_gearlever)
         self.b_gear.setEnabled(False)
         self.ai_list = QListWidget()
+        EmptyHint(self.ai_list, "package", _tr("No AppImage installed"))
         self.ai_list.setMaximumHeight(110)
         self.b_ai_remove = QPushButton(_tr('Remove selected'))
         self.b_ai_remove.clicked.connect(self.remove_appimage)
@@ -616,7 +610,7 @@ class AppsPage(QWidget):
         fp_note.setWordWrap(True)
         l2 = QVBoxLayout(gb_fp)
         l2.addWidget(fp_note)
-        l2.addWidget(self.b_fp)
+        l2.addWidget(self.b_fp, 0, Qt.AlignLeft)
         # exe
         gb_exe = QGroupBox(_tr('Windows programs (.exe)'))
         self.exe_show = QCheckBox(_tr("Show its output in Igor's Box"))
@@ -628,7 +622,7 @@ class AppsPage(QWidget):
         l3 = QVBoxLayout(gb_exe)
         l3.addWidget(exe_note)
         l3.addWidget(self.exe_show)
-        l3.addWidget(b_exe)
+        l3.addWidget(b_exe, 0, Qt.AlignLeft)
         drop = QLabel(_tr("You can also drag a file here."))
         drop.setObjectName("muted")
         self.out = QPlainTextEdit()

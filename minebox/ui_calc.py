@@ -4,6 +4,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit, QSlider,
                                QSpinBox, QSplitter, QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
 
+from .ui_look import dress_buttons, head, tab_icons
 from .i18n import _tr
 from . import calc
 
@@ -367,4 +368,8 @@ class CalcPage(QWidget):
         self.nether, self.anvil, self.xp, self.shape, self.stack = NetherTab(), AnvilTab(), XpTab(), ShapeTab(), StackTab()
         for w, t in ((self.nether, _tr("Nether")), (self.anvil, _tr("Anvil order")), (self.xp, _tr("Experience")), (self.shape, _tr("Circles and spheres")), (self.stack, _tr("Stacks and chests"))):
             self.tabs.addTab(w, t)
-        lay.addWidget(self.tabs)
+        tab_icons(self.tabs, "door-open", "hammer", "star", "circle", "box")
+        lay.setContentsMargins(18, 14, 18, 12)
+        lay.addWidget(head("calculator", _tr("Calculators"), _tr("The maths of Minecraft, done while you type.")))
+        lay.addWidget(self.tabs, 1)
+        dress_buttons(self)
