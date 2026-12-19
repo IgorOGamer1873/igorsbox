@@ -32,8 +32,8 @@ FILES = {  # (system, cpu) -> (file of the release, sha256); only this version w
 KINDS = {
     "minecraft-java": (_tr("Minecraft Java"), {"type": "tunnel-type", "details": "minecraft-java"}, 25565),
     "minecraft-bedrock": (_tr("Minecraft Bedrock (Geyser)"), {"type": "tunnel-type", "details": "minecraft-bedrock"}, 19132),
-    "udp": (_tr("Other, UDP (for example Simple Voice Chat)"), {"type": "custom-udp", "details": 1}, 24454),
-    "tcp": (_tr("Other, TCP"), {"type": "custom-tcp", "details": 1}, 8080),
+    "udp": (_tr("Other, UDP (for example Simple Voice Chat)"), {"type": "raw-ports", "details": {"port_type": "udp", "port_count": 1, "software_description": "Minecraft mod"}}, 24454),
+    "tcp": (_tr("Other, TCP (needs playit Premium)"), {"type": "raw-ports", "details": {"port_type": "tcp", "port_count": 1, "software_description": "Minecraft mod"}}, 8080),
 }
 ERRORS = {
     "RequiresVerifiedAccount": _tr("playit.gg asks for an account with a confirmed e-mail to do this."),
@@ -163,8 +163,9 @@ def clean_name(name):
 def create(name, port, kind="minecraft-java", agent=None):
     """New public address for a port of this computer. Returns its id; the address shows up in rundata() a moment later."""
     agent = agent or rundata()["agent_id"]
-    return call("/v1/tunnels/create", {"ports": KINDS[kind][1], "origin": {"type": "agent", "data": {"agent_id": agent, "config": _config(port)}},
-                                       "enabled": True, "alloc": None, "name": clean_name(name), "firewall_id": None}, secret())["id"]
+    # this is the body of playit's Minecraft plugin; the one in the source of their agent ("ports", "alloc") is old and refused
+    return call("/v1/tunnels/create", {"name": clean_name(name), "protocol": KINDS[kind][1], "origin": {"type": "agent", "data": {"agent_id": agent, "config": _config(port)}},
+                                       "endpoint": {"type": "region", "details": {"region": "global", "port": None}}, "enabled": True, "firewall_id": None}, secret())["id"]
 
 
 def set_port(tunnel, port):

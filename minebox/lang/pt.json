@@ -2178,7 +2178,6 @@
  "Minecraft Java": "Minecraft Java",
  "Minecraft Bedrock (Geyser)": "Minecraft Bedrock (Geyser)",
  "Other, UDP (for example Simple Voice Chat)": "Outro, UDP (por exemplo, Simple Voice Chat)",
- "Other, TCP": "Outro, TCP",
  "playit.gg sent a key in a format Igor's Box does not know.": "O playit.gg enviou uma chave num formato que o Igor's Box não conhece.",
  "playit.gg asked to slow down. Wait a minute and try again.": "O playit.gg pediu para ir mais devagar. Espere um minuto e tente de novo.",
  "Could not reach playit.gg. Check your internet connection.": "Não deu para falar com o playit.gg. Confira a sua internet.",
@@ -2388,5 +2387,6 @@
  "The list of versions is still loading. Try again in a moment.": "A lista de versões ainda está carregando. Tente de novo daqui a pouco.",
  "Continue": "Continuar",
  " · full command checker": " · verificador de comandos completo",
- "Suggestions: {}{}": "Sugestões: {}{}"
+ "Suggestions: {}{}": "Sugestões: {}{}",
+ "Other, TCP (needs playit Premium)": "Outro, TCP (precisa do playit Premium)"
 }

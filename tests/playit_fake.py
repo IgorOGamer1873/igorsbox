@@ -37,9 +37,14 @@ class Site:
                 else: ready.append({k: v for k, v in t.items() if k != "wait"})
             return good({"agent_id": self.agent, "tunnels": ready, "pending": pend, "notices": [], "permissions": {"is_self_managed": True, "has_premium": False, "account_status": "verified"}})
         if path == "/v1/tunnels/create":
-            assert b["origin"]["data"]["agent_id"] == self.agent and b["name"].isascii() and set(b) == {"ports", "origin", "enabled", "alloc", "name", "firewall_id"}
-            i = str(uuid.uuid4()); n = len(self.tunnels) + 1; kind = b["ports"]["details"] if b["ports"]["type"] == "tunnel-type" else None
-            self.tunnels[i] = {"id": i, "internal_id": n, "name": b["name"], "display_address": f"mundo-{n}.gl.joinmc.link", "port_type": "udp" if b["ports"]["type"] == "custom-udp" else "tcp", "port_count": 1,
+            # the real site answers like this to a body it does not know (seen on 2026-12-19)
+            if set(b) != {"name", "protocol", "origin", "endpoint", "enabled", "firewall_id"} or b["protocol"]["type"] not in ("tunnel-type", "raw-ports") or b["endpoint"]["type"] != "region":
+                return 400, {"status": "error", "data": {"type": "validation", "message": "failed to parse body"}}
+            raw = b["protocol"]["details"] if b["protocol"]["type"] == "raw-ports" else {}
+            if raw.get("port_type") == "tcp": return bad("RequiresPlayitPremium")
+            assert b["origin"]["data"]["agent_id"] == self.agent and b["name"].isascii() and (not raw or set(raw) == {"port_type", "port_count", "software_description"})
+            i = str(uuid.uuid4()); n = len(self.tunnels) + 1; kind = None if raw else b["protocol"]["details"]
+            self.tunnels[i] = {"id": i, "internal_id": n, "name": b["name"], "display_address": f"mundo-{n}.gl.joinmc.link", "port_type": "udp" if raw or kind == "minecraft-bedrock" else "tcp", "port_count": 1,
                                "tunnel_type": kind, "tunnel_type_display": kind or "custom", "agent_config": b["origin"]["data"]["config"], "disabled_reason": None, "wait": self.slow}
             return good({"id": i})
         if path == "/v1/tunnels/config": self.tunnels[b["tunnel_id"]]["agent_config"] = b["new_config"]; return good(None)
