@@ -45,7 +45,210 @@ them on this computer. Datapacks from the Datapack Editor can be installed strai
 /reload when it is running). Servers live in `~/.local/share/igorsbox/servers`. For players outside your network, the *playit*
 tab gives the server a public address (see 3.0.0).
 
-## New in 1.5
+## Not done yet
+Go-to-definition/hover docs in the editor, UPnP/tunnels, AppImage/.exe.
+
+## Updates
+Newest first. Click to open.
+
+<details>
+<summary><b>3.X.X</b></summary>
+
+<details>
+<summary><b>3.0.0</b></summary>
+
+- **New interface:** a Home that shows the first steps and then what you were playing, a side menu in groups, one family of icons, screens that explain what to do when they are empty, and short forms with the rest under *More options*.
+- **Search everything with `Ctrl+K`:** pages, instances, worlds, servers, calculators and settings.
+- **Launcher:** click an instance to see its panel with Play, Mods, Worlds, Screenshots and more. A frozen game can be closed there.
+- **Every window redone:** each one says what it is for, buttons have icons, rare actions moved to a *More* menu, and empty lists tell what to do. Instances and servers have a side menu, server settings are grouped, and the mod search shows the picture of each mod.
+- **Games has its own page** in the side menu, under Launcher (it was a tab of Apps).
+- The program folder is now called `igorsbox` everywhere; servers made before are converted on the first start.
+- **playit.gg in the Server Manager:** connect once in the browser, and each server you share gets an address that works on the internet. It turns on and off with the server. The *playit* tab shows the address, connections, traffic, log and all addresses of the PC.
+  Igor's Box downloads the official playit program (checked by sha256) the first time. playit.gg is a service of another company, with its own [terms](https://playit.gg/terms); Igor's Box is not affiliated with it.
+- Icons by [Lucide](https://lucide.dev) (ISC licence, in `igorsbox/assets/icons/LICENSE`).
+
+</details>
+
+</details>
+
+<details>
+<summary><b>2.X.X</b></summary>
+
+<details>
+<summary><b>2.8.0</b></summary>
+
+- **Resource Pack Editor** (under Datapack Editor): change textures (with a small pixel editor), sounds and texts, give items a second look with their own `/give` command, check for mistakes,
+  install into an instance or export a `.zip`. The original files come from your own copy of Minecraft. Sounds that are not `.ogg` need `ffmpeg`.
+- **Calculators**: Nether coordinates, cheapest anvil order, experience, circles and spheres layer by layer, stacks and chests.
+- **Datapack history** (Tools, `Ctrl+Alt+H`): save versions by hand, or turn on automatic ones; see what changed and go back. **Datapack map** (`Ctrl+Alt+M`): who calls whom, unused and missing functions.
+- **Mod profiles** that you create, and **Find the guilty mod**, which tests half of the mods at a time. Do not open an important world during that search.
+- **Cleanup** (Launcher): shows what takes space and deletes only what you tick.
+- **Mod updates** also check CurseForge when there is a key in Settings. Fixed: an update with the same file name as the old one was not installed.
+
+</details>
+
+<details>
+<summary><b>2.7.1</b></summary>
+
+- CurseForge: the window now says whether the key is missing, refused, or right but not accepted by CurseForge's search yet (that can happen with a new key). Before, it asked for a key even when there was one.
+- CurseForge: search for a number to find a project by its **Project ID** (shown on the mod's page). It works even while the search is closed.
+
+</details>
+
+<details>
+<summary><b>2.7.0</b></summary>
+
+- **More versions:** NeoForge for Minecraft 1.20.1 (it also runs Forge 1.20.1 mods), and **Legacy Fabric** for 1.3 to 1.13, in instances and servers.
+- **CurseForge** next to Modrinth in the download window: mods, resource packs and shaders, with the required mods. It needs your own free API key
+  ([console.curseforge.com](https://console.curseforge.com/)) in Settings → Advanced; CurseForge forbids sharing keys. When an author only allows downloading on the site, Igor's Box opens the page instead.
+- **Fixed: old Forge.** Forge 1.6 to 1.12.2 could not be installed at all. Forge up to 1.5.2 is no longer offered (no installer, or it ignores the instance folder).
+- **Fixed: Forge servers up to 1.16.5 were started as plain Minecraft, without loading the mods.** Servers you already have are repaired the next time you start them: make a backup of the world first.
+
+</details>
+
+<details>
+<summary><b>2.6.1</b></summary>
+
+- **Change the version of an instance:** right-click it → *Change version…* (also in its Settings tab). Pick any Minecraft version and loader; it shows which mods
+  will be updated, which already work and which do not exist for it, then asks whether to change **with or without a backup**. If something fails the instance stays as it was.
+- *Go back to a previous version…* restores a backup (version, worlds, mods, settings); what is there now is saved first. Backups are in the instance's `version-backups` folder.
+- **More shortcuts in the Datapack Editor:** Ctrl+P open a file by name, F12 go to the function/loot table/recipe under the cursor, F8 / Shift+F8 next/previous problem,
+  Ctrl+Shift+T reopen a closed tab, Alt+1…5 create recipe/loot table/advancement/item/boss, Ctrl+Shift+D new datapack, Ctrl+Shift+R show folder, Ctrl++ / Ctrl+- / Ctrl+0 text size. F1 lists all.
+- Fixed: Ctrl+S, Ctrl+N, F5, F6 and Ctrl+Shift+I did nothing while typing in the Datapack Editor, and Ctrl+N, F5 and Shift+F5 did nothing in the server list.
+- Fixed: the Delete key in the file list did nothing in Portuguese; shortcuts stopped working after closing a tab with Ctrl+W.
+
+</details>
+
+<details>
+<summary><b>2.6.0</b></summary>
+
+- **The Datapack Editor's checker reads inside the arguments now:** selectors, item components, block states, NBT, text
+  components, particles, ranges, coordinates and macro lines, with the rules of the datapack's own version. It also says what
+  Minecraft ignores in silence (like `clickEvent` since 1.21.5). Recipes, advancements, loot tables, predicates, item modifiers
+  and tags are checked while you type. Messages are translated.
+- **Colour tool** (Tools → Colours, Ctrl+Alt+C): HEX for `color:`, the number for leather armour (`dyed_color`), a ready `give`
+  command, survival dye mixing and gradient text. With the cursor on a colour, Insert replaces it.
+- Fixes: packs with more than 800 functions showed existing functions as missing; the tellraw generator wrote click/hover events
+  that 1.21.5+ ignores, and now takes HEX colours; “kill a mob” advancements created for 26.2 did not load; problems in multi-line commands are shown on the right line.
+
+</details>
+
+<details>
+<summary><b>2.5.1</b></summary>
+
+The New Folder button is back on the Datapack Editor toolbar (2.5.0 had moved it into the Tools menu).
+
+</details>
+
+<details>
+<summary><b>2.5.0</b></summary>
+
+- **New version notice.** At startup the app asks GitHub for the newest release and offers to update (checksum verified; nothing is installed without asking; can be turned off in Settings → Network and privacy). pacman installs get the command to run.
+- **Crash explainer.** When the game closes with an error, the app says in plain words what probably happened (missing or wrong mod, wrong Java, memory, video driver…). "Explain this log" does the same for old logs.
+- **World backups** (off by default): before each launch, changed worlds are copied and only the last N are kept. Settings → Backups; restore in instance → Worlds → Backups. The replaced world is kept aside.
+- **Datapack Editor → Create:** forms for recipes, loot tables, advancements, items and bosses (items and bosses need 1.20.5+).
+- **Datapack Editor → Test (F6):** runs the datapack in a temporary vanilla server on this computer and shows what Minecraft complained about. Needs your agreement to the Minecraft EULA. No player joins, so player-only parts are not exercised.
+- **Server → Modpack:** export a `.mrpack` for friends (server-only mods left out, config only if you ask) or create a server from a `.mrpack` (no Quilt).
+- **Server → Version:** change the Minecraft version with a full backup, mod check and automatic rollback; "Go back to a previous version" undoes it later. Backups in `version-backups/` are never deleted by the app.
+- **Diary** (instances and servers): play time, deaths, blocks, advancements and play sessions. **Gallery:** screenshots of every instance, by world and date.
+- Fixes: the command checker rejected every command after `execute … run`, did not understand the 26.4 command data, and new datapacks for format 82+ now use `min_format`/`max_format`.
+
+</details>
+
+<details>
+<summary><b>2.4.0</b></summary>
+
+Skins window: 3D preview (drag to rotate, scroll to zoom, double-click to reset, Spin and Walk options). Drawn in software with QPainter, so it needs no OpenGL. Supports classic/slim arms, 64x32 skins and the overlay layers (hat, jacket, sleeves, pants).
+
+</details>
+
+<details>
+<summary><b>2.3.3</b></summary>
+
+Fixes Forge/NeoForge instances that crashed at start with `Module minecraft contains package com.mojang.blaze3d.platform` (the vanilla client jar was loaded as a second module). Java choice: each game now gets exactly the Java it asks for (17 for 1.20.1) and Igor's Box downloads it when missing, instead of using any newer Java it finds (Forge 1.20.1 on Java 25 is not safe).
+
+</details>
+
+<details>
+<summary><b>2.3.2</b></summary>
+
+Apps tab: favorites, hide/unhide, details, launch options (extra arguments and environment variables per app) and Uninstall. Flatpak and Igor's Box AppImages are removed for real (after confirmation); your own menu entries only lose the entry; system packages only show the command to run, nothing is removed for you; on Windows it opens Settings → Apps.
+
+</details>
+
+<details>
+<summary><b>2.3.1</b></summary>
+
+Apps can now run **inside** Igor's Box (their window is placed in the Running tab). Needs X11 or XWayland: Settings → Window → X11 mode on Wayland (or the app offers to turn it on). `Run command with output` keeps the old behaviour. Windows: not available yet.
+
+</details>
+
+<details>
+<summary><b>2.3.0</b></summary>
+
+Apps tab (replaces the Games entry; Games is inside it): open any program, run it inside Igor's Box with its output, install AppImage / Flatpak / .exe. Optional: `fuse2` (AppImages), `flatpak`, `wine` or `umu-launcher`.
+
+</details>
+
+<details>
+<summary><b>2.1.0</b></summary>
+
+English and Portuguese (Brasil) for the whole app (Settings → Language, applied after restart; first run follows the system language). New Home tagline.
+
+</details>
+
+<details>
+<summary><b>2.0.0</b></summary>
+
+- **New name and logo, red accent.** People who had the old green accent get red once; other accents stay.
+- **Games tab.** Lists your installed Steam games (read from Steam's own files, opened through Steam; no login, no downloads) and lets you add local games. Local Windows programs on Linux run through umu-launcher (Proton) or Wine if installed (experimental, only the command is built). Play time is tracked for local games.
+- Not tested for real: Steam/Proton/Wine launching, Windows scripts, makepkg, the real network.
+
+</details>
+
+</details>
+
+<details>
+<summary><b>1.X.X</b></summary>
+
+<details>
+<summary><b>1.9.0: Horizon manager</b></summary>
+
+Versions → **Horizon…** detects an already installed Horizon launcher (saved path, PATH, usual folders) or downloads the official one, lists installed builds and instances (the launcher's own output), installs/removes builds and creates instances through its commands. "Remove launcher from Igor's Box" deletes only the launcher Igor's Box downloaded; an existing install is never deleted. Horizon's own data (builds, worlds) stays unless you remove builds first. Untested against the real Horizon.
+
+</details>
+
+<details>
+<summary><b>1.8.0: Horizon launcher download</b></summary>
+
+Ready-made versions can download the **official Horizon launcher** from GitHub (checked against the release's `SHA256SUMS`) into Igor's Box's own folder, install a game build with `horizon-launcher install latest`, and start it with `horizon-launcher play`. It also sets documented launcher settings (prune old versions, keep 2, minimize while playing). Igor's Box never downloads Horizon game builds itself and does not touch Horizon's signing/account checks. Horizon still needs your own Minecraft 26.3 copy and Microsoft account (set up once in Horizon's window). Linux x86-64 / Windows x64 only. The Ed25519 signature on `SHA256SUMS` is not verified by Igor's Box. Untested against the real Horizon.
+
+</details>
+
+<details>
+<summary><b>1.7: Transfer</b></summary>
+
+Toolbar > **Transfer** copies worlds, mods/plugins, resource packs, shaders and settings (options.txt, servers.dat) between any instance and
+any server, both directions. It only copies: the source is never changed. Before a world goes to another version it compares versions and
+warns when the world is newer than the destination (older versions can refuse or corrupt it). Sending a world to a server keeps the server's
+old world next to it. Server (Paper) worlds bring their Nether/End folders along when they go to an instance. The destination server must be stopped.
+
+</details>
+
+<details>
+<summary><b>1.6: Ready-made versions (Minecraft 26.3 only for now)</b></summary>
+
+Toolbar > **Versions** creates ready-made instances. The first preset is *Fabric + Rust boost*: Fabric 26.3 plus Fabric API, Sodium, Lithium,
+FerriteCore, Ferrite (native Rust for tick math) and Oxidizium (native Rust replacement of the vanilla math class), all fetched live from Modrinth. A part that has no
+build for 26.3 is skipped and reported. Oxidizium adds its required JVM flags to the instance automatically.
+The Horizon launcher (a separate Minecraft rewrite in Rust, 26.3 only, own .hmod mods, no Fabric) can be started from that window,
+but Igor's Box cannot control it. mcRust is not installed automatically (restrictive licence, no Modrinth page, version 0.1.0).
+
+</details>
+
+<details>
+<summary><b>1.5</b></summary>
+
 - **Instance window** (select an instance and press *Manage*, or right-click > Manage…): tabs for Mods, Resource packs,
   Shader packs, Worlds, Screenshots, Log, Notes and Settings. Drag mods, packs, shaders or world .zip files onto the window (or use
   *Add files…*), enable/disable with the checkbox, remove, check Modrinth for mod updates, play a world directly.
@@ -59,115 +262,9 @@ tab gives the server a public address (see 3.0.0).
   commands), mods/plugins tab with Modrinth, import an existing server folder, memory use in the status line.
 - Home screen shows your recent worlds: double-click one to launch straight into it.
 
-## Ready-made versions (1.6, Minecraft 26.3 only for now)
-Toolbar > **Versions** creates ready-made instances. The first preset is *Fabric + Rust boost*: Fabric 26.3 plus Fabric API, Sodium, Lithium,
-FerriteCore, Ferrite (native Rust for tick math) and Oxidizium (native Rust replacement of the vanilla math class), all fetched live from Modrinth. A part that has no
-build for 26.3 is skipped and reported. Oxidizium adds its required JVM flags to the instance automatically.
-The Horizon launcher (a separate Minecraft rewrite in Rust, 26.3 only, own .hmod mods, no Fabric) can be started from that window,
-but Igor's Box cannot control it. mcRust is not installed automatically (restrictive licence, no Modrinth page, version 0.1.0).
+</details>
 
-## Transfer (1.7)
-Toolbar > **Transfer** copies worlds, mods/plugins, resource packs, shaders and settings (options.txt, servers.dat) between any instance and
-any server, both directions. It only copies: the source is never changed. Before a world goes to another version it compares versions and
-warns when the world is newer than the destination (older versions can refuse or corrupt it). Sending a world to a server keeps the server's
-old world next to it. Server (Paper) worlds bring their Nether/End folders along when they go to an instance. The destination server must be stopped.
-
-## Not done yet
-Go-to-definition/hover docs in the editor, UPnP/tunnels, AppImage/.exe.
-
-## Horizon launcher download (1.8.0)
-Ready-made versions can download the **official Horizon launcher** from GitHub (checked against the release's `SHA256SUMS`) into Igor's Box's own folder, install a game build with `horizon-launcher install latest`, and start it with `horizon-launcher play`. It also sets documented launcher settings (prune old versions, keep 2, minimize while playing). Igor's Box never downloads Horizon game builds itself and does not touch Horizon's signing/account checks. Horizon still needs your own Minecraft 26.3 copy and Microsoft account (set up once in Horizon's window). Linux x86-64 / Windows x64 only. The Ed25519 signature on `SHA256SUMS` is not verified by Igor's Box. Untested against the real Horizon.
-
-## Horizon manager (1.9.0)
-Versions → **Horizon…** detects an already installed Horizon launcher (saved path, PATH, usual folders) or downloads the official one, lists installed builds and instances (the launcher's own output), installs/removes builds and creates instances through its commands. "Remove launcher from Igor's Box" deletes only the launcher Igor's Box downloaded; an existing install is never deleted. Horizon's own data (builds, worlds) stays unless you remove builds first. Untested against the real Horizon.
-
-
-## Igor's Box (2.0.0)
-- **New name and logo, red accent.** People who had the old green accent get red once; other accents stay.
-- **Games tab.** Lists your installed Steam games (read from Steam's own files, opened through Steam; no login, no downloads) and lets you add local games. Local Windows programs on Linux run through umu-launcher (Proton) or Wine if installed (experimental, only the command is built). Play time is tracked for local games.
-- Not tested for real: Steam/Proton/Wine launching, Windows scripts, makepkg, the real network.
-
-## 2.1.0
-English and Portuguese (Brasil) for the whole app (Settings → Language, applied after restart; first run follows the system language). New Home tagline.
-
-## 2.3.0
-Apps tab (replaces the Games entry; Games is inside it): open any program, run it inside Igor's Box with its output, install AppImage / Flatpak / .exe. Optional: `fuse2` (AppImages), `flatpak`, `wine` or `umu-launcher`.
-
-## 2.3.1
-Apps can now run **inside** Igor's Box (their window is placed in the Running tab). Needs X11 or XWayland: Settings → Window → X11 mode on Wayland (or the app offers to turn it on). `Run command with output` keeps the old behaviour. Windows: not available yet.
-
-## 2.3.2
-Apps tab: favorites, hide/unhide, details, launch options (extra arguments and environment variables per app) and Uninstall. Flatpak and Igor's Box AppImages are removed for real (after confirmation); your own menu entries only lose the entry; system packages only show the command to run, nothing is removed for you; on Windows it opens Settings → Apps.
-
-## 2.3.3
-Fixes Forge/NeoForge instances that crashed at start with `Module minecraft contains package com.mojang.blaze3d.platform` (the vanilla client jar was loaded as a second module). Java choice: each game now gets exactly the Java it asks for (17 for 1.20.1) and Igor's Box downloads it when missing, instead of using any newer Java it finds (Forge 1.20.1 on Java 25 is not safe).
-
-## 2.4.0
-Skins window: 3D preview (drag to rotate, scroll to zoom, double-click to reset, Spin and Walk options). Drawn in software with QPainter, so it needs no OpenGL. Supports classic/slim arms, 64x32 skins and the overlay layers (hat, jacket, sleeves, pants).
-
-## 2.5.0
-- **New version notice.** At startup the app asks GitHub for the newest release and offers to update (checksum verified; nothing is installed without asking; can be turned off in Settings → Network and privacy). pacman installs get the command to run.
-- **Crash explainer.** When the game closes with an error, the app says in plain words what probably happened (missing or wrong mod, wrong Java, memory, video driver…). "Explain this log" does the same for old logs.
-- **World backups** (off by default): before each launch, changed worlds are copied and only the last N are kept. Settings → Backups; restore in instance → Worlds → Backups. The replaced world is kept aside.
-- **Datapack Editor → Create:** forms for recipes, loot tables, advancements, items and bosses (items and bosses need 1.20.5+).
-- **Datapack Editor → Test (F6):** runs the datapack in a temporary vanilla server on this computer and shows what Minecraft complained about. Needs your agreement to the Minecraft EULA. No player joins, so player-only parts are not exercised.
-- **Server → Modpack:** export a `.mrpack` for friends (server-only mods left out, config only if you ask) or create a server from a `.mrpack` (no Quilt).
-- **Server → Version:** change the Minecraft version with a full backup, mod check and automatic rollback; "Go back to a previous version" undoes it later. Backups in `version-backups/` are never deleted by the app.
-- **Diary** (instances and servers): play time, deaths, blocks, advancements and play sessions. **Gallery:** screenshots of every instance, by world and date.
-- Fixes: the command checker rejected every command after `execute … run`, did not understand the 26.4 command data, and new datapacks for format 82+ now use `min_format`/`max_format`.
-
-## 2.5.1
-The New Folder button is back on the Datapack Editor toolbar (2.5.0 had moved it into the Tools menu).
+</details>
 
 ## License
 GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang or Microsoft.
-
-## 2.6.0
-- **The Datapack Editor's checker reads inside the arguments now:** selectors, item components, block states, NBT, text
-  components, particles, ranges, coordinates and macro lines, with the rules of the datapack's own version. It also says what
-  Minecraft ignores in silence (like `clickEvent` since 1.21.5). Recipes, advancements, loot tables, predicates, item modifiers
-  and tags are checked while you type. Messages are translated.
-- **Colour tool** (Tools → Colours, Ctrl+Alt+C): HEX for `color:`, the number for leather armour (`dyed_color`), a ready `give`
-  command, survival dye mixing and gradient text. With the cursor on a colour, Insert replaces it.
-- Fixes: packs with more than 800 functions showed existing functions as missing; the tellraw generator wrote click/hover events
-  that 1.21.5+ ignores, and now takes HEX colours; “kill a mob” advancements created for 26.2 did not load; problems in multi-line commands are shown on the right line.
-
-## 2.6.1
-- **Change the version of an instance:** right-click it → *Change version…* (also in its Settings tab). Pick any Minecraft version and loader; it shows which mods
-  will be updated, which already work and which do not exist for it, then asks whether to change **with or without a backup**. If something fails the instance stays as it was.
-- *Go back to a previous version…* restores a backup (version, worlds, mods, settings); what is there now is saved first. Backups are in the instance's `version-backups` folder.
-- **More shortcuts in the Datapack Editor:** Ctrl+P open a file by name, F12 go to the function/loot table/recipe under the cursor, F8 / Shift+F8 next/previous problem,
-  Ctrl+Shift+T reopen a closed tab, Alt+1…5 create recipe/loot table/advancement/item/boss, Ctrl+Shift+D new datapack, Ctrl+Shift+R show folder, Ctrl++ / Ctrl+- / Ctrl+0 text size. F1 lists all.
-- Fixed: Ctrl+S, Ctrl+N, F5, F6 and Ctrl+Shift+I did nothing while typing in the Datapack Editor, and Ctrl+N, F5 and Shift+F5 did nothing in the server list.
-- Fixed: the Delete key in the file list did nothing in Portuguese; shortcuts stopped working after closing a tab with Ctrl+W.
-
-## 2.7.0
-- **More versions:** NeoForge for Minecraft 1.20.1 (it also runs Forge 1.20.1 mods), and **Legacy Fabric** for 1.3 to 1.13, in instances and servers.
-- **CurseForge** next to Modrinth in the download window: mods, resource packs and shaders, with the required mods. It needs your own free API key
-  ([console.curseforge.com](https://console.curseforge.com/)) in Settings → Advanced; CurseForge forbids sharing keys. When an author only allows downloading on the site, Igor's Box opens the page instead.
-- **Fixed: old Forge.** Forge 1.6 to 1.12.2 could not be installed at all. Forge up to 1.5.2 is no longer offered (no installer, or it ignores the instance folder).
-- **Fixed: Forge servers up to 1.16.5 were started as plain Minecraft, without loading the mods.** Servers you already have are repaired the next time you start them: make a backup of the world first.
-
-## 2.7.1
-- CurseForge: the window now says whether the key is missing, refused, or right but not accepted by CurseForge's search yet (that can happen with a new key). Before, it asked for a key even when there was one.
-- CurseForge: search for a number to find a project by its **Project ID** (shown on the mod's page). It works even while the search is closed.
-
-## 2.8.0
-- **Resource Pack Editor** (under Datapack Editor): change textures (with a small pixel editor), sounds and texts, give items a second look with their own `/give` command, check for mistakes,
-  install into an instance or export a `.zip`. The original files come from your own copy of Minecraft. Sounds that are not `.ogg` need `ffmpeg`.
-- **Calculators**: Nether coordinates, cheapest anvil order, experience, circles and spheres layer by layer, stacks and chests.
-- **Datapack history** (Tools, `Ctrl+Alt+H`): save versions by hand, or turn on automatic ones; see what changed and go back. **Datapack map** (`Ctrl+Alt+M`): who calls whom, unused and missing functions.
-- **Mod profiles** that you create, and **Find the guilty mod**, which tests half of the mods at a time. Do not open an important world during that search.
-- **Cleanup** (Launcher): shows what takes space and deletes only what you tick.
-- **Mod updates** also check CurseForge when there is a key in Settings. Fixed: an update with the same file name as the old one was not installed.
-
-## 3.0.0
-- **New interface:** a Home that shows the first steps and then what you were playing, a side menu in groups, one family of icons, screens that explain what to do when they are empty, and short forms with the rest under *More options*.
-- **Search everything with `Ctrl+K`:** pages, instances, worlds, servers, calculators and settings.
-- **Launcher:** click an instance to see its panel with Play, Mods, Worlds, Screenshots and more. A frozen game can be closed there.
-- **Every window redone:** each one says what it is for, buttons have icons, rare actions moved to a *More* menu, and empty lists tell what to do. Instances and servers have a side menu, server settings are grouped, and the mod search shows the picture of each mod.
-- **Games has its own page** in the side menu, under Launcher (it was a tab of Apps).
-- The program folder is now called `igorsbox` everywhere; servers made before are converted on the first start.
-- **playit.gg in the Server Manager:** connect once in the browser, and each server you share gets an address that works on the internet. It turns on and off with the server. The *playit* tab shows the address, connections, traffic, log and all addresses of the PC.
-  Igor's Box downloads the official playit program (checked by sha256) the first time. playit.gg is a service of another company, with its own [terms](https://playit.gg/terms); Igor's Box is not affiliated with it.
-- Icons by [Lucide](https://lucide.dev) (ISC licence, in `igorsbox/assets/icons/LICENSE`).
