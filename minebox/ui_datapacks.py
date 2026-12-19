@@ -755,6 +755,7 @@ class DatapackPage(QWidget):
         self.tb.setMovable(False)
         self.tb.setIconSize(QSize(26, 26))
         self.tb.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        self.tb.setStyleSheet("QToolButton { padding: 5px 5px; }")  # many buttons: keeps Tools visible at the default width
         SP, st = QStyle.StandardPixmap, self.style()
 
         self.mono, in_menu = [], None
@@ -778,6 +779,7 @@ class DatapackPage(QWidget):
         self.tb.addSeparator()
         act(_tr('Save'), SP.SP_DialogSaveButton, self.save, "Ctrl+S")
         act(_tr('New File'), SP.SP_FileIcon, lambda: self.new_file(), "Ctrl+N")
+        act(_tr('New Folder'), SP.SP_FileDialogNewFolder, lambda: self.new_folder())
         act(_tr('Validate'), SP.SP_DialogApplyButton, self.validate, "F5")
         act(_tr('Test'), SP.SP_MediaPlay, self.open_test, "F6", _tr('Run this datapack in a temporary Minecraft server and see the errors (F6)'))
         from .ui_dpcreators import CREATORS
@@ -804,7 +806,6 @@ class DatapackPage(QWidget):
         tools.setPopupMode(QToolButton.InstantPopup)
         in_menu = tmenu
         act(_tr('Export .zip'), SP.SP_DialogOpenButton, self.export_zip, "Ctrl+Shift+E")
-        act(_tr('New Folder'), SP.SP_FileDialogNewFolder, lambda: self.new_folder())
         act(_tr('Search'), SP.SP_FileDialogContentsView, self.open_search, "Ctrl+Alt+F", _tr('Search and replace in the whole datapack (Ctrl+Alt+F)'))
         act(_tr('Tellraw'), SP.SP_MessageBoxInformation, self.open_tellraw, "Ctrl+Alt+T", _tr('Tellraw / title generator (Ctrl+Alt+T)'))
         act(_tr('Format JSON'), SP.SP_FileDialogDetailedView, self.format_json, "Ctrl+Shift+F")

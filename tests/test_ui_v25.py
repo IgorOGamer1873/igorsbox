@@ -63,7 +63,7 @@ shot(w, "launcher")
 def updates_dialog():
     d = X.UpdateDialog(w, {"version": "9.0.0", "url": "https://x", "notes": "- novidade", "asset": None}); d.show(); shot(d, "update")
     d.skip(); assert w.settings["skipped_version"] == "9.0.0"
-    w.look_for_update(); assert pump(lambda: any("2.5.0" in str(s) for s in said))
+    w.look_for_update(); assert pump(lambda: any(updates.__version__ in str(s) for s in said))
 
 
 step("update window", updates_dialog)
@@ -144,6 +144,16 @@ step("launch with automatic backup", launching)
 
 # --- creators
 w.show_page(2)
+
+
+def folder_button():
+    from PySide6.QtWidgets import QInputDialog
+    a = next(a for a in w.dp.tb.actions() if a.text() == _tr("New Folder")); w.dp.open_pack(dp.create_pack(tmp, "pastas", "x", 48, "pastas"))
+    QInputDialog.getText = staticmethod(lambda *a, **k: ("criada_pela_barra", True)); a.trigger()
+    assert list((Path(tmp) / "pastas").rglob("criada_pela_barra"))
+
+
+step("new folder button on the toolbar", folder_button)
 root = dp.create_pack(tmp, "meu_pack", "x", 48, "meupack"); w.dp.open_pack(root)
 
 

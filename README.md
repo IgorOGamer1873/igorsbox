@@ -119,5 +119,8 @@ Skins window: 3D preview (drag to rotate, scroll to zoom, double-click to reset,
 - **Diary** (instances and servers): play time, deaths, blocks, advancements and play sessions. **Gallery:** screenshots of every instance, by world and date.
 - Fixes: the command checker rejected every command after `execute … run`, did not understand the 26.4 command data, and new datapacks for format 82+ now use `min_format`/`max_format`.
 
+## 2.5.1
+The New Folder button is back on the Datapack Editor toolbar (2.5.0 had moved it into the Tools menu).
+
 ## License
 GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang or Microsoft.

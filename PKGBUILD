@@ -1,7 +1,7 @@
 # Maintainer: you
 # Build and install from the extracted Igor's Box folder:   makepkg -si
 pkgname=igorsbox
-pkgver=2.5.0
+pkgver=2.5.1
 pkgrel=1
 pkgdesc="Igor's Box: Minecraft launcher, datapack editor, server manager and a games library"
 provides=('minebox')
