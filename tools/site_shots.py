@@ -8,7 +8,7 @@ os.environ.update(QT_QPA_PLATFORM="offscreen", HOME=tmp, XDG_DATA_HOME=tmp + "/d
 sys.path.insert(0, str(root))
 from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
-from minebox import paths, ui, instances, core, servers, datapacks
+from igorsbox import paths, ui, instances, core, servers, datapacks
 paths.ensure(); ui.init()
 st = core.Settings(); ui.apply_theme(app, st)
 out = root / "docs" / "img"
@@ -40,7 +40,7 @@ tellraw @a {"text":"A espada acordou!","color":"red"}
 execute as @a[tag=fogo] at @s run function fogo:tick
 scoreboard players add @p usos 1
 """, encoding="utf-8")
-dp = next(x for x in w.findChildren(__import__("minebox.ui_datapacks", fromlist=["x"]).DatapackPage))
+dp = next(x for x in w.findChildren(__import__("igorsbox.ui_datapacks", fromlist=["x"]).DatapackPage))
 w.show_page(2); dp.open_pack(str(pack)); dp.open_file(Path(f)); shot(w, "editor")
 s = servers.create("Servidor da galera", "paper", "1.21", "", 25565, 2048)
 w.show_page(3); w.sv.refresh(s.id); w.sv.tabs.setCurrentIndex(1); shot(w, "servidor")

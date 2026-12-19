@@ -256,12 +256,6 @@ class SettingsDialog(EscDialog):
         f.addRow("", _note(_tr("CurseForge only answers programs with a key, and its terms forbid sharing one, so each person uses their own. Ask for it at console.curseforge.com. It is kept only in this computer's settings file.")))
         f.addRow("", folder)
         f.addRow("", cfg)
-        from . import rebrand
-        if rebrand.legacy_exists():
-            old = QPushButton(_tr('Transfer data from the old MineBox…'))
-            old.setToolTip(_tr('Copies instances, worlds, servers and accounts from the old MineBox folders. Nothing is overwritten and the old data stays.'))
-            old.clicked.connect(self.transfer_old)
-            f.addRow("", old)
         add_page(_tr('Advanced'), w)
 
         self.nav.setIconSize(QSize(18, 18))
@@ -272,17 +266,6 @@ class SettingsDialog(EscDialog):
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
-
-    def transfer_old(self):
-        from PySide6.QtWidgets import QMessageBox
-        from . import rebrand
-        if QMessageBox.question(self, _tr('Transfer'), _tr("Copy your old MineBox data into Igor's Box?\nNothing that already exists is overwritten, and the old data stays where it is.")) != QMessageBox.Yes:
-            return
-        try:
-            n = rebrand.merge_legacy()
-        except Exception as e:  # noqa: BLE001
-            return QMessageBox.warning(self, _tr('Transfer'), _tr('Transfer failed: {}').format(e))
-        QMessageBox.information(self, _tr('Transfer'), _tr("Copied {} item(s). Restart Igor's Box to see them.").format(n))
 
     def show_field(self, w):
         """Open on the page that holds this field, with the cursor in it."""

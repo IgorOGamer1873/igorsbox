@@ -1,4 +1,4 @@
-"""MineBox Server Manager page (PySide6)."""
+"""Igor's Box Server Manager page (PySide6)."""
 import shutil
 import threading
 import time
@@ -827,7 +827,7 @@ class ServerPage(QWidget):
                       None, srv, keep)
 
     def confirm_close(self):
-        """Called when MineBox is closing: running servers must be stopped properly (so the world is saved)."""
+        """Called when Igor's Box is closing: running servers must be stopped properly (so the world is saved)."""
         if self.busy:
             QMessageBox.information(self, _tr('Server Manager'), _tr('Wait: the version of a server is being changed.'))
             return False

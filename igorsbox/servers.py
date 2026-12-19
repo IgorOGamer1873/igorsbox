@@ -41,7 +41,7 @@ class Server:
 
     def save(self):
         self.dir.mkdir(parents=True, exist_ok=True)
-        (self.dir / "minebox-server.json").write_text(json.dumps(asdict(self), indent=2))
+        (self.dir / "igorsbox-server.json").write_text(json.dumps(asdict(self), indent=2))
 
     def delete(self):
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -74,7 +74,7 @@ class Server:
 def accept_eula(srv):
     """Only call this after the person explicitly agreed to the Minecraft EULA."""
     srv.dir.mkdir(parents=True, exist_ok=True)
-    (srv.dir / "eula.txt").write_text(f"# You agreed to the Minecraft EULA ({EULA_URL}) in MineBox\neula=true\n")
+    (srv.dir / "eula.txt").write_text(f"# You agreed to the Minecraft EULA ({EULA_URL}) in Igor's Box\neula=true\n")
 
 
 def list_servers():
@@ -82,7 +82,7 @@ def list_servers():
     if SERVERS.exists():
         for d in sorted(SERVERS.iterdir()):
             try:
-                data = json.loads((d / "minebox-server.json").read_text())
+                data = json.loads((d / "igorsbox-server.json").read_text())
                 out.append(Server(**{k: v for k, v in data.items() if k in names}))
             except Exception:  # noqa: BLE001
                 continue
@@ -350,12 +350,12 @@ def rss_mb(pid):
 
 
 def import_existing(folder, name, kind, mc, port=25565, max_mem=2048):
-    """Copy an existing server folder into MineBox."""
+    """Copy an existing server folder into Igor's Box."""
     folder = Path(folder)
     if not folder.is_dir():
         raise ValueError(_tr('Choose the server folder.'))
     srv = create(name, kind, mc, "", port, max_mem)
-    shutil.copytree(folder, srv.dir, dirs_exist_ok=True, ignore=shutil.ignore_patterns("minebox-server.json", "session.lock"))
+    shutil.copytree(folder, srv.dir, dirs_exist_ok=True, ignore=shutil.ignore_patterns("igorsbox-server.json", "session.lock"))
     try:
         srv.launch = detect_launch(srv.dir)
     except RuntimeError:

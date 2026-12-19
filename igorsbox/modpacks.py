@@ -139,7 +139,7 @@ def import_prism(folder, name=None):
 
 # ---------- servers ----------
 SERVER_LOADERS = {"fabric": "fabric-loader", "forge": "forge", "neoforge": "neoforge", "legacy-fabric": "fabric-loader"}
-PROTECTED = {"minebox-server.json", "eula.txt", "version-backups", "backups"}  # a pack may never write these into a server
+PROTECTED = {"igorsbox-server.json", "eula.txt", "version-backups", "backups"}  # a pack may never write these into a server
 
 
 def servers_dat(name, address):

@@ -4,8 +4,8 @@ from pathlib import Path
 tmp = tempfile.mkdtemp()
 os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp + "/d", XDG_CONFIG_HOME=tmp + "/c", XDG_CACHE_HOME=tmp + "/k", IGORSBOX_LANG="en")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from minebox import core, datapacks as dp, instversion as iv, modfiles, paths
-from minebox.instances import Instance, list_instances
+from igorsbox import core, datapacks as dp, instversion as iv, modfiles, paths
+from igorsbox.instances import Instance, list_instances
 paths.ensure()
 bad, P = [], core.Progress()
 

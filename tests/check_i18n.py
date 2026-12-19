@@ -5,7 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root))
 sys.path.insert(0, str(root / "tools"))
-tbl = json.loads((root / "minebox" / "lang" / "pt.json").read_text(encoding="utf-8"))
+tbl = json.loads((root / "igorsbox" / "lang" / "pt.json").read_text(encoding="utf-8"))
 bad = 0
 for k, v in tbl.items():
     if sorted(re.findall(r"\{[^}]*\}", k)) != sorted(re.findall(r"\{[^}]*\}", v)):

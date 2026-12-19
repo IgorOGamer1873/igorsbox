@@ -12,13 +12,13 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QTabWidget
 app, said = QApplication(sys.argv), []
 for n in ("information", "warning", "critical", "question"):
     setattr(QMessageBox, n, staticmethod(lambda *a, n=n, **k: (said.append((n, a[2])), QMessageBox.Yes)[1]))
-from minebox import cmdtree, completions, core, paths, ui, updates
+from igorsbox import cmdtree, completions, core, paths, ui, updates
 paths.ensure(); ui.init()
 if os.environ.get("CHECKER_HOME"):
     shutil.copytree(Path(os.environ["CHECKER_HOME"]) / "k" / "igorsbox" / "mcdata", cmdtree.DIR, dirs_exist_ok=True)
 updates.latest = lambda: {"version": "0.1", "url": "", "notes": "", "asset": None}
-from minebox import instversion as iv, ui_instversion as UV
-from minebox.instances import Instance
+from igorsbox import instversion as iv, ui_instversion as UV
+from igorsbox.instances import Instance
 st = core.Settings(); ui.apply_theme(app, st)
 fails, SHOTS = [], os.environ.get("SHOTS")
 
@@ -74,7 +74,7 @@ def version():
     names = lambda: sorted(p.name for p in (inst.game_dir / "mods").iterdir())
     n0 = names()
     drive("1.21.4", None); assert now().mc == "1.21.1" and names() == n0
-    win = __import__("minebox.ui_instance", fromlist=["x"]).InstanceWindow(w, now(), "settings"); w.instance_windows.append(win); win.show(); shot(win, "settings")
+    win = __import__("igorsbox.ui_instance", fromlist=["x"]).InstanceWindow(w, now(), "settings"); w.instance_windows.append(win); win.show(); shot(win, "settings")
     win.notes.text.setPlainText("my note")
     drive("1.21.4", True, "up_")
     assert now().mc == "1.21.4" and now().loader == "fabric" and now().notes == "my note" and not win.isVisible(), said
@@ -89,7 +89,7 @@ def version():
 
 def real_launch():
     """The game files of the new version really install (no game is opened)."""
-    from minebox import installer
+    from igorsbox import installer
     i = now(); iv.change(i, "1.21.4", "fabric", "0.16.9", core.Progress(), False)
     vid = installer.ensure_loader(i, "", core.Progress()); assert "1.21.4" in vid and now().id == inst.id
     assert installer.merged(vid)["_jar"] == "1.21.4" and i.version_id == vid
@@ -126,7 +126,7 @@ def keys():
     press(Qt.Key_Plus, C); press(Qt.Key_Equal, C); assert w.settings["editor_font_size"] == size + 2 == cur.font().pointSize()
     press(Qt.Key_Minus, C); assert cur.font().pointSize() == size + 1
     press(Qt.Key_0, C); assert cur.font().pointSize() == core.DEFAULTS["editor_font_size"] == int(core.Settings()["editor_font_size"])
-    from minebox import ui_datapacks as D, ui_dpextra as X
+    from igorsbox import ui_datapacks as D, ui_dpextra as X
 
     def quick(self):
         self.show(); self.q.setText("main demo"); shot(self, "quick"); QTest.keyClick(self.q, Qt.Key_Return); w.activateWindow(); pump(limit=0.1); return bool(self.chosen)
@@ -134,7 +134,7 @@ def keys():
     opened = []; page.open_creator = opened.append
     for n in range(5):
         press(Qt.Key_1 + n, A)
-    assert opened == list(__import__("minebox.ui_dpcreators", fromlist=["x"]).CREATORS), opened
+    assert opened == list(__import__("igorsbox.ui_dpcreators", fromlist=["x"]).CREATORS), opened
     called = []; D.QDesktopServices.openUrl = lambda u: called.append(u); press(Qt.Key_R, C | S); assert len(called) == 1
     class Fake:
         def __init__(self, *a): called.append("new")

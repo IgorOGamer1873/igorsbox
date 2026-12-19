@@ -13,14 +13,14 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageB
 app, said, answer = QApplication(sys.argv), [], [QMessageBox.Yes]
 for n in ("information", "warning", "critical", "question"):
     setattr(QMessageBox, n, staticmethod(lambda *a, n=n, **k: (said.append((n, a[2])), answer[0])[1]))
-from minebox import calc, cmdtree, completions, core, dphistory, modfiles, modupdates, paths, rp, sources, ui, updates
+from igorsbox import calc, cmdtree, completions, core, dphistory, modfiles, modupdates, paths, rp, sources, ui, updates
 paths.ensure(); ui.init()
 updates.latest = lambda: {"version": "0.1", "url": "", "notes": "", "asset": None}
 V = "26.4"
 sources.minecraft_versions = lambda: [{"id": v, "type": "release", "time": "", "url": "", "source": "mojang"} for v in (V, "1.21.4", "1.20.1")]
 rp.online_formats = lambda: {V: 104, "1.21.4": 46, "1.20.1": 15}
 cmdtree.fetch_bundle = lambda fmt: (_ for _ in ()).throw(RuntimeError("offline")); completions.fetch_registry = cmdtree.fetch_bundle
-from minebox.instances import Instance
+from igorsbox.instances import Instance
 st = core.Settings(); ui.apply_theme(app, st)
 fails, SHOTS = [], os.environ.get("SHOTS")
 
@@ -48,7 +48,7 @@ def picture(w=16, h=16, color="#3366cc"):
     im = QImage(w, h, QImage.Format_ARGB32); im.fill(QColor(color)); im.setPixelColor(0, 0, QColor("#ff0000")); return im
 
 
-from minebox.ui_rp import png_bytes
+from igorsbox.ui_rp import png_bytes
 d = paths.VERSIONS / V
 if os.environ.get("REAL"):
     src = Path(os.environ["REAL"]); shutil.copytree(src, d); j = json.loads((d / f"{V}.json").read_text()); idx = src.parents[1] / "assets" / "indexes" / f"{j['assetIndex']['id']}.json"
@@ -83,8 +83,8 @@ def toolbar():
 
 
 def profiles():
-    from minebox.ui_instance import InstanceWindow
-    from minebox.ui_mods import ProfileDialog
+    from igorsbox.ui_instance import InstanceWindow
+    from igorsbox.ui_mods import ProfileDialog
     iw = InstanceWindow(w, inst, "mods"); iw.show(); t = iw.mods; bar = t.profiles
     assert bar.box.count() == 1 and not bar.more.isEnabled(), "no ready-made profiles"
 
@@ -126,7 +126,7 @@ def profiles():
 
 def server_mods():
     """The server page borrows the mods tab: no profiles there, and updates wait for the server to stop."""
-    from minebox import servers
+    from igorsbox import servers
     for kind, folder in (("fabric", "mods"), ("paper", "plugins")):
         srv = servers.create(f"S {kind}", kind, V); (srv.dir / folder).mkdir(parents=True, exist_ok=True); shutil.copy(next(mods.glob("jade*")), srv.dir / folder / "jade-1.0.jar")
         w.show_page(3); w.sv.refresh(srv.id); t = w.sv.mods_holder.tab; assert t and t.profiles is None and len(t.files) == 1
@@ -140,7 +140,7 @@ def datapack():
     (fn / "main.mcfunction").write_text("say oi\nfunction a:sub\nfunction a:gone\n"); (fn / "sub.mcfunction").write_text("function a:main\n"); (fn / "alone.mcfunction").write_text("say x\n")
     t = root / "data/minecraft/tags/function"; t.mkdir(parents=True); (t / "load.json").write_text('{"values":["a:main"]}')
     p.open_pack(root); p.open_file(fn / "main.mcfunction"); tab = p.tabs.currentWidget(); tab.edit.setPlainText("say um\n"); p.save(); assert not dphistory.versions(root), "off until turned on"
-    from minebox.ui_dptools import HistoryDialog, MapDialog
+    from igorsbox.ui_dptools import HistoryDialog, MapDialog
     d = HistoryDialog(p); d.show(); assert not d.auto.isChecked() and d.vers.count() == 0
     QInputDialog.getText = staticmethod(lambda *a, **k: ("antes do boss", True)); d.make(); assert d.vers.count() == 1
     d.auto.setChecked(True); assert core.Settings()["dp_history_auto"]; tab.edit.setPlainText("say dois\nsay tres\n"); p.save(); assert len(dphistory.versions(root)) == 1, "not before its time"
@@ -160,7 +160,7 @@ def datapack():
 
 
 def cleaning():
-    from minebox.ui_cleanup import CleanupDialog
+    from igorsbox.ui_cleanup import CleanupDialog
     for v in ("1.8.9", "1.12.2"): (paths.VERSIONS / v).mkdir(); (paths.VERSIONS / v / f"{v}.json").write_text('{"libraries":[]}'); (paths.VERSIONS / v / "x.jar").write_bytes(b"x" * 5_000_000)
     d = CleanupDialog(w); d.show(); assert pump(lambda: d.tree.topLevelItemCount() >= 2), d.total.text(); assert d.chosen() == [] and not d.go.isEnabled(), "nothing ticked"
     head = next(d.tree.topLevelItem(i) for i in range(d.tree.topLevelItemCount()) if d.tree.topLevelItem(i).childCount() == 2); head.setCheckState(0, Qt.Checked); assert len(d.chosen()) == 2 and d.go.isEnabled(); shot(d, "cleanup")
@@ -185,7 +185,7 @@ def calculators():
 
 def respack():
     w.show_page(6); r = w.rp; assert pump(lambda: r.versions); shot(w, "rp_empty"); assert not r.pack_acts[0].isEnabled()
-    from minebox import ui_rp
+    from igorsbox import ui_rp
 
     def fill(self):
         self.show(); assert self.mc.currentText() == V, "suggests the version of the last instance"; self.name_edit.setText("Meu Pack"); self.desc.setText("oi"); shot(self, "rp_new"); self.store(); return self.path is not None

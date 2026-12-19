@@ -22,13 +22,13 @@ Expand-Archive igorsbox.zip igorsbox-novo -Force
 .\igorsbox-novo\igorsbox\install.bat
 ```
 **Windows by hand:** download `igorsbox-windows.zip` from the releases page, extract it and double-click `install.bat` (details in `windows/README.txt`). Not tested on a real Windows PC yet.
-Run without installing: `python3 -m minebox`
+Run without installing: `python3 -m igorsbox`
 
 Your worlds, instances, accounts and settings live in `~/.local/share/igorsbox` and `~/.config/igorsbox`.
 Installing or updating only replaces the program in `~/.local/share/igorsbox-app`, and `migrate.py` upgrades the data format
 (with a small snapshot of settings and instance files in `~/.local/share/igorsbox/backups`) when a new version needs it.
 
-Version lists are fetched live (Mojang, Prism meta, Fabric, Quilt, Forge, NeoForge), so new Minecraft versions appear without updating MineBox.
+Version lists are fetched live (Mojang, Prism meta, Fabric, Quilt, Forge, NeoForge), so new Minecraft versions appear without updating Igor's Box.
 Datapack Editor suggestions (blocks, items, entities...) also come from the game's own data, so they follow new versions.
 Microsoft sign-in: enter a short code on microsoft.com (automatic), or sign in on the Microsoft page and paste the address you land on. Offline accounts also work.
 
@@ -59,12 +59,12 @@ tab gives the server a public address (see 3.0.0).
   commands), mods/plugins tab with Modrinth, import an existing server folder, memory use in the status line.
 - Home screen shows your recent worlds: double-click one to launch straight into it.
 
-## MineBox Versions (1.6, Minecraft 26.3 only for now)
+## Ready-made versions (1.6, Minecraft 26.3 only for now)
 Toolbar > **Versions** creates ready-made instances. The first preset is *Fabric + Rust boost*: Fabric 26.3 plus Fabric API, Sodium, Lithium,
 FerriteCore, Ferrite (native Rust for tick math) and Oxidizium (native Rust replacement of the vanilla math class), all fetched live from Modrinth. A part that has no
 build for 26.3 is skipped and reported. Oxidizium adds its required JVM flags to the instance automatically.
 The Horizon launcher (a separate Minecraft rewrite in Rust, 26.3 only, own .hmod mods, no Fabric) can be started from that window,
-but MineBox cannot control it. mcRust is not installed automatically (restrictive licence, no Modrinth page, version 0.1.0).
+but Igor's Box cannot control it. mcRust is not installed automatically (restrictive licence, no Modrinth page, version 0.1.0).
 
 ## Transfer (1.7)
 Toolbar > **Transfer** copies worlds, mods/plugins, resource packs, shaders and settings (options.txt, servers.dat) between any instance and
@@ -76,18 +76,15 @@ old world next to it. Server (Paper) worlds bring their Nether/End folders along
 Go-to-definition/hover docs in the editor, UPnP/tunnels, AppImage/.exe.
 
 ## Horizon launcher download (1.8.0)
-MineBox Versions can download the **official Horizon launcher** from GitHub (checked against the release's `SHA256SUMS`) into MineBox's own folder, install a game build with `horizon-launcher install latest`, and start it with `horizon-launcher play`. It also sets documented launcher settings (prune old versions, keep 2, minimize while playing). MineBox never downloads Horizon game builds itself and does not touch Horizon's signing/account checks. Horizon still needs your own Minecraft 26.3 copy and Microsoft account (set up once in Horizon's window). Linux x86-64 / Windows x64 only. The Ed25519 signature on `SHA256SUMS` is not verified by MineBox. Untested against the real Horizon.
+Ready-made versions can download the **official Horizon launcher** from GitHub (checked against the release's `SHA256SUMS`) into Igor's Box's own folder, install a game build with `horizon-launcher install latest`, and start it with `horizon-launcher play`. It also sets documented launcher settings (prune old versions, keep 2, minimize while playing). Igor's Box never downloads Horizon game builds itself and does not touch Horizon's signing/account checks. Horizon still needs your own Minecraft 26.3 copy and Microsoft account (set up once in Horizon's window). Linux x86-64 / Windows x64 only. The Ed25519 signature on `SHA256SUMS` is not verified by Igor's Box. Untested against the real Horizon.
 
 ## Horizon manager (1.9.0)
-Versions → **Horizon…** detects an already installed Horizon launcher (saved path, PATH, usual folders) or downloads the official one, lists installed builds and instances (the launcher's own output), installs/removes builds and creates instances through its commands. "Remove launcher from MineBox" deletes only the launcher MineBox downloaded; an existing install is never deleted. Horizon's own data (builds, worlds) stays unless you remove builds first. Untested against the real Horizon.
+Versions → **Horizon…** detects an already installed Horizon launcher (saved path, PATH, usual folders) or downloads the official one, lists installed builds and instances (the launcher's own output), installs/removes builds and creates instances through its commands. "Remove launcher from Igor's Box" deletes only the launcher Igor's Box downloaded; an existing install is never deleted. Horizon's own data (builds, worlds) stays unless you remove builds first. Untested against the real Horizon.
 
 
 ## Igor's Box (2.0.0)
-MineBox is now **Igor's Box**; the Minecraft launcher part keeps the name MineBox inside it.
 - **New name and logo, red accent.** People who had the old green accent get red once; other accents stay.
-- **Your data moves with you.** On the first start the app finds the old MineBox folders and asks: *Move* (rename, fast), *Copy* (keep the old too) or *Start fresh*. Paths stored in instances and settings are rewritten. If you chose Start fresh, Settings has "Transfer data from the old MineBox…" (copies only what is missing, never overwrites).
 - **Games tab.** Lists your installed Steam games (read from Steam's own files, opened through Steam; no login, no downloads) and lets you add local games. Local Windows programs on Linux run through umu-launcher (Proton) or Wine if installed (experimental, only the command is built). Play time is tracked for local games.
-- Install names changed: command `igorsbox`, `igorsbox-update`, `igorsbox-uninstall`, Arch package `igorsbox` (replaces `minebox`). The installers remove the old MineBox *program* but never the old data.
 - Not tested for real: Steam/Proton/Wine launching, Windows scripts, makepkg, the real network.
 
 ## 2.1.0
@@ -169,6 +166,8 @@ GPL-3.0-or-later, see `LICENSE`. Unofficial project, not affiliated with Mojang 
 - **Search everything with `Ctrl+K`:** pages, instances, worlds, servers, calculators and settings.
 - **Launcher:** click an instance to see its panel with Play, Mods, Worlds, Screenshots and more. A frozen game can be closed there.
 - **Every window redone:** each one says what it is for, buttons have icons, rare actions moved to a *More* menu, and empty lists tell what to do. Instances and servers have a side menu, server settings are grouped, and the mod search shows the picture of each mod.
+- **Games has its own page** in the side menu, under Launcher (it was a tab of Apps).
+- The program folder is now called `igorsbox` everywhere; servers made before are converted on the first start.
 - **playit.gg in the Server Manager:** connect once in the browser, and each server you share gets an address that works on the internet. It turns on and off with the server. The *playit* tab shows the address, connections, traffic, log and all addresses of the PC.
   Igor's Box downloads the official playit program (checked by sha256) the first time. playit.gg is a service of another company, with its own [terms](https://playit.gg/terms); Igor's Box is not affiliated with it.
-- Icons by [Lucide](https://lucide.dev) (ISC licence, in `minebox/assets/icons/LICENSE`).
+- Icons by [Lucide](https://lucide.dev) (ISC licence, in `igorsbox/assets/icons/LICENSE`).

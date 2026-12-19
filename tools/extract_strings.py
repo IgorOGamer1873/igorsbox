@@ -5,7 +5,7 @@ import re
 import sys
 from pathlib import Path
 
-PKG = Path(__file__).resolve().parent.parent / "minebox"
+PKG = Path(__file__).resolve().parent.parent / "igorsbox"
 SKIP_FILES = {"i18n.py", "cmdtree.py", "json_hints.py", "completions.py"}  # editor vocab: Minecraft terms, not UI text
 SKIP_DIRS = {"lang", "assets"}
 

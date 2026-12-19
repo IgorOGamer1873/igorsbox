@@ -5,7 +5,7 @@ from pathlib import Path
 tmp = tempfile.mkdtemp()
 os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp + "/d", XDG_CONFIG_HOME=tmp + "/c", XDG_CACHE_HOME=tmp + "/k", IGORSBOX_LANG="en")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from minebox import cmdtree, core, crashes, diary, modpacks, paths, servers, serverversion as sv, updates, worldbackups as wb, worldfiles
+from igorsbox import cmdtree, core, crashes, diary, modpacks, paths, servers, serverversion as sv, updates, worldbackups as wb, worldfiles
 paths.ensure()
 bad = 0
 
@@ -41,7 +41,7 @@ try:
 except RuntimeError:
     check(True, "no checksum refused")
 updates.download = real
-check(updates.method("/usr/lib/igorsbox/minebox/updates.py") == "pacman" and updates.method("/home/x/src/minebox/updates.py") == "source", "how this copy updates")
+check(updates.method("/usr/lib/igorsbox/igorsbox/updates.py") == "pacman" and updates.method("/home/x/src/igorsbox/updates.py") == "source", "how this copy updates")
 
 # --- crashes
 T = {
@@ -164,7 +164,7 @@ def pack(files, extra):
 rd = modpacks.download
 modpacks.download = fake
 srv2 = modpacks.import_server_mrpack(pack([{"path": "mods/s.jar", "downloads": ["https://x/s"], "env": {"server": "required"}}, {"path": "mods/c.jar", "downloads": ["https://x/c"], "env": {"server": "unsupported"}}],
-       {"overrides/config/a.txt": "1", "server-overrides/server.properties": "motd=Oi\n", "client-overrides/options.txt": "x", "overrides/eula.txt": "eula=true", "overrides/minebox-server.json": "{}"}), "", 25571, 2048)
+       {"overrides/config/a.txt": "1", "server-overrides/server.properties": "motd=Oi\n", "client-overrides/options.txt": "x", "overrides/eula.txt": "eula=true", "overrides/igorsbox-server.json": "{}"}), "", 25571, 2048)
 have = {p.relative_to(srv2.dir).as_posix() for p in srv2.dir.rglob("*") if p.is_file()}
 check({"mods/s.jar", "config/a.txt"} <= have and not {"mods/c.jar", "options.txt", "eula.txt"} & have, "server import: only the server files, never the EULA")
 check(servers.read_props(srv2.dir / "server.properties").get("motd") == "Oi", "server import: pack settings kept")
@@ -183,7 +183,7 @@ P = core.Progress()
 (srv.dir / "server.jar").write_text("old"); (srv.dir / "libraries").mkdir(exist_ok=True); (srv.dir / "libraries/l").write_text("old")
 sw = srv.world_dir(); (sw / "region").mkdir(parents=True, exist_ok=True); (sw / "level.dat").write_text("w-old")
 srv.launch = ["-jar", "server.jar"]; srv.save()
-from minebox import modfiles
+from igorsbox import modfiles
 mods = {f.path.name: f for f in modfiles.list_files(m)}
 sv.check_mods = lambda s, mc: ({m / "a.jar": {"filename": "a2.jar", "url": "u", "hashes": {}}}, [], [mods["mine.jar"]])
 sv.download = fake
@@ -212,7 +212,7 @@ check((m / "a2.jar").exists() and not (m / "a.jar").exists() and not (m / "mine.
 snap = sv.list_snapshots(srv)[0][0]
 sv.revert(srv, snap, P)
 s1 = state()
-check(all(s1.get(k) == v for k, v in s0.items() if k != "minebox-server.json") and srv.mc == "1.21.1" and not (m / "a2.jar").exists(), "revert: exactly the old server")
+check(all(s1.get(k) == v for k, v in s0.items() if k != "igorsbox-server.json") and srv.mc == "1.21.1" and not (m / "a2.jar").exists(), "revert: exactly the old server")
 check(any(p.read_text() == "w-new" for p in srv.dir.glob("version-backups/*/worlds/*/level.dat")), "revert: the newer world is kept aside")
 check(sv.is_downgrade("1.21.4", "1.21.1", ["1.21.4", "1.21.1"]) and not sv.is_downgrade("1.21.1", "1.21.4", ["1.21.4", "1.21.1"]), "downgrade detected")
 print("FAILURES:", bad)

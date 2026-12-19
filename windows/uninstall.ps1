@@ -1,7 +1,7 @@
 # Igor's Box uninstaller for Windows.
 #   uninstall.bat                 asks what to do with your data
 #   -KeepData                     remove the program, keep instances/worlds/servers/accounts
-#   -Purge                        also delete ALL Igor's Box data (an old MineBox folder is kept)
+#   -Purge                        also delete ALL Igor's Box data
 #   -Backup                       copy your worlds to your user folder before purging
 #   -Yes                          do not ask questions (keeps data unless -Purge is given)
 #   -DryRun                       only show what would be removed
@@ -24,7 +24,6 @@ if (-not $FromTemp) {
 
 $dest = Join-Path $env:LOCALAPPDATA "Programs\IgorsBox"
 $base = Join-Path $env:LOCALAPPDATA "IgorsBox"
-$oldBase = Join-Path $env:LOCALAPPDATA "MineBox"
 $data = Join-Path $base "data"
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\IgorsBox"
 $startLnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Igor's Box.lnk"
@@ -38,7 +37,7 @@ function Ask($prompt, $default) {
 }
 function Remove-Safe($p) {
     if (-not (Test-Path $p)) { return }
-    if ($p -notmatch "MineBox|IgorsBox|Igor's Box") { Write-Host "  refusing to remove $p"; $script:failed = $true; return }
+    if ($p -notmatch "IgorsBox|Igor's Box") { Write-Host "  refusing to remove $p"; $script:failed = $true; return }
     if ($DryRun) { Write-Host "  [dry-run] would remove $p"; return }
     try { Remove-Item -Recurse -Force $p -ErrorAction Stop; Write-Host "  removed $p" }
     catch { Write-Host "  FAILED to remove $p ($($_.Exception.Message))"; $script:failed = $true }
@@ -55,8 +54,8 @@ if (-not (Test-Path $dest) -and -not (Test-Path $base)) {
     exit 0
 }
 
-# 1. make sure MineBox is closed
-$running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -match "-m minebox" })
+# 1. make sure Igor's Box is closed
+$running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -match "-m igorsbox" })
 if ($running.Count -gt 0) {
     if ($Yes -or (Ask "Igor's Box is running. Close it now? [Y/n]" "y")) {
         if (-not $DryRun) { foreach ($p in $running) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2 }
@@ -117,7 +116,6 @@ if ($purgeData) {
 } elseif (Test-Path $base) {
     Write-Host "  kept your data: $base"
 }
-if (Test-Path $oldBase) { Write-Host "  kept old MineBox data: $oldBase (it may have worlds; delete it yourself if you do not need it)" }
 if ($backupDir -and -not $DryRun) { Write-Host "Your worlds were copied to $backupDir" }
 if ($DryRun) { Write-Host "Dry run finished. Nothing was removed." }
 elseif (-not $failed) { Write-Host "Done. Igor's Box was uninstalled." }

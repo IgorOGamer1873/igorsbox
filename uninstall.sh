@@ -11,8 +11,6 @@ main() {
   cfg="${XDG_CONFIG_HOME:-$HOME/.config}/igorsbox"
   cache="${XDG_CACHE_HOME:-$HOME/.cache}/igorsbox"
   data="$share/igorsbox"
-  # data of the old MineBox name: never removed here (its worlds are not counted or backed up), only mentioned
-  oldcfg="${XDG_CONFIG_HOME:-$HOME/.config}/minebox"; oldcache="${XDG_CACHE_HOME:-$HOME/.cache}/minebox"; olddata="$share/minebox"
   yes=0; dry=0; purge=""; backup=""; fail=0
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -27,7 +25,7 @@ main() {
     shift
   done
 
-  safe() { case "$1" in ""|"/"|"$HOME"|"$HOME/") return 1 ;; *minebox*|*igorsbox*) return 0 ;; *) return 1 ;; esac; }
+  safe() { case "$1" in ""|"/"|"$HOME"|"$HOME/") return 1 ;; *igorsbox*) return 0 ;; *) return 1 ;; esac; }
   ask() { local r; read -r -p "$1 " r || r=""; r="${r:-$2}"; [[ "$r" =~ ^[Yy] ]]; }
   size() { du -sh "$1" 2>/dev/null | cut -f1; }
   remove() {
@@ -38,18 +36,12 @@ main() {
   }
 
   program=("$share/igorsbox-app" "$HOME/.local/bin/igorsbox" "$HOME/.local/bin/igorsbox-uninstall" "$HOME/.local/bin/igorsbox-update"
-           "$share/applications/igorsbox.desktop" "$share/icons/hicolor/scalable/apps/igorsbox.svg"
-           "$HOME/.local/bin/minebox-update" "$share/minebox-app" "$HOME/.local/share/minebox-app" "$HOME/.local/bin/minebox"
-           "$HOME/.local/bin/minebox-uninstall" "$share/applications/minebox.desktop"
-           "$HOME/.local/share/applications/minebox.desktop"
-           "$share/icons/hicolor/scalable/apps/minebox.svg"
-           "$HOME/.local/share/icons/hicolor/scalable/apps/minebox.svg")
+           "$share/applications/igorsbox.desktop" "$share/icons/hicolor/scalable/apps/igorsbox.svg")
   found=0
   for p in "${program[@]}"; do [ -e "$p" ] && found=1; done
-  [ "$found" = 0 ] && [ ! -d "$data" ] && [ ! -d "$cfg" ] && [ ! -d "$olddata" ] && { echo "Igor's Box does not seem to be installed."; return 0; }
 
   # 1. make sure Igor's Box is not running
-  if command -v pgrep >/dev/null 2>&1 && pids="$(pgrep -f 'python[0-9.]* -m minebox' 2>/dev/null)" && [ -n "$pids" ]; then
+  if command -v pgrep >/dev/null 2>&1 && pids="$(pgrep -f 'python[0-9.]* -m igorsbox' 2>/dev/null)" && [ -n "$pids" ]; then
     if [ "$yes" = 1 ] || ask "Igor's Box is running. Close it now? [Y/n]" y; then
       [ "$dry" = 1 ] || { kill $pids 2>/dev/null; sleep 2; }
       echo "Closed Igor's Box."
@@ -97,7 +89,6 @@ main() {
   if [ "$purge" = y ]; then remove "$data"; remove "$cfg"; remove "$oldcache"; else
     [ -d "$data" ] && echo "  kept your data: $data and $cfg"
   fi
-  for p in "$olddata" "$oldcfg"; do [ -d "$p" ] && echo "  kept old MineBox data: $p (it may have worlds; delete it yourself if you do not need it)"; done
   if [ "$dry" = 0 ]; then
     update-desktop-database "$share/applications" 2>/dev/null || true
     gtk-update-icon-cache -q "$share/icons/hicolor" 2>/dev/null || true

@@ -350,7 +350,7 @@ def prepare(inst, acct, settings, prog):
            "user_type": "msa" if acct.kind == "msa" else "legacy", "user_properties": "{}",
            "version_name": vid, "version_type": v.get("type", "release"), "game_directory": str(game_dir),
            "assets_root": str(paths.ASSETS), "assets_index_name": ai["id"], "game_assets": str(game_assets),
-           "natives_directory": str(nd), "launcher_name": "MineBox", "launcher_version": "1.0",
+           "natives_directory": str(nd), "launcher_name": "IgorsBox", "launcher_version": "1.0",
            "classpath": CP_SEP.join(cp), "library_directory": str(paths.LIBS), "classpath_separator": CP_SEP,
            "resolution_width": str(inst.win_w or settings["win_w"] or 854),
            "resolution_height": str(inst.win_h or settings["win_h"] or 480),

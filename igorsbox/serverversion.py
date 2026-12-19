@@ -14,7 +14,7 @@ from . import modfiles, servers, sources, worldbackups, worldfiles
 from .core import S, download
 
 SOFT_DIRS = ("libraries", "versions", "bundler", ".fabric", "cache")
-KEEP_FILES = ("server.properties", "minebox-server.json", "bukkit.yml", "spigot.yml", "user_jvm_args.txt")
+KEEP_FILES = ("server.properties", "igorsbox-server.json", "bukkit.yml", "spigot.yml", "user_jvm_args.txt")
 
 
 def mods_folder(srv):
@@ -213,7 +213,7 @@ def revert(srv, snap, prog):
     _apply_fields(srv, info["server"])
     _put_mods_back(srv, snap)
     for f in KEEP_FILES:
-        if f != "minebox-server.json" and (snap / f).exists():
+        if f != "igorsbox-server.json" and (snap / f).exists():
             shutil.copy2(snap / f, srv.dir / f)
     srv.save()
     return now

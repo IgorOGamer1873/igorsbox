@@ -12,8 +12,8 @@ app, said, answer = QApplication(sys.argv), [], [QMessageBox.Yes]
 for n in ("information", "warning", "critical", "question"):
     setattr(QMessageBox, n, staticmethod(lambda *a, n=n, **k: (said.append((n, a[2])), answer[0])[1]))
 from playit_fake import KEY, PROGRAM, Site
-from minebox import accounts, core, icons, paths, playit, servers, sources, theme, ui, ui_home, ui_playit, ui_servers, ui_shell, updates
-from minebox.instances import Instance
+from igorsbox import accounts, core, icons, paths, playit, servers, sources, theme, ui, ui_home, ui_playit, ui_servers, ui_shell, updates
+from igorsbox.instances import Instance
 paths.ensure(); ui.init(); site = Site(); playit.API = site.url; opened, fails, SHOTS = [], [], os.environ.get("SHOTS")
 updates.latest = lambda: {"version": "0.1", "url": "", "notes": "", "asset": None}
 sources.minecraft_versions = lambda: [{"id": v, "type": t, "time": "", "url": "", "source": "mojang"} for v, t in (("26.5-snapshot-1", "snapshot"), ("26.4", "release"), ("1.21.4", "release"))]
@@ -87,7 +87,7 @@ def search():
     def go(d): d.show(); d.edit.setText("backup"); shot(d, "search"); QTest.keyClick(d.edit, Qt.Key_Down); QTest.keyClick(d.edit, Qt.Key_Up); QTest.keyClick(d.edit, Qt.Key_Return); ran.append(d.go); return True
     real, ui_shell.SearchDialog.exec = ui_shell.SearchDialog.exec, go; pages = []; old, w.open_settings = w.open_settings, lambda p=0: pages.append(p)
     w.activateWindow(); assert pump(lambda: w.isActiveWindow(), 3), app.activeWindow(); QTest.keyClick(w, Qt.Key_K, Qt.ControlModifier); assert pump(lambda: pages == [4]), (ran, pages); w.open_settings, ui_shell.SearchDialog.exec = old, real
-    from minebox.ui_settings import SettingsDialog
+    from igorsbox.ui_settings import SettingsDialog
     d = SettingsDialog(w, st); assert [d.nav.item(i).text() for i in range(d.nav.count())] == [n for n, _w in w.settings_pages()]; assert d.lang.currentData() == os.environ.get("IGORSBOX_LANG", "en")
     for e in es:  # pages and tabs open without a crash
         if e[1] in (ui._tr("Calculators"), ui._tr("Page")): e[3]()
@@ -127,7 +127,7 @@ def tunnel():
 def every_window():
     """Each page and window in the new look: heading, icons, no text cut, empty lists that explain themselves."""
     from audit import audit
-    from minebox import ui_cleanup, ui_extras, ui_games, ui_horizon, ui_look, ui_settings, ui_transfer, ui_versions
+    from igorsbox import ui_cleanup, ui_extras, ui_games, ui_horizon, ui_look, ui_settings, ui_transfer, ui_versions
     i = Instance.create("Mods", "1.21.4", "fabric", "0.16.14"); w.refresh(); w.select(i.id); w.manage_instance(); iw = w.instance_windows[-1]; bad = []
 
     def look(x, name):
@@ -151,5 +151,21 @@ def every_window():
     assert not bad, bad; iw.close()
 
 
-for name, fn in (("first steps", newcomer), ("play without an account", no_account), ("side menu, icons and themes", side_menu), ("small screen", small_screen), ("search", search), ("new server", new_server), ("playit", tunnel), ("every window", every_window)): step(name, fn)
+def old_data():
+    """Servers made by 2.8.0: the file keeps its content under the new name, also inside the version backups; only our own sentence changes in the motd."""
+    import json
+    OLD = ("Mine" + "Box", "mine" + "box-server.json")
+    from igorsbox import migrate
+    a, b = servers.create("Velho", "paper", "1.21.8", port=25600), servers.create("Meu", "vanilla", "1.21.8", port=25601)
+    for s, motd in ((a, f"motd=Velho - made with {OLD[0]}\r\n"), (b, f"motd=Feito com {OLD[0]} por mim\n")):
+        (s.dir / "igorsbox-server.json").rename(s.dir / OLD[1]); (s.dir / "server.properties").write_bytes(b"#x\n" + motd.encode() + b"pvp=true\n")
+    snap = a.dir / "version-backups" / "1"; snap.mkdir(parents=True); (snap / OLD[1]).write_text("{}"); assert a.id not in [s.id for s in servers.list_servers()]
+    migrate.META.write_text(json.dumps({"data_version": 4})); migrate.run(); now = {s.id: s for s in servers.list_servers()}
+    assert now[a.id].port == 25600 and now[b.id].name == "Meu" and (snap / "igorsbox-server.json").exists() and not list(a.dir.rglob(OLD[1]))
+    assert (a.dir / "server.properties").read_bytes() == b"#x\nmotd=Velho - made with Igor's Box\r\npvp=true\n" and OLD[0].encode() in (b.dir / "server.properties").read_bytes(), "what the person wrote stays"
+    assert json.loads(migrate.META.read_text())["data_version"] == 5; migrate.run(); root = Path(__file__).resolve().parents[1] / "igorsbox"
+    assert [p.name for p in root.rglob("*") if p.suffix in (".py", ".json") and OLD[0].lower() in p.read_text(encoding="utf-8").lower()] == ["migrate.py"], "the old name is only in the migration"
+
+
+for name, fn in (("first steps", newcomer), ("play without an account", no_account), ("side menu, icons and themes", side_menu), ("small screen", small_screen), ("search", search), ("new server", new_server), ("playit", tunnel), ("every window", every_window), ("data from before 3.0.0", old_data)): step(name, fn)
 print("FAILED:", fails, flush=True); os._exit(bool(fails))

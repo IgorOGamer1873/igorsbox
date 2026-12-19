@@ -1,4 +1,4 @@
-"""MineBox Versions dialog: pick a preset, tick the parts you want, create the instance."""
+"""Igor's Box Versions dialog: pick a preset, tick the parts you want, create the instance."""
 import subprocess
 import threading
 from pathlib import Path

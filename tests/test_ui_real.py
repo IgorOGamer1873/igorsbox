@@ -4,7 +4,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 tmp = tempfile.mkdtemp()
 os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp+"/d", XDG_CONFIG_HOME=tmp+"/c", XDG_CACHE_HOME=tmp+"/k")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from minebox.i18n import _tr
+from igorsbox.i18n import _tr
 from pathlib import Path
 from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtCore import Qt, QMimeData, QUrl
@@ -13,7 +13,7 @@ app = QApplication(sys.argv)
 for n in ("information", "warning", "critical"):
     setattr(QMessageBox, n, staticmethod(lambda *a, **k: QMessageBox.Ok))
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
-from minebox import paths, ui, instances, core, modfiles, worldfiles, gamelog, servers
+from igorsbox import paths, ui, instances, core, modfiles, worldfiles, gamelog, servers
 paths.ensure(); ui.init()
 fails = []
 def step(name, fn):
@@ -96,7 +96,7 @@ def settings_tab():
     assert instances.list_instances()[0].name == "Renamed"
 step("instance settings save", settings_tab)
 def sd():
-    from minebox.ui_settings import SettingsDialog
+    from igorsbox.ui_settings import SettingsDialog
     d = SettingsDialog(w, st)
     d.theme.setCurrentIndex(1); d.accent.setCurrentIndex(1); d.proxy.setText("")
     d.accept()
@@ -122,9 +122,9 @@ def srv():
     w.sv.backups.set_server(s); w.sv.players.set_server(s); w.sv.mods_holder.set_server(s)
 step("server manager tabs/backups", srv)
 def newdlg():
-    from minebox.ui import NewInstanceDialog
+    from igorsbox.ui import NewInstanceDialog
     d = NewInstanceDialog(w); d.show(); d.close()
-    from minebox.ui_servers import NewServerDialog
+    from igorsbox.ui_servers import NewServerDialog
     d = NewServerDialog(w.sv, []); d.show(); d.close()
 step("new instance/server dialogs", newdlg)
 def dp():
@@ -132,7 +132,7 @@ def dp():
 step("datapack page", dp)
 
 def dpx():
-    from minebox import ui_dpextra
+    from igorsbox import ui_dpextra
     pk = Path(tmp)/"mypack"; (pk/"data"/"demo"/"function").mkdir(parents=True)
     (pk/"pack.mcmeta").write_text(json.dumps({"pack":{"pack_format":48,"description":"x"}}))
     (pk/"data"/"demo"/"function"/"a.mcfunction").write_text("say hello\ntellraw @a {\"text\":\"hello\"}\n")
@@ -155,7 +155,7 @@ def dup():
     st["view"] = "list"; w.apply_view(); w.refresh(); st["view"] = "grid"; w.apply_view()
 step("duplicate, search, groups, list view", dup)
 def prism_ui():
-    from minebox import modpacks
+    from igorsbox import modpacks
     pr = Path(tmp)/"pr2"; (pr/".minecraft").mkdir(parents=True)
     (pr/"mmc-pack.json").write_text(json.dumps({"components":[{"uid":"net.minecraft","version":"1.19.4"}]}))
     r = modpacks.import_prism(pr); assert r.mc == "1.19.4"
@@ -184,7 +184,7 @@ def game():
 step("game process: console, launch log, crash dialog", game)
 
 def versions_test():
-    from minebox import versions, sources, modrinth
+    from igorsbox import versions, sources, modrinth
     sources.loader_versions = lambda kind, mc: [{"id": "0.99.0", "label": "0.99.0", "stable": True}]
     calls = []
     def fake(slug, mc, loader, ptype, gd, *a, **k):
@@ -203,14 +203,14 @@ def versions_test():
     sources.loader_versions = lambda kind, mc: []
     try: versions.create_from_preset(p, {"lithium"}, "x"); raise SystemExit("should fail")
     except RuntimeError: pass
-    from minebox.ui_versions import VersionsDialog
+    from igorsbox.ui_versions import VersionsDialog
     d = VersionsDialog(w); d.show(); assert len(d.checks) == 6 and d.name.text().endswith("26.3"); d.close()
     w.open_versions if hasattr(w, "open_versions") else (_ for _ in ()).throw(AssertionError("no open_versions"))
-step("MineBox Versions preset", versions_test)
+step("Igor's Box Versions preset", versions_test)
 
 def transfer_test():
     import gzip, struct
-    from minebox import transfer
+    from igorsbox import transfer
     def tag(t, n): return struct.pack(">bH", t, len(n)) + n.encode()
     def sv(v): return struct.pack(">H", len(v)) + v.encode()
     data = (tag(10, "") + tag(10, "Data") + tag(8, "LevelName") + sv("Big") + tag(10, "Version") + tag(8, "Name") + sv("1.21.4") + b"\0" + b"\0" + b"\0")
@@ -233,7 +233,7 @@ def transfer_test():
     m, nm = transfer.copy_item(ia, transfer.list_items(ia, "mods")[0], es, "mods"); assert m.parent.name == "plugins" and nm
     st, _ = transfer.copy_item(ia, transfer.list_items(ia, "settings")[0], ib, "settings"); assert st.read_text() == "fov:70"
     assert (wd/"level.dat").exists()  # source untouched
-    from minebox.ui_transfer import TransferDialog
+    from igorsbox.ui_transfer import TransferDialog
     d = TransferDialog(w); d.show()
     for i in range(d.cat.count()):
         d.cat.setCurrentIndex(i)
@@ -241,7 +241,7 @@ def transfer_test():
 step("transfer between instances/servers", transfer_test)
 def horizon_test():
     import hashlib, io, tarfile, zipfile
-    from minebox import horizon_runtime as hr, paths as pp, core as cc
+    from igorsbox import horizon_runtime as hr, paths as pp, core as cc
     name = hr.asset_name()
     # release picking
     rels = [{"tag_name": "v2026.1.1", "assets": []},
@@ -288,9 +288,9 @@ def horizon_test():
     pth = pp.CACHE / "bad.zip"; pth.write_bytes(bad.getvalue())
     try: hr.safe_extract(pth, pp.CACHE / "bx"); raise AssertionError("traversal")
     except RuntimeError: pass
-    from minebox.ui_versions import VersionsDialog
+    from igorsbox.ui_versions import VersionsDialog
     d = VersionsDialog(w); d.show(); d.close()
-    from minebox.ui_horizon import HorizonDialog
+    from igorsbox.ui_horizon import HorizonDialog
     hd = HorizonDialog(w); hd.show()
     assert hd.btn["uninstall"].isEnabled() and hr.is_managed()
     if not pp.IS_WIN:
@@ -309,7 +309,7 @@ def horizon_test():
 step("horizon launcher runtime", horizon_test)
 def games_test():
     import shutil, stat
-    from minebox import games as gm
+    from igorsbox import games as gm
     root = Path(tmp) / "steamroot"; lib2 = Path(tmp) / "lib2"
     (root / "steamapps").mkdir(parents=True); (lib2 / "steamapps" / "common" / "Portal 2").mkdir(parents=True)
     (root / "steamapps" / "libraryfolders.vdf").write_text('"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n\t"1"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n' % (root, lib2))
@@ -348,14 +348,14 @@ def games_test():
         pr = gm.launch(g); assert pr.wait(10) == 0
     # the page
     w.settings["steam_path"] = str(root)
-    pg = w.games; w.show_page(4); w.apps.show_games(); assert pg.list.count() == 4, pg.list.count()
+    pg = w.games; w.show_page(8); assert pg.list.count() == 4, pg.list.count()
     pg.search.setText("portal"); assert pg.list.count() == 1; pg.search.setText("")
     pg.filter.setCurrentIndex(2); assert pg.list.count() == 2; pg.filter.setCurrentIndex(0)
     pg.list.setCurrentRow(0); assert pg.b_remove.isEnabled()
     pg.list.setCurrentRow(2); assert not pg.b_remove.isEnabled() and pg.b_play.isEnabled()
     pg.local[0].play_seconds = 0; pg.finished(pg.local[0], 4000); assert gm.load_games()[0].play_seconds == 4000
     pg.list.setCurrentRow(1); pg.remove(); assert len(gm.load_games()) == 1
-    from minebox.ui_games import GameDialog
+    from igorsbox.ui_games import GameDialog
     d = GameDialog(pg); d.name.setText("Dlg"); d.exe.setText(str(exe)); d.save(); assert d.result_game.name == "Dlg"
     d2 = GameDialog(pg); d2.save(); assert d2.result_game is None
     w.show_page(1)
@@ -365,7 +365,7 @@ step("games: steam + local", games_test)
 
 def desper_test():
     import subprocess, time as _t
-    from minebox import desper, ui_desper
+    from igorsbox import desper, ui_desper
     assert desper.AVAILABLE
     sm = desper.Sampler()
     procs, stats = sm.snapshot(); _t.sleep(0.6); procs, stats = sm.snapshot()
@@ -408,7 +408,7 @@ step("desper task manager", desper_test)
 
 def apps_test():
     import stat, time as _t
-    from minebox import apps
+    from igorsbox import apps
     def wait(cond, secs=8):
         end = _t.time() + secs
         while _t.time() < end and not cond():
@@ -428,7 +428,7 @@ def apps_test():
     assert "--bundle" in apps.flatpak_cmd("/a/b.flatpak") and "--from" in apps.flatpak_cmd("/a/b.flatpakref") and "--user" in apps.flatpak_cmd("/a/b.flatpak")
     w = ui.MainWindow(); w.show_page(4); app.processEvents()
     pg = w.apps
-    assert w.games is pg.games and pg.tabs.count() == 4
+    assert pg.tabs.count() == 3 and w.pages.widget(8) is w.games
     if paths.IS_WIN:
         sm = Path(tmp) / "pd" / "Microsoft/Windows/Start Menu/Programs"; sm.mkdir(parents=True)
         (sm / "Cool App.lnk").write_text(""); (sm / "Uninstall Cool.lnk").write_text("")
@@ -514,7 +514,7 @@ fi
         pg.install_flatpak(str(Path(tmp) / "x.txt")); assert _tr("Choose a .flatpak or .flatpakref file.") in pg.out.toPlainText()
         # ---- .exe: no runner -> clear message; with a fake wine -> runs through it with the shared prefix
         exe = Path(tmp) / "setup.exe"; exe.write_text("MZ")
-        from minebox import games as gm
+        from igorsbox import games as gm
         os.environ["PATH"] = str(bindir) + os.pathsep + "/nonexistent"
         try: apps.exe_plan(exe); raise AssertionError("no runner but plan built")
         except RuntimeError as e: assert "umu" in str(e) or "Wine" in str(e) or "wine" in str(e).lower()
@@ -537,7 +537,7 @@ step("apps: list, run inside, appimage, flatpak, exe", apps_test)
 
 def apps_manage_test():
     import time as _t
-    from minebox import apps
+    from igorsbox import apps
     def wait(cond, secs=8):
         end = _t.time() + secs
         while _t.time() < end and not cond():
@@ -622,57 +622,16 @@ def apps_manage_test():
         os.environ["PATH"] = old
     w.close()
 step("apps: favorites, hide, launch options, uninstall", apps_manage_test)
-def rebrand_test():
-    import shutil
-    from minebox import rebrand
-    T = Path(tempfile.mkdtemp())
-    def setup(tag):
-        od, nd, oc, nc = T/tag/"od", T/tag/"nd", T/tag/"oc", T/tag/"nc"
-        (od/"instances"/"x"/".minecraft"/"saves"/"w").mkdir(parents=True); (od/"instances"/"x"/".minecraft"/"saves"/"w"/"level.dat").write_bytes(b"L")
-        (od/"instances"/"x"/"instance.json").write_text(json.dumps({"java": str(od/"java"/"j"), "name": "X"}))
-        (od/"meta.json").write_text("{}"); oc.mkdir(); (oc/"settings.json").write_text(json.dumps({"accent": "green", "d": str(od)}))
-        paths.LEGACY = [(od, nd), (oc, nc)]
-        return od, nd, oc, nc
-    saved = paths.LEGACY
-    try:
-        od, nd, oc, nc = setup("copy")
-        assert len(rebrand.pending()) == 2 and rebrand.legacy_exists()
-        rebrand.migrate("copy")
-        assert (od/"instances"/"x"/"instance.json").exists() and (nd/"instances"/"x"/".minecraft"/"saves"/"w"/"level.dat").read_bytes() == b"L"
-        assert str(nd) in (nd/"instances"/"x"/"instance.json").read_text() and str(od) not in (nd/"instances"/"x"/"instance.json").read_text()
-        assert str(od) in (od/"instances"/"x"/"instance.json").read_text()  # old copy untouched
-        assert str(nc) not in (nc/"settings.json").read_text() or True
-        assert rebrand.pending() == []
-        od, nd, oc, nc = setup("move")
-        rebrand.migrate("move")
-        assert not od.exists() and not oc.exists() and (nd/"instances"/"x"/"instance.json").exists()
-        # merge: never overwrites
-        od, nd, oc, nc = setup("merge")
-        (nd/"instances"/"y").mkdir(parents=True); (nd/"instances"/"y"/"instance.json").write_text("{}")
-        (od/"instances"/"y").mkdir(); (od/"instances"/"y"/"instance.json").write_text('{"old": 1}')
-        n = rebrand.merge_legacy(); assert n >= 1
-        assert (nd/"instances"/"y"/"instance.json").read_text() == "{}" and (nd/"instances"/"x"/"instance.json").exists()
-        assert str(od) not in (nd/"instances"/"x"/"instance.json").read_text()
-        # failed copy leaves the old data alone
-        od, nd, oc, nc = setup("fail")
-        real = shutil.copytree
-        shutil.copytree = lambda *a, **k: (_ for _ in ()).throw(OSError("disk full"))
-        try:
-            try: rebrand.migrate("copy"); raise AssertionError
-            except RuntimeError as e: assert "disk full" in str(e)
-        finally: shutil.copytree = real
-        assert (od/"instances"/"x"/"instance.json").exists() and not nd.exists()
-    finally:
-        paths.LEGACY = saved
+def accent_test():
     # accent migration green -> red
-    from minebox import migrate
+    from igorsbox import migrate
     (paths.CONFIG).mkdir(parents=True, exist_ok=True)
     (paths.CONFIG/"settings.json").write_text(json.dumps({"accent": "green"})); migrate._v4()
     assert json.loads((paths.CONFIG/"settings.json").read_text())["accent"] == "red"
     (paths.CONFIG/"settings.json").write_text(json.dumps({"accent": "blue"})); migrate._v4()
     assert json.loads((paths.CONFIG/"settings.json").read_text())["accent"] == "blue"
     assert core.DEFAULTS["accent"] == "red"
-step("rebrand: move/copy/merge", rebrand_test)
+step("old green accent becomes red", accent_test)
 def close():
     w.close()
 step("close", close)

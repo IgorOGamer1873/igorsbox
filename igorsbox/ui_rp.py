@@ -1037,7 +1037,7 @@ class ResourcePackPage(QWidget):
         self.tb.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         self.pack_acts = []
         for entry in ((_tr("New pack"), "plus", self.new_pack, False), (_tr("Open folder"), "folder-open", self.open_dialog, False),
-                                     (_tr("Open .zip"), "file-archive", self.open_zip, False), (_tr("From an instance"), "gamepad-2", self.open_from_instance, False), None,
+                                     (_tr("Open .zip"), "file-archive", self.open_zip, False), (_tr("From an instance"), "pickaxe", self.open_from_instance, False), None,
                                      (_tr("New item look"), "wand-sparkles", self.new_item, True), (_tr("Check"), "circle-check", self.check_pack, True),
                                      (_tr("Pack settings"), "settings-2", self.edit_pack, True), (_tr("Show Folder"), "folder", self.show_folder, True), None,
                                      (_tr("Install"), "download", self.install, True), (_tr("Export .zip"), "upload", self.export, True)):
@@ -1053,7 +1053,7 @@ class ResourcePackPage(QWidget):
         self.stack = QStackedWidget()
         lay.addWidget(self.stack, 1)
         empty = empty_page("palette", _tr("Resource Pack Editor"), _tr("A resource pack changes how the game looks and sounds, without any mod. Paint a texture, swap a sound, rename an item, and send it to the game."),
-                           ((_tr("New resource pack"), "plus", self.new_pack), (_tr("Open folder"), "folder-open", self.open_dialog), (_tr("Open .zip"), "file-archive", self.open_zip), (_tr("From an instance"), "gamepad-2", self.open_from_instance)))
+                           ((_tr("New resource pack"), "plus", self.new_pack), (_tr("Open folder"), "folder-open", self.open_dialog), (_tr("Open .zip"), "file-archive", self.open_zip), (_tr("From an instance"), "pickaxe", self.open_from_instance)))
         self.recent = icons.put(QPushButton(""), "history")
         self.recent.clicked.connect(lambda: self.open_pack(self.win.settings["last_respack"]))
         empty.layout().addWidget(self.recent, 0, Qt.AlignHCenter)

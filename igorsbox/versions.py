@@ -1,4 +1,4 @@
-"""MineBox Versions: ready-made instance presets (Fabric + mods that use native Rust code or optimise the game).
+"""Igor's Box Versions: ready-made instance presets (Fabric + mods that use native Rust code or optimise the game).
 
 Everything is resolved live from Modrinth, so a mod without a build for the preset's Minecraft version is skipped
 and reported instead of failing. Nothing here replaces the game engine: these are normal Fabric instances."""

@@ -1,5 +1,6 @@
 """Keeps your data (worlds, instances, accounts) working across Igor's Box updates."""
 import json
+import re
 import shutil
 import time
 
@@ -29,7 +30,21 @@ def _v4():
         f.write_text(json.dumps(d, indent=2))
 
 
-MIGRATIONS = {2: _v2, 3: _v3, 4: _v4}  # step N upgrades data from version N-1 to N; add new steps here in future releases
+def _v5():
+    """The app had another name before: its file in each server, and the sentence it wrote in the list of servers."""
+    s = paths.DATA / "servers"
+    for d in [p for pat in ("*", "*/version-backups/*", "*/version-backups/*/software") for p in s.glob(pat)]:
+        old, new = d / "minebox-server.json", d / "igorsbox-server.json"
+        if old.is_file() and not new.exists():
+            old.rename(new)
+    for f in s.glob("*/server.properties"):
+        b = f.read_bytes()
+        n = re.sub(rb"(?m)^(motd=.* - (?:made with|feito com o)) MineBox(?=\r?$)", rb"\1 Igor's Box", b)
+        if n != b:
+            f.write_bytes(n)
+
+
+MIGRATIONS = {2: _v2, 3: _v3, 4: _v4, 5: _v5}  # step N upgrades data from version N-1 to N; add new steps here in future releases
 
 
 def _snapshot():

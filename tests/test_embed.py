@@ -10,8 +10,8 @@ app = QApplication(sys.argv)
 for n in ("information", "warning", "critical"):
     setattr(QMessageBox, n, staticmethod(lambda *a, **k: QMessageBox.Ok))
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
-from minebox import paths, ui, apps, xembed
-from minebox.i18n import _tr
+from igorsbox import paths, ui, apps, xembed
+from igorsbox.i18n import _tr
 paths.ensure(); ui.init()
 fails = []
 def step(name, fn):
@@ -56,7 +56,7 @@ def embed_test():
     assert it.wid and it.wid in pg.embedded_ids
     chain = parents_of(it.wid)
     assert int(it.container.winId()) in chain or int(w.winId()) in chain, (chain, int(w.winId()))
-    assert pg.stack.currentWidget() is it.container and pg.tabs.currentIndex() == 3
+    assert pg.stack.currentWidget() is it.container and pg.tabs.currentIndex() == 2
     pg.toggle_log(); assert pg.stack.currentWidget() is pg.run_log and _tr("Window found and placed inside Igor's Box.") in pg.run_log.toPlainText()
     pg.toggle_log(); assert pg.stack.currentWidget() is it.container
     # Stop #1 asks the window to close politely; the client quits by itself

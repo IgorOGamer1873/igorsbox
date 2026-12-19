@@ -10,7 +10,7 @@ if os.environ.get("IGORSBOX_TEST_EULA") != "1":
 tmp = tempfile.mkdtemp()
 os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp + "/d", XDG_CONFIG_HOME=tmp + "/c", XDG_CACHE_HOME=tmp + "/k", IGORSBOX_LANG="en")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from minebox import cmdtree, completions, core, datapacks as dp, dpbuild as B, dptest, paths
+from igorsbox import cmdtree, completions, core, datapacks as dp, dpbuild as B, dptest, paths
 paths.ensure()
 bad = 0
 

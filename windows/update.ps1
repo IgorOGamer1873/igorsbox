@@ -11,7 +11,7 @@ $dest = Join-Path $env:LOCALAPPDATA "Programs\IgorsBox"
 $tmp = Join-Path $env:TEMP ("igorsbox-update-" + [guid]::NewGuid().ToString("N"))
 
 function Get-Version($dir) {
-    $f = Join-Path $dir "minebox\__init__.py"
+    $f = Join-Path $dir "igorsbox\__init__.py"
     if (Test-Path $f) {
         $m = Select-String -Path $f -Pattern '__version__ = "([^"]+)"' | Select-Object -First 1
         if ($m) { return $m.Matches[0].Groups[1].Value }
@@ -42,7 +42,7 @@ try {
     $x = Join-Path $tmp "x"
     try { Expand-Archive -Path $zip -DestinationPath $x -Force } catch { throw "That is not a valid Igor's Box package (.zip)." }
     $inst = Get-ChildItem $x -Recurse -Depth 2 -Filter "install.ps1" | Select-Object -First 1
-    if (-not $inst -or -not (Test-Path (Join-Path $inst.DirectoryName "minebox\__init__.py"))) { throw "That package does not look like Igor's Box." }
+    if (-not $inst -or -not (Test-Path (Join-Path $inst.DirectoryName "igorsbox\__init__.py"))) { throw "That package does not look like Igor's Box." }
     $pdir = $inst.DirectoryName
     Write-Host ("Updating Igor's Box " + (Get-Version (Join-Path $dest "app")) + " -> " + (Get-Version $pdir))
 
@@ -62,7 +62,7 @@ try {
             Copy-Item -Recurse -Force $w.FullName $target
         }
     }
-    $running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -match "-m minebox" })
+    $running = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine -match "-m igorsbox" })
     if ($running.Count -gt 0) { Write-Host "Igor's Box is open right now: restart it after the update to use the new version." }
 
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $inst.FullName -Silent

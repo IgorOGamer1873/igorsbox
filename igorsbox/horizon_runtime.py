@@ -1,6 +1,6 @@
 """Fetch and drive the OFFICIAL Horizon launcher (github.com/horizon-rust/horizon).
 
-MineBox never downloads Horizon game builds itself and never touches Horizon's signing, account or
+Igor's Box never downloads Horizon game builds itself and never touches Horizon's signing, account or
 registration checks: it downloads the official launcher once (verified against the release's SHA256SUMS)
 and calls its documented CLI (`versions`, `install`, `play`, `settings`).
 """
@@ -37,7 +37,7 @@ def _exe_name():
 
 
 def managed_launcher():
-    """The launcher MineBox itself downloaded, if any."""
+    """The launcher Igor's Box itself downloaded, if any."""
     if home().exists():
         for p in sorted(home().rglob(_exe_name())):
             if p.is_file():
@@ -138,7 +138,7 @@ def safe_extract(archive, dest):
 
 
 def install_launcher(prog=None, session=None):
-    """Download the official launcher into MineBox's own folder. Returns (tag, exe)."""
+    """Download the official launcher into Igor's Box's own folder. Returns (tag, exe)."""
     s = session or requests
     r = s.get(API, timeout=30)
     r.raise_for_status()
@@ -182,7 +182,7 @@ def install_version(tag):
     return run(["install", tag])
 
 
-# MineBox profile: only settings the launcher documents. Keeps disk use low for people who never
+# Igor's Box profile: only settings the launcher documents. Keeps disk use low for people who never
 # open Horizon's own window. Account sign-in and the first game preparation stay in Horizon itself.
 PROFILE = [("prune-old-versions", "on"), ("keep-versions", "2"), ("while-playing", "minimize")]
 
@@ -241,7 +241,7 @@ def remove_version(tag):
 
 
 def remove_managed_launcher():
-    """Delete only the launcher program MineBox downloaded. Never touches an external install,
+    """Delete only the launcher program Igor's Box downloaded. Never touches an external install,
     and not Horizon's own data (worlds, builds): remove builds first with remove_version()."""
     h = home().resolve()
     if paths.DATA.resolve() not in h.parents:

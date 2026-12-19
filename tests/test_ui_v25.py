@@ -13,9 +13,9 @@ said = []
 for n in ("information", "warning", "critical"):
     setattr(QMessageBox, n, staticmethod(lambda *a, **k: (said.append(a[2] if len(a) > 2 else ""), QMessageBox.Yes)[1]))
 QMessageBox.question = staticmethod(lambda *a, **k: (said.append(a[2]), QMessageBox.Yes)[1])
-from minebox import core, datapacks as dp, diary, dptest, gamelog, instances, modfiles, paths, servers, serverversion as sv, ui, updates, worldbackups as wb
-from minebox import ui_extras as X, ui_serverpack as SP, ui_dpcreators as C
-from minebox.i18n import _tr
+from igorsbox import core, datapacks as dp, diary, dptest, gamelog, instances, modfiles, paths, servers, serverversion as sv, ui, updates, worldbackups as wb
+from igorsbox import ui_extras as X, ui_serverpack as SP, ui_dpcreators as C
+from igorsbox.i18n import _tr
 paths.ensure(); ui.init()
 updates.latest = lambda: {"version": "0.1", "url": "", "notes": "", "asset": None}
 st = core.Settings(); ui.apply_theme(app, st)
@@ -45,7 +45,7 @@ inst = instances.Instance.create("Survival", "1.21.1", "fabric", "0.16.5")
 U = "11111111-2222-3333-4444-555555555555"
 world = inst.game_dir / "saves" / "Mundo"
 (world / "players/stats").mkdir(parents=True); (world / "players/advancements").mkdir()
-from minebox import worldfiles
+from igorsbox import worldfiles
 (world / "level.dat").write_bytes(b"\x0a\x00\x00\x00")
 (world / "players/stats" / f"{U}.json").write_text(json.dumps({"stats": {"minecraft:custom": {"minecraft:play_time": 90000, "minecraft:deaths": 4, "minecraft:walk_one_cm": 1234500, "minecraft:mob_kills": 31}, "minecraft:mined": {"minecraft:deepslate_diamond_ore": 9, "minecraft:stone": 800}, "minecraft:killed_by": {"minecraft:creeper": 3}}}))
 (world / "players/advancements" / f"{U}.json").write_text(json.dumps({"minecraft:story/mine_diamond": {"done": True, "criteria": {"a": "2026-12-01 12:00:00 +0000"}}}))
@@ -113,7 +113,7 @@ step("gallery", gallery)
 
 
 def settings():
-    from minebox.ui_settings import SettingsDialog
+    from igorsbox.ui_settings import SettingsDialog
     d = SettingsDialog(w, w.settings); d.show()
     d.wb_keep.setValue(7); d.auto_upd.setChecked(False); d.nav.setCurrentRow(4); shot(d, "settings_backups"); d.accept()
     assert core.Settings()["world_backup_keep"] == 7 and core.Settings()["auto_check_updates"] is False
@@ -122,7 +122,7 @@ def settings():
 step("settings", settings)
 
 # --- launch: backup first, and the question when it fails
-from minebox import installer, accounts
+from igorsbox import installer, accounts
 
 
 def launching():

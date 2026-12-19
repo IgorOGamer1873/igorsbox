@@ -37,7 +37,3 @@ NEW IN 1.5
   files onto it, Modrinth mod updates, log viewer with filters and crash dialog, .mrpack import/export, Prism import, light theme,
   full Settings (Ctrl+,), backups / players / plugins in the Server Manager, search and tellraw in the Datapack Editor.
   Not tested on real Windows yet: only simulated on Linux with the Windows code paths switched on.
-
-
-Coming from MineBox? Run install.bat again: it replaces the old program. On the first start, Igor's Box offers to move or copy your old data
-(%LOCALAPPDATA%\MineBox) so your instances, worlds, servers and accounts come with you.

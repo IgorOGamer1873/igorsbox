@@ -23,7 +23,7 @@ ICON_OF = {
     "stethoscope": "Explain this log", "scroll-text": "View log|Show output", "star": "Favorite|Remove favorite", "eye-off": "Hide", "eye": "Unhide|Show more", "info": "Details",
     "crown": "Make operator", "user-minus": "Remove operator|Remove from whitelist", "user-plus": "Add account|Add to whitelist", "door-open": "Kick", "ban": "Ban", "shield-check": "Unban", "monitor": "Run in Igor's Box",
     "list-checks": "All|Select all", "circle-dashed": "None|Select none", "arrow-up": "Go to top", "check": "Apply to my account|It worked|Leave it off and finish|Create it|OK", "text-cursor-input": "Insert into editor|Insert|Use the colour above", "log-in": "Sign in",
-    "undo-2": "Undo|Undo last answer", "redo-2": "Redo", "eraser": "Eraser", "paint-bucket": "Fill", "pipette": "Pick colour|Pick", "arrow-left-right": "Transfer data from the old MineBox", "clock": "Later", "file-plus": "New file|New function", "folder-plus": "New folder",
+    "undo-2": "Undo|Undo last answer", "redo-2": "Redo", "eraser": "Eraser", "paint-bucket": "Fill", "pipette": "Pick colour|Pick", "clock": "Later", "file-plus": "New file|New function", "folder-plus": "New folder",
     "rocket": "Horizon", "key-round": "Trouble? Use a pasted address instead", "settings-2": "Manage"}
 _names = {}
 

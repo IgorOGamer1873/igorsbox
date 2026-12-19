@@ -5,8 +5,8 @@ tmp = tempfile.mkdtemp()
 os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp + "/d", XDG_CONFIG_HOME=tmp + "/c", XDG_CACHE_HOME=tmp + "/k", IGORSBOX_LANG="en")
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 import cf_fake as F
-from minebox import core, curseforge as C, installer, modpacks, modrinth, paths, servers, sources as s
-from minebox.instances import Instance
+from igorsbox import core, curseforge as C, installer, modpacks, modrinth, paths, servers, sources as s
+from igorsbox.instances import Instance
 paths.ensure()
 bad = []
 

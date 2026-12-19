@@ -4,29 +4,6 @@ import os
 import sys
 
 
-def ask_transfer(app):
-    """Old MineBox data found: offer to move or copy it to Igor's Box before anything is created."""
-    from PySide6.QtWidgets import QMessageBox
-    from . import rebrand
-    if not rebrand.pending():
-        return
-    box = QMessageBox()
-    box.setWindowTitle("Igor's Box")
-    box.setIcon(QMessageBox.Question)
-    box.setText(_tr("MineBox is now Igor's Box.\n\nBring your instances, worlds, servers, skins and accounts over?"))
-    box.setInformativeText(_tr('Move: renames your data folders (fast, nothing is left in the old place).\nCopy: keeps the old MineBox data too (needs free disk space).\nStart fresh: leaves the old data alone and starts empty; you can transfer later in Settings.'))
-    mv = box.addButton(_tr('Move'), QMessageBox.AcceptRole)
-    cp = box.addButton(_tr('Copy'), QMessageBox.AcceptRole)
-    box.addButton(_tr('Start fresh'), QMessageBox.RejectRole)
-    box.exec()
-    mode = "move" if box.clickedButton() is mv else "copy" if box.clickedButton() is cp else None
-    if mode:
-        try:
-            rebrand.migrate(mode)
-        except RuntimeError as e:
-            QMessageBox.warning(None, "Igor's Box", _tr('{}\n\nYour old MineBox data was not changed.').format(e))
-
-
 def _qt_translations(app):
     """Standard Qt dialog buttons (Yes/No/Cancel, file dialogs) in the chosen language, when Qt ships the file."""
     from . import i18n
@@ -75,7 +52,6 @@ def main():
     app.setApplicationDisplayName("Igor's Box")
     app.setDesktopFileName("igorsbox")
     _qt_translations(app)
-    ask_transfer(app)
     paths.ensure()
     if sys.stderr is None or sys.stdout is None:  # pythonw has no console: keep errors in a log file you can send me
         log = open(paths.DATA / "igorsbox.log", "a", encoding="utf-8", buffering=1)

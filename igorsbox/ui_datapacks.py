@@ -1,4 +1,4 @@
-"""MineBox Datapack Editor page (PySide6)."""
+"""Igor's Box Datapack Editor page (PySide6)."""
 import html
 import re
 import shutil

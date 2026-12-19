@@ -1143,7 +1143,7 @@ class MainWindow(QMainWindow):
         cl.addWidget(self.tb)
 
         self.stack = QStackedWidget()
-        empty = empty_page("gamepad-2", _tr("Your first Minecraft"), _tr("An instance is a Minecraft of its own: it has its version, its worlds and its mods, and never mixes with the others. Make as many as you want."),
+        empty = empty_page("pickaxe", _tr("Your first Minecraft"), _tr("An instance is a Minecraft of its own: it has its version, its worlds and its mods, and never mixes with the others. Make as many as you want."),
                            ((_tr("New instance"), "plus", self.add_instance), (_tr("Import a modpack"), "download", self.import_mrpack), (_tr("Bring from another launcher"), "arrow-left-right", self.open_transfer)))
         self.list = QListWidget()
         self.list.setObjectName("instances")
@@ -1194,7 +1194,6 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.sv)
         from .ui_apps import AppsPage
         self.apps = AppsPage(self)
-        self.games = self.apps.games  # Games is a sub-tab of Apps
         self.pages.addWidget(self.apps)
         from .ui_desper import DesperPage
         self.desper = DesperPage(self)
@@ -1205,6 +1204,9 @@ class MainWindow(QMainWindow):
         from .ui_calc import CalcPage
         self.calc = CalcPage(self)
         self.pages.addWidget(self.calc)
+        from .ui_games import GamesPage
+        self.games = GamesPage(self)
+        self.pages.addWidget(self.games)
         root.addWidget(self.pages, 1)
         self.setCentralWidget(central)
 
@@ -1275,14 +1277,15 @@ class MainWindow(QMainWindow):
 
         self.nav_home = item(_tr("Home"), "house", 0, _tr("Where to start and what you were doing"))
         group(_tr("Play"))
-        self.nav = item(_tr("Launcher"), "gamepad-2", 1, _tr("Your Minecrafts: versions, mods, worlds and skins"), "instances")
+        self.nav = item(_tr("Launcher"), "pickaxe", 1, _tr("Your Minecrafts: versions, mods, worlds and skins"), "instances")
+        self.nav_games = item(_tr("Games"), "gamepad-2", 8, _tr("Your Steam games and any other game on this PC"), "steam")
         self.nav_sv = item(_tr("Servers"), "server", 3, _tr("Play with friends on a server that runs on this PC"), "playit")
         group(_tr("Create"))
         self.nav_dp = item(_tr("Datapacks"), "braces", 2, _tr("New recipes, commands and bosses, with help while you type"), _tr("Datapack Editor"))
         self.nav_rp = item(_tr("Resource packs"), "palette", 6, _tr("Change textures, sounds and texts of the game"), _tr("Resource Pack Editor"))
         group(_tr("Tools"))
         self.nav_calc = item(_tr("Calculators"), "calculator", 7, _tr("Portals, anvil, XP, circles and chests"))
-        self.nav_games = item(_tr("Apps"), "layout-grid", 4, _tr("Programs on this PC and your Steam games"), _tr("Games"))
+        self.nav_apps = item(_tr("Apps"), "layout-grid", 4, _tr("Open, install and run programs of this PC"), "appimage flatpak exe")
         self.nav_desper = item("Desper", "eye", 5, _tr("What is using the memory and CPU of this PC"), _tr("Task manager"))
         nl.addStretch()
         area.setWidget(inner)
@@ -1346,6 +1349,8 @@ class MainWindow(QMainWindow):
             self.desper.on_hide()
         if i == 4:
             self.apps.on_show()
+        if i == 8:
+            self.games.on_show()
         if i == 0:
             self.home.refresh()
         elif i == 2:

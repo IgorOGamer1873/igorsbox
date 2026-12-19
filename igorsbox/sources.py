@@ -1,4 +1,4 @@
-"""Live version sources. Everything is fetched on demand, so new releases show up without updating MineBox."""
+"""Live version sources. Everything is fetched on demand, so new releases show up without updating Igor's Box."""
 import re
 import xml.etree.ElementTree as ET
 
@@ -63,7 +63,7 @@ def prism_to_mojang(pj):
     return {"id": pj["version"], "type": pj.get("type", "release"), "mainClass": pj["mainClass"],
             "minecraftArguments": pj.get("minecraftArguments", ""), "assetIndex": pj["assetIndex"],
             "libraries": libs, "downloads": {"client": jar}, "javaVersion": {"majorVersion": min(majors)},
-            "_minebox_source": "prism"}
+            "_source": "prism"}
 
 
 def _game_set(base):

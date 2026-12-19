@@ -11,10 +11,10 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QTabWidget
 app, said = QApplication(sys.argv), []
 for n in ("information", "warning", "critical", "question"):
     setattr(QMessageBox, n, staticmethod(lambda *a, n=n, **k: (said.append((n, a[2])), QMessageBox.Yes)[1]))
-from minebox import cmdtree, completions, core, paths, ui, updates
+from igorsbox import cmdtree, completions, core, paths, ui, updates
 paths.ensure(); ui.init()
 updates.latest = lambda: {"version": "0.1", "url": "", "notes": "", "asset": None}
-from minebox.instances import Instance
+from igorsbox.instances import Instance
 st = core.Settings(); ui.apply_theme(app, st)
 fails, SHOTS = [], os.environ.get("SHOTS")
 
@@ -40,7 +40,7 @@ def step(name, fn):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cf_fake as F
-from minebox import curseforge, sources
+from igorsbox import curseforge, sources
 real_get = core.S.get
 core.S.get = lambda url, **k: F.get(url, **k) if any(d in url for d in ("curseforge.com", "forgecdn.net", "elsewhere.net")) else real_get(url, **k)
 opened = []; QDesktopServices.openUrl = staticmethod(lambda u: opened.append(u.toString()))
@@ -49,7 +49,7 @@ w = ui.MainWindow(); w.show(); w.refresh(); w.list.setCurrentRow(0)
 
 
 def search():
-    from minebox.ui_settings import SettingsDialog
+    from igorsbox.ui_settings import SettingsDialog
     d = ui.ModsDialog(w, inst, "mod"); d.show()
     assert pump(lambda: d.list.count() > 5), d.status.text(); shot(d, "modrinth")
     assert d.page.isEnabled() and d.page_of(d.hits[0]).startswith("https://modrinth.com/project/")
@@ -86,7 +86,7 @@ def lists():
         d.search.setText(mc); it = next(d.tree.topLevelItem(i) for i in range(d.tree.topLevelItemCount()) if d.tree.topLevelItem(i).text(0) == mc)
         d.tree.setCurrentItem(it); assert pump(lambda: d.lver.currentData()), k; shot(d, "new_" + k); d.search.setText("")
     d.close()
-    from minebox.ui_servers import NewServerDialog
+    from igorsbox.ui_servers import NewServerDialog
     v = NewServerDialog(w.sv, []); v.show(); assert pump(lambda: v.mc.count() > 0)
     for k, mc in (("neoforge", "1.20.1"), ("legacy-fabric", "1.8.9")):
         v.kind.setCurrentIndex(v.kind.findData(k)); assert pump(lambda: v.mc.findText(mc) >= 0), k

@@ -10,7 +10,7 @@ $startMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\IgorsBox"
 
 function Get-Version($dir) {
-    $f = Join-Path $dir "minebox\__init__.py"
+    $f = Join-Path $dir "igorsbox\__init__.py"
     if (Test-Path $f) {
         $m = Select-String -Path $f -Pattern '__version__ = "([^"]+)"' | Select-Object -First 1
         if ($m) { return $m.Matches[0].Groups[1].Value }
@@ -61,7 +61,7 @@ function New-Shortcut($path, $target, $arguments, $workdir, $icon, $desc) {
 
 try {
     $newv = Get-Version $here
-    if (Test-Path (Join-Path $app "minebox")) {
+    if (Test-Path (Join-Path $app "igorsbox")) {
         Write-Host ("Updating Igor's Box " + (Get-Version $app) + " -> " + $newv + " (your worlds, accounts and settings are kept)")
     } else {
         Write-Host ("Installing Igor's Box " + $newv)
@@ -101,11 +101,11 @@ try {
 
     # 3. program files: swap the folder only after the new copy is complete
     New-Item -ItemType Directory -Force -Path $app | Out-Null
-    $new = Join-Path $app "minebox.new"
-    $cur = Join-Path $app "minebox"
-    $old = Join-Path $app "minebox.old"
+    $new = Join-Path $app "igorsbox.new"
+    $cur = Join-Path $app "igorsbox"
+    $old = Join-Path $app "igorsbox.old"
     foreach ($p in @($new, $old)) { if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
-    Copy-Item -Recurse -Force (Join-Path $here "minebox") $new
+    Copy-Item -Recurse -Force (Join-Path $here "igorsbox") $new
     foreach ($d in @(Get-ChildItem $new -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue)) {
         Remove-Item -Recurse -Force $d.FullName -ErrorAction SilentlyContinue
     }
@@ -119,26 +119,21 @@ try {
     }
     $icon = Join-Path $dest "igorsbox.ico"
     Copy-Item -Force (Join-Path $cur "assets\igorsbox.ico") $icon
-    $console = "@echo off`r`ncd /d `"%~dp0app`"`r`n`"%~dp0venv\Scripts\python.exe`" -m minebox`r`npause`r`n"
+    $console = "@echo off`r`ncd /d `"%~dp0app`"`r`n`"%~dp0venv\Scripts\python.exe`" -m igorsbox`r`npause`r`n"
     Set-Content -Path (Join-Path $dest "igorsbox-console.bat") -Value $console -Encoding ASCII -NoNewline
 
-    # 3b. Igor's Box replaces MineBox: remove the old program files only. The old data folder is NOT touched.
-    foreach ($old in @((Join-Path $env:LOCALAPPDATA "Programs\MineBox"),
-                       (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\MineBox.lnk"),
-                       (Join-Path ([Environment]::GetFolderPath("Desktop")) "MineBox.lnk"))) {
-        if (Test-Path $old) { Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue }
-    }
-    Remove-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MineBox" -Recurse -Force -ErrorAction SilentlyContinue
+    $before3 = Join-Path $app "minebox"  # name of this folder up to 2.8.0
+    if (Test-Path $before3) { Remove-Item -Recurse -Force $before3 -ErrorAction SilentlyContinue }
 
     # 4. shortcuts
     $pyw = Join-Path $venv "Scripts\pythonw.exe"
     New-Item -ItemType Directory -Force -Path $startMenu | Out-Null
-    New-Shortcut (Join-Path $startMenu "Igor's Box.lnk") $pyw "-m minebox" $app $icon "Igor's Box - Minecraft tools and your games"
+    New-Shortcut (Join-Path $startMenu "Igor's Box.lnk") $pyw "-m igorsbox" $app $icon "Igor's Box - Minecraft tools and your games"
     $deskLnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Igor's Box.lnk"
     $wantDesktop = $false
     if (-not $Silent -and -not $NoDesktop) { $wantDesktop = ((Read-Host "Create a desktop shortcut? [Y/n]") -notmatch "^[Nn]") }
     if ($wantDesktop -or (Test-Path $deskLnk)) {
-        New-Shortcut $deskLnk $pyw "-m minebox" $app $icon "Igor's Box - Minecraft tools and your games"
+        New-Shortcut $deskLnk $pyw "-m igorsbox" $app $icon "Igor's Box - Minecraft tools and your games"
     }
 
     # 5. entry in Settings > Apps (so it can be uninstalled from there)
@@ -156,7 +151,7 @@ try {
     Write-Host "Update later: update.bat <new igorsbox .zip>  (or Igor's Box home screen > Update from file)"
     if (-not $Silent) {
         if ((Read-Host "Launch Igor's Box now? [Y/n]") -notmatch "^[Nn]") {
-            Start-Process $pyw -ArgumentList "-m minebox" -WorkingDirectory $app
+            Start-Process $pyw -ArgumentList "-m igorsbox" -WorkingDirectory $app
         }
     }
 } catch {

@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root))
 home = os.environ.get("CHECKER_HOME") or tempfile.mkdtemp()
 os.environ.update(HOME=home, XDG_DATA_HOME=home + "/d", XDG_CONFIG_HOME=home + "/c", XDG_CACHE_HOME=home + "/k", IGORSBOX_LANG="en")
-from minebox import cmdtree, completions, paths  # noqa: E402
+from igorsbox import cmdtree, completions, paths  # noqa: E402
 paths.ensure()
 truth = json.loads((root / "tests" / "command_truth.json").read_text(encoding="utf-8"))
 # Things the checker lets pass on purpose: ids of other namespaces (mods, other packs) and what depends on the item itself.

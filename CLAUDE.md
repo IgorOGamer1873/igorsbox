@@ -1,21 +1,21 @@
-# Igor's Box (contains MineBox)
+# Igor's Box
 
-App = Igor's Box; the Minecraft launcher part is called MineBox. Linux (Arch first) and Windows. The python package is still `minebox`. Python 3.12 + PySide6 + requests.
-Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, Apps (with Games as a sub-tab), Calculators, Desper. Version in `minebox/__init__.py`.
+Minecraft toolbox for Linux (Arch first) and Windows. Python package: `igorsbox`. Python 3.12 + PySide6 + requests.
+Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, Games, Apps, Calculators, Desper. Version in `igorsbox/__init__.py`.
 
 ## Language
-- The app UI source language is **English**; **Portuguese (Brasil)** is in `minebox/lang/pt.json` (English text is the key). Wrap every UI string in `_tr("...")` (`from .i18n import _tr`); f-strings become `_tr("... {}").format(x)`. Every new string needs a pt.json entry with the same `{}` placeholders (`python3 tests/check_i18n.py`). Language is chosen at start-up (`i18n.detect_language`: env IGORSBOX_LANG, saved setting, system locale), so module-level `_tr()` works. Never wrap NBT/JSON keys, state strings (`"starting"`), paths or commands.
+- The app UI source language is **English**; **Portuguese (Brasil)** is in `igorsbox/lang/pt.json` (English text is the key). Wrap every UI string in `_tr("...")` (`from .i18n import _tr`); f-strings become `_tr("... {}").format(x)`. Every new string needs a pt.json entry with the same `{}` placeholders (`python3 tests/check_i18n.py`). Language is chosen at start-up (`i18n.detect_language`: env IGORSBOX_LANG, saved setting, system locale), so module-level `_tr()` works. Never wrap NBT/JSON keys, state strings (`"starting"`), paths or commands.
 - Talk to the user in **Portuguese (PT-BR)**, casual tone. The user has aphantasia: prefer text over diagrams and images.
 - Be honest about what is untested. Never claim something works if it was not run.
 
 ## Layout
-- `minebox/` package: `ui.py` (main window, launcher), `ui_instance.py` (instance window), `ui_logview.py`, `ui_settings.py`,
+- `igorsbox/` package: `ui.py` (main window, launcher), `ui_instance.py` (instance window), `ui_logview.py`, `ui_settings.py`,
   `ui_datapacks.py` + `ui_dpextra.py`, `ui_servers.py` + `ui_servers_extra.py`, and logic modules without Qt
   (`core, instances, installer, sources, modrinth, modfiles, worldfiles, gamelog, modpacks, servers, datapacks, cmdtree, ...`).
 - `theme.py` builds colours and the style sheet (dark/light + accent). `core.py` has the settings defaults (`DEFAULTS`).
 - Interface pieces: `icons.py` (all icons), `ui_shell.py` (tiles, empty screens, search), `ui_home.py`, `ui_play.py` (panel of the selected instance), `ui_playit.py`.
 - Packaging: `PKGBUILD` (Arch), `install.sh`/`update.sh`/`uninstall.sh` (user install), Windows scripts live in `windows/`. `tools/make_release.sh` builds both packages from the last commit into `dist/`.
-- User data is outside the program folder: `~/.local/share/igorsbox`, `~/.config/igorsbox` (old name `minebox` is migrated by `rebrand.py`). Updates must never touch it.
+- User data is outside the program folder: `~/.local/share/igorsbox`, `~/.config/igorsbox`. Updates must never touch it.
   If the on-disk layout changes, bump `DATA_VERSION` and add a step in `migrate.py`.
 
 ## Hard rules
@@ -34,12 +34,12 @@ Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, Apps 
 ## Testing
 - `QT_QPA_PLATFORM=offscreen python3 tests/test_ui_real.py` builds the real UI and exercises most features (needs PySide6).
 - `python3 tests/test_new1.py` tests logic modules. `tests/shots.py dark|light` writes screenshots to /tmp.
-- Simulate Windows paths: `MINEBOX_FORCE_OS=windows LOCALAPPDATA=/tmp/x python3 tests/test_ui_real.py`.
+- Simulate Windows paths: `IGORSBOX_FORCE_OS=windows LOCALAPPDATA=/tmp/x python3 tests/test_ui_real.py`.
 - Run these before delivering. Real network, Microsoft login, the real game and real Windows scripts still need manual testing.
 
-## MineBox Versions
+## Ready-made versions
 `versions.py` + `ui_versions.py`. Presets are plain Fabric instances plus Modrinth mods resolved live. Fabric mods can NOT run on
-Horizon (Rust rewrite): it has its own `.hmod` system and no documented CLI, so MineBox only opens its launcher. Do not claim otherwise.
+Horizon (Rust rewrite): it has its own `.hmod` system and no documented CLI, so Igor's Box only opens its launcher. Do not claim otherwise.
 Check each new component supports the preset's Minecraft version before adding it. Currently 26.3 only.
 
 ## Transfer
@@ -55,7 +55,6 @@ Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps o
 
 ## Igor's Box 2.0.0
 - Brand colour is red (`theme.ACCENTS["red"]`); `migrate._v4` turns an old saved green accent into red. Logo is `assets/igorsbox.svg` (png/ico generated from it).
-- `rebrand.py`: move/copy old MineBox data, rewrite absolute paths in small json files, `merge_legacy()` never overwrites. Prompt is in `__main__.ask_transfer` and runs BEFORE `paths.ensure()`.
 - `games.py` + `ui_games.py`: Steam (read-only vdf/acf, opened via steam://rungameid) and local games (native, or Windows via umu-run/wine). No store logins, no downloads. Do not add Epic.
 - Shell/PowerShell scripts install as `igorsbox`; careful with apostrophes inside single-quoted shell/PKGBUILD strings (this broke the PKGBUILD once).
 
@@ -102,7 +101,7 @@ Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps o
 - 26.4 command data uses `argument: {type…}` instead of `parser/properties` (`cmdtree._argument`). A literal without children, redirect or `executable` (`execute run`, `return run`) means "any command".
 - `dptest` listens on 127.0.0.1 only, needs the person's EULA agreement, deletes its world. Never point it at a real world.
 - World backups are opt-in. `serverversion.change` must always roll back on failure; its snapshots are never pruned automatically. `ServerPage.busy` blocks start, delete and quit meanwhile.
-- `.mrpack` server import never writes `eula.txt`, `minebox-server.json`, `backups`, `version-backups` (`modpacks.PROTECTED`). Export never includes server.properties; config only when asked.
+- `.mrpack` server import never writes `eula.txt`, `igorsbox-server.json`, `backups`, `version-backups` (`modpacks.PROTECTED`). Export never includes server.properties; config only when asked.
 - Multi-line list rows with symbols need the `ui.TallRows` delegate.
 - Tests: `tests/test_v25.py` (logic), `tests/test_ui_v25.py` (windows, `SHOTS=folder`), `tests/test_minecraft_real.py <versions>` (real vanilla servers, needs `IGORSBOX_TEST_EULA=1`).
 - Run for real: the 8 server versions 1.20.6 to 26.4.1 and a Fabric server 1.21.1 -> 1.21.4 -> back. NOT tested: boss and items with a player in the game, real crashes, the update button replacing a real install, version change with Paper/Forge/NeoForge, Windows.
@@ -149,7 +148,7 @@ Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps o
   but its cache ignores the query and returns somebody else's search: never use it.
 
 ## 2.8.0
-- Page indexes in `ui.py`: 0 home, 1 launcher, 2 datapacks, 3 servers, 4 apps, 5 Desper, 6 resource packs, 7 calculators. New pages go at the end; the sidebar order is separate.
+- Page indexes in `ui.py`: 0 home, 1 launcher, 2 datapacks, 3 servers, 4 apps, 5 Desper, 6 resource packs, 7 calculators, 8 games (3.0.0). New pages go at the end; the sidebar order is separate.
 - Logic without Qt: `modupdates` (Modrinth by sha1, then CurseForge by murmur2 fingerprint), `modprofiles` (`<instance>/mod-profiles.json`), `modhunt` (`<instance>/mod-hunt.json`, so a search survives a crash),
   `dphistory` (`datapack-history/` in the data folder, 100 automatic versions at most), `dpmap`, `cleanup`, `calc` (tables from the 26.4 data), `rp`. Windows: `ui_mods`, `ui_dptools`, `ui_cleanup`, `ui_calc`, `ui_rp`.
 - Profiles: none comes ready-made, the user wants to create them. Automatic datapack versions stay off until turned on.
@@ -172,5 +171,7 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - **playit** (`playit.py` logic, `ui_playit.py` `Hub` + `PlayitTab`): we are a client of the person's own account, NOT a partner; never bundle the program or claim affiliation (playit.gg/terms). Flow: claim code → the person approves in the browser → secret key in `DATA/playit` (0600, sent only in the `Agent-Key` header, never logged). The official agent 2.1.1 is downloaded from playit's GitHub release with a pinned sha256 (`FILES`); to update it change VERSION + hashes and re-test the protocol (`IPC = 3`, JSON lines over stdin/stdout). One program for all shared servers: starts with the first, ends with the last or with the app (closing stdin ends it). Sharing is off by default for each server. NEVER touch a playit installed by the system (`/etc/playit`, the service).
 - Tests: `tests/playit_fake.py` (imitation of the API and of the program), `tests/test_playit.py` (`AGENT=1` downloads the real program and talks to it), `tests/test_ui_v30.py`.
 - The real thing was confirmed on 2026-12-19 (free account, Minecraft Java tunnel, status ping through the public address). The body of `/v1/tunnels/create` follows playit's own Minecraft plugin (`protocol` + `endpoint`); the one in the agent's source is old and gets "failed to parse body". `playit_fake.py` refuses the old one too. Generic TCP needs playit Premium. Untested: real Windows.
+- **The old name is gone** (user's request, 2026-12-19): never bring it back in texts, files or code. It survives only where old installs need it: `migrate._v5` (renames the server files and the automatic motd of data made before 3.0.0), the installers (delete the old program folder) and `make_release.sh` (the updater inside 2.8.0 refuses a package without that folder, so the packages carry a one-line file). Data from before 2.0 is not imported anymore.
+- **Games** is page 8 (`win.games`, group Play, under Launcher), no longer a tab of Apps (tabs now: Apps, Install, Running). Icons: Launcher and instances = `pickaxe`, Games = `gamepad-2`.
 - **`ui_look.py` dresses every window**: an `EscDialog` gets its heading from `HEADS` (class name -> icon, title, one line) when it first shows; buttons get icons from `ICON_OF` (keyed by the English text), so a new dialog needs a line in `HEADS` and, for a new verb, one in `ICON_OF`. `more(*buttons)` = the "More" menu made of real (hidden) buttons; `EmptyHint(view, icon, title, text)` for every list that can be empty; `needs_selection(view, *buttons)`; `side_nav(tabs, icons)` for windows with many tabs (instance, server); `popup(menu, pos)` for context menus.
 - `tests/audit.py` `audit(window)` lists cut texts, buttons without icon, buttons over lists and sideways scrolling; the "every window" step of `test_ui_v30.py` runs it on all pages and main dialogs. Add new windows there.

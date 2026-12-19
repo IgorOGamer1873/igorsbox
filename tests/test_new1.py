@@ -4,7 +4,7 @@ tmp = tempfile.mkdtemp()
 os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp+"/d", XDG_CONFIG_HOME=tmp+"/c", XDG_CACHE_HOME=tmp+"/k",
                   IGORSBOX_LANG="en")  # the asserts below compare English text
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from minebox import paths, modfiles, worldfiles, gamelog, modpacks, theme, instances, core
+from igorsbox import paths, modfiles, worldfiles, gamelog, modpacks, theme, instances, core
 paths.ensure()
 # instance dup
 i = instances.Instance.create("A", "1.20.1", "fabric", "0.15")
@@ -58,13 +58,13 @@ c = theme.colors("light","blue"); assert "Q" in theme.qss(c)[:5] or True
 # settings/proxy
 st = core.Settings(); st["http_proxy"]="http://x:1"; core.apply_proxy(st); assert core.S.proxies["https"]=="http://x:1"
 st["http_proxy"]=""; core.apply_proxy(st); assert not core.S.proxies
-from minebox import installer
+from igorsbox import installer
 class V(dict): pass
 v = {"arguments":{"game":[{"rules":[],"value":["--quickPlayPath","x"]}]}}
 i.join_server="a.b:25566"; print(installer.quick_args(i, {"arguments":{"game":[{"value":"--quickPlayMultiplayer"}]}}, st), installer.quick_args(i, {}, st))
 
 # --- Forge ignoreList + exact Java selection
-from minebox import java as jv
+from igorsbox import java as jv
 fg = ["-DignoreList=bootstraplauncher,securejarhandler,asm,fmlcore,forge-,1.20.1-forge-47.4.29.jar", "-DmergeModules=jna-5.12.1.jar", "-cp", "x"]
 out = [installer.ignore_jar(a, "1.20.1.jar") for a in fg]
 assert out[0].endswith(",1.20.1.jar") and out[0].count("1.20.1.jar") == 1 and out[1:] == fg[1:]
@@ -97,7 +97,7 @@ assert run_ensure([], 17, auto=False)[0] == "ERR"
 assert run_ensure([(25, "/j25")], 17, custom=sys.executable) == (sys.executable, []), "a user-chosen Java wins"
 
 # --- 3D skin preview (pure geometry + one widget smoke test) ---
-from minebox import skin3d
+from igorsbox import skin3d
 from PySide6.QtWidgets import QApplication as _QA
 _app3 = _QA.instance() or _QA([])
 import math as _m
@@ -127,7 +127,7 @@ print("SKIN3D OK")
 # --- skins dialog with the 3D view ---
 import tempfile as _tf
 from pathlib import Path as _P
-from minebox import skins as _sk, ui as _ui
+from igorsbox import skins as _sk, ui as _ui
 _sk.LIB = _P(_tf.mkdtemp()); _sk.INDEX = _sk.LIB / "library.json"
 _new.save("/tmp/_t_new.png")
 _sk.add("/tmp/_t_old.png", "old"); _sk.add("/tmp/_t_new.png", "new", "slim")

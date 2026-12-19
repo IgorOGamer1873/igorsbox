@@ -4,7 +4,7 @@
 main() {
   share="${XDG_DATA_HOME:-$HOME/.local/share}"
   dest="$share/igorsbox-app"
-  data="$share/igorsbox"; [ -d "$data" ] || data="$share/minebox"
+  data="$share/igorsbox"
   src=""; backup=0; fwd=""
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -32,9 +32,9 @@ main() {
   mkdir -p "$tmp/x"
   tar -xzf "$pkg" -C "$tmp/x" 2>/dev/null || { echo "That is not a valid Igor's Box package (.tar.gz)."; return 1; }
   inst="$(find "$tmp/x" -maxdepth 2 -name install.sh | head -n1)"
-  [ -n "$inst" ] && [ -f "$(dirname "$inst")/minebox/__init__.py" ] || { echo "That package does not look like Igor's Box."; return 1; }
+  [ -n "$inst" ] && [ -f "$(dirname "$inst")/igorsbox/__init__.py" ] || { echo "That package does not look like Igor's Box."; return 1; }
   pdir="$(dirname "$inst")"
-  version() { sed -n 's/^__version__ = "\(.*\)"/\1/p' "$1/minebox/__init__.py" 2>/dev/null; }
+  version() { sed -n 's/^__version__ = "\(.*\)"/\1/p' "$1/igorsbox/__init__.py" 2>/dev/null; }
   echo "Updating Igor's Box ${oldv:=$(version "$dest")} -> $(version "$pdir")"
   [ "$(version "$dest")" = "$(version "$pdir")" ] && echo "(same version number: reinstalling the files)"
 
@@ -58,7 +58,7 @@ main() {
       mkdir -p "$bk/servers/$sid" && cp -a "$w" "$bk/servers/$sid/" || { echo "Backup failed. Nothing was changed."; return 1; }
     done < <(find "$data/servers" -mindepth 3 -maxdepth 3 -name level.dat 2>/dev/null)
   fi
-  command -v pgrep >/dev/null 2>&1 && pgrep -f 'python[0-9.]* -m minebox' >/dev/null 2>&1 && \
+  command -v pgrep >/dev/null 2>&1 && pgrep -f 'python[0-9.]* -m igorsbox' >/dev/null 2>&1 && \
     echo "Igor's Box is open right now: restart it after the update to use the new version."
 
   bash "$inst" $fwd || { echo "The update failed. Your previous Igor's Box is still installed and your data is untouched."; return 1; }

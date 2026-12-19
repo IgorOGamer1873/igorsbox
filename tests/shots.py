@@ -5,7 +5,7 @@ os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp+"/d", XDG_CONFIG_HOME=tmp+"/c", XD
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
-from minebox import paths, ui, instances, core
+from igorsbox import paths, ui, instances, core
 paths.ensure(); ui.init()
 theme = sys.argv[1] if len(sys.argv) > 1 else "dark"
 st = core.Settings(); st["theme"] = theme; st.save()
@@ -21,9 +21,9 @@ shot(w, "launcher"); w.show_page(0); shot(w, "home")
 w.manage_instance(); iw = w.instance_windows[0]; iw.resize(960, 600); shot(iw, "instance")
 iw.go("log"); iw.logtab.source.setCurrentIndex(1); shot(iw, "log")
 iw.go("settings"); shot(iw, "isettings")
-from minebox.ui_settings import SettingsDialog
+from igorsbox.ui_settings import SettingsDialog
 d = SettingsDialog(w, st); d.show(); shot(d, "settings")
-from minebox import servers
+from igorsbox import servers
 s = servers.create("My server", "paper", "1.21", "", 25565, 2048)
 w.show_page(3); w.sv.refresh(s.id); w.sv.tabs.setCurrentIndex(0); w.resize(1100,700); shot(w, "server")
 w.sv.tabs.setCurrentIndex(w.sv.tabs.count()-2); shot(w, "server_backups")

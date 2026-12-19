@@ -10,13 +10,13 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QTabWidget
 app = QApplication(sys.argv)
 for n in ("information", "warning", "critical", "question"):
     setattr(QMessageBox, n, staticmethod(lambda *a, **k: QMessageBox.Yes))
-from minebox import cmdtree, completions, core, paths, ui, updates
+from igorsbox import cmdtree, completions, core, paths, ui, updates
 paths.ensure(); ui.init()
 if os.environ.get("CHECKER_HOME"):
     shutil.copytree(Path(os.environ["CHECKER_HOME"]) / "k" / "igorsbox" / "mcdata", cmdtree.DIR, dirs_exist_ok=True)
 updates.latest = lambda: {"version": "0.1", "url": "", "notes": "", "asset": None}
-from minebox.ui_colors import ColorDialog
-from minebox.ui_dpextra import TellrawDialog
+from igorsbox.ui_colors import ColorDialog
+from igorsbox.ui_dpextra import TellrawDialog
 st = core.Settings(); ui.apply_theme(app, st)
 fails, SHOTS = [], os.environ.get("SHOTS")
 

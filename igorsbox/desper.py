@@ -114,7 +114,7 @@ def _ancestors(pid):
 
 def _kind(name, cmd, exe, mine):
     low, c = name.lower(), cmd.lower()
-    if "igorsbox" in c or "minebox" in c:
+    if "igorsbox" in c:
         return "Igor's Box"
     if low.startswith(("java", "javaw")):
         if str(paths.DATA / "servers").lower() in c or "nogui" in c or "server.jar" in c:

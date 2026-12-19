@@ -14,7 +14,7 @@ from . import apps, paths, xembed
 from .ui import EscDialog, err_text, run_async
 from .ui_shell import scrolled
 from .ui_look import EmptyHint, dress_buttons, head, more, popup, tab_icons
-from .ui_games import GamesPage, letter_icon
+from .ui_games import letter_icon
 
 MAX_LOG = 400_000
 
@@ -44,17 +44,15 @@ class AppsPage(QWidget):
         self.win = win
         self.all, self.loaded, self.runs = [], False, []
         self.embedded_ids, self.embed_timeout = set(), 25.0
-        self.games = GamesPage(win)
         self.tabs = QTabWidget()
         self.tabs.addTab(self.build_apps_tab(), _tr('Apps'))
-        self.tabs.addTab(self.games, _tr('Games'))
         self.tabs.addTab(scrolled(self.build_install_tab()), _tr('Install'))
         self.tabs.addTab(self.build_running_tab(), _tr('Running'))
         self.tabs.currentChanged.connect(self.tab_changed)
-        tab_icons(self.tabs, "layout-grid", "gamepad-2", "download", "play")
+        tab_icons(self.tabs, "layout-grid", "download", "play")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 14, 18, 12)
-        lay.addWidget(head("layout-grid", _tr("Apps and games"), _tr("Open any program on this PC, run it inside Igor's Box, or install new ones.")))
+        lay.addWidget(head("layout-grid", _tr("Apps"), _tr("Open any program on this PC, run it inside Igor's Box, or install new ones.")))
         lay.addWidget(self.tabs, 1)
         dress_buttons(self)
         self.setAcceptDrops(True)
@@ -120,20 +118,13 @@ class AppsPage(QWidget):
         return w
 
     def on_show(self):
-        if self.tabs.currentIndex() == 1:
-            self.games.on_show()
         if not self.loaded:
             self.load()
         self.refresh_installed()
 
     def tab_changed(self, i):
         if i == 1:
-            self.games.on_show()
-        elif i == 2:
             self.refresh_installed()
-
-    def show_games(self):
-        self.tabs.setCurrentIndex(1)
 
     def load(self):
         self.loaded = True
@@ -414,7 +405,7 @@ class AppsPage(QWidget):
         self.refresh_runs()
         self.run_list.setCurrentRow(len(self.runs) - 1)
         if switch:
-            self.tabs.setCurrentIndex(3)
+            self.tabs.setCurrentIndex(2)
         proc.start(argv[0], argv[1:])
         return item
 
@@ -709,7 +700,7 @@ class AppsPage(QWidget):
         self.say(_tr('Running: {}').format(" ".join(cmd)))
         it = self.start_run("flatpak " + Path(path).name, cmd, switch=False)
         it.proc.finished.connect(lambda code, _s: (self.say(_tr('flatpak finished with code {}.').format(code)), self.load()))
-        self.tabs.setCurrentIndex(3)
+        self.tabs.setCurrentIndex(2)
 
     def pick_exe(self):
         f, _ = QFileDialog.getOpenFileName(self, _tr('Choose a program'), str(Path.home()), _tr('Programs (*.exe *.bat *.cmd *.msi);;All files (*)'))
@@ -734,7 +725,7 @@ class AppsPage(QWidget):
     def dropEvent(self, e):
         for u in e.mimeData().urls():
             self.handle_path(u.toLocalFile())
-        self.tabs.setCurrentIndex(2)
+        self.tabs.setCurrentIndex(1)
 
     def handle_path(self, path):
         kind = apps.kind_of(path)

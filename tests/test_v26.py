@@ -4,7 +4,7 @@ from pathlib import Path
 tmp = tempfile.mkdtemp()
 os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp + "/d", XDG_CONFIG_HOME=tmp + "/c", XDG_CACHE_HOME=tmp + "/k", IGORSBOX_LANG="en")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from minebox import cmdtree, colors as K, completions, paths, valuecheck as V
+from igorsbox import cmdtree, colors as K, completions, paths, valuecheck as V
 paths.ensure()
 bad = []
 
@@ -31,7 +31,7 @@ check(K.at('tellraw @a {text:"a",color:"#FF8800"}', 30) == (28, 35, 0xFF8800) an
 g = json.loads(K.gradient("a <b> ç", [0xFF0000, 0x0000FF]))
 check("".join(x if isinstance(x, str) else x["text"] for x in g) == "a <b> ç" and g[1]["color"] == "#FF0000" and g[-1]["color"] == "#0000FF", "gradient keeps the text and the two ends")
 check(K.steps([1], 3) == [1, 1, 1] and len(json.loads(K.gradient("x", [1, 2]))) == 2 and json.loads(K.gradient(" a", [1, 2]))[1]["text"] == " ", "gradient: short texts")
-from minebox.ui_dpextra import tellraw_json  # noqa: E402
+from igorsbox.ui_dpextra import tellraw_json  # noqa: E402
 old, new = (json.loads(tellraw_json("Hi", "#FF8800", click_cmd="/x", hover="h", fmt=f)) for f in (48, 71))
 check(old["clickEvent"]["value"] == "/x" and new["click_event"]["command"] == "/x" and new["hover_event"]["value"] == "h" and "clickEvent" not in new, "tellraw: the events follow the version")
 

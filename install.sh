@@ -13,9 +13,9 @@ if [ "$1" != "--no-deps-check" ] && ! python3 -c "import PySide6, requests, psut
   exit 1
 fi
 
-version() { sed -n 's/^__version__ = "\(.*\)"/\1/p' "$1/minebox/__init__.py" 2>/dev/null; }
+version() { sed -n 's/^__version__ = "\(.*\)"/\1/p' "$1/igorsbox/__init__.py" 2>/dev/null; }
 newv="$(version "$here")"
-if [ -d "$dest/minebox" ]; then
+if [ -d "$dest/igorsbox" ]; then
   echo "Updating Igor's Box $(version "$dest") -> $newv (your worlds, accounts and settings are kept)"
 else
   echo "Installing Igor's Box $newv"
@@ -23,17 +23,17 @@ fi
 
 mkdir -p "$dest" "$bin" "$share/applications" "$share/icons/hicolor/scalable/apps"
 # swap the program folder only after the new copy is complete, so a failed update never breaks the old version
-rm -rf "$dest/minebox.new" "$dest/minebox.old"
-cp -r "$here/minebox" "$dest/minebox.new"
-find "$dest/minebox.new" -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
-[ -d "$dest/minebox" ] && mv "$dest/minebox" "$dest/minebox.old"
-mv "$dest/minebox.new" "$dest/minebox"
-rm -rf "$dest/minebox.old"
-cp "$here/minebox/assets/igorsbox.svg" "$share/icons/hicolor/scalable/apps/igorsbox.svg"
+rm -rf "$dest/igorsbox.new" "$dest/igorsbox.old"
+cp -r "$here/igorsbox" "$dest/igorsbox.new"
+find "$dest/igorsbox.new" -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+[ -d "$dest/igorsbox" ] && mv "$dest/igorsbox" "$dest/igorsbox.old"
+mv "$dest/igorsbox.new" "$dest/igorsbox"
+rm -rf "$dest/igorsbox.old"
+cp "$here/igorsbox/assets/igorsbox.svg" "$share/icons/hicolor/scalable/apps/igorsbox.svg"
 
 cat > "$bin/igorsbox" <<LAUNCH
 #!/usr/bin/env bash
-cd "$dest" && exec python3 -m minebox "\$@"
+cd "$dest" && exec python3 -m igorsbox "\$@"
 LAUNCH
 cp "$here/uninstall.sh" "$bin/igorsbox-uninstall"
 cp "$here/update.sh" "$bin/igorsbox-update"
@@ -50,10 +50,7 @@ Terminal=false
 Categories=Game;
 StartupWMClass=igorsbox
 DESKTOP
-# Igor's Box replaces MineBox: remove the old program files (your data in ~/.local/share/minebox is NOT touched;
-# the app offers to move or copy it on first start)
-rm -rf "$share/minebox-app" "$bin/minebox" "$bin/minebox-update" "$bin/minebox-uninstall" \
-  "$share/applications/minebox.desktop" "$share/icons/hicolor/scalable/apps/minebox.svg"
+rm -rf "$dest/minebox"  # name of this folder up to 2.8.0
 update-desktop-database "$share/applications" 2>/dev/null || true
 gtk-update-icon-cache -q "$share/icons/hicolor" 2>/dev/null || true
 

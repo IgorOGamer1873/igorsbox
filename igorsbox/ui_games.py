@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHB
 from .i18n import _tr
 from . import games, paths
 from . import icons
-from .ui_look import EmptyHint, more
+from .ui_look import EmptyHint, dress_buttons, head, more
 from .ui import EscDialog, err_text, ui_call
 
 
@@ -172,12 +172,14 @@ class GamesPage(QWidget):
         bar.addWidget(more(self.b_edit, self.b_remove, None, refresh, folder))
         EmptyHint(self.list, "gamepad-2", _tr("No games yet"), _tr("Steam games show up by themselves. For the others, press “Add game”."))
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 8, 0, 0)
+        lay.setContentsMargins(18, 14, 18, 12)
+        lay.addWidget(head("gamepad-2", _tr("Games"), _tr("Your Steam games and any other game on this PC, in one place.")))
         lay.addLayout(top)
         lay.addWidget(self.list, 1)
         lay.addLayout(bar)
         self.loaded = False
         self.update_buttons()
+        dress_buttons(self)
 
     def on_show(self):
         if not self.loaded:

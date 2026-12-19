@@ -4,7 +4,7 @@ from pathlib import Path
 tmp = tempfile.mkdtemp(); os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp + "/d", XDG_CONFIG_HOME=tmp + "/c", XDG_CACHE_HOME=tmp + "/k", LOCALAPPDATA=tmp + "/l")
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).parent)]
 from playit_fake import KEY, PROGRAM, Site
-from minebox import paths, playit
+from igorsbox import paths, playit
 paths.ensure(); site = Site(); playit.API = site.url; bad = []
 
 

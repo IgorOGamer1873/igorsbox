@@ -4,7 +4,7 @@ from pathlib import Path
 tmp = tempfile.mkdtemp()
 os.environ.update(HOME=tmp, XDG_DATA_HOME=tmp + "/d", XDG_CONFIG_HOME=tmp + "/c", XDG_CACHE_HOME=tmp + "/k", LOCALAPPDATA=tmp + "/l")
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
-from minebox import calc, cleanup, core, curseforge, dphistory as H, dpmap, instances, modfiles, modhunt, modprofiles as P, modupdates as U, paths, rp, servers
+from igorsbox import calc, cleanup, core, curseforge, dphistory as H, dpmap, instances, modfiles, modhunt, modprofiles as P, modupdates as U, paths, rp, servers
 import cf_fake as F
 paths.ensure(); bad = []
 
