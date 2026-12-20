@@ -59,6 +59,13 @@ Newest first. Click to open.
 <summary><b>3.X.X</b></summary>
 
 <details>
+<summary><b>3.2.2</b></summary>
+
+- Fixed: in Minecraft 26.4 whoever entered the world of the live test did not become an operator, so no command worked. *Run this function* also did not run as the player.
+
+</details>
+
+<details>
 <summary><b>3.2.1</b></summary>
 
 - Fixed: nobody could enter the world of the live test in new versions of Minecraft ("You are not white-listed on this server!").

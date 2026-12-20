@@ -37,4 +37,4 @@ for ln in sys.stdin:
     elif m := re.search(r"function (\S+)", c):
         say(f"Running function {m.group(1)}"); say(f"Function {m.group(1)} returned 7")
     elif c == "join":
-        say("Igor joined the game")
+        say("System chat: Igor joined the game")

@@ -206,3 +206,7 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - **Patches (x.y.Z) have no name**, only the number, in the release title and in the README.
 - New versions of Minecraft write `white-list=true` when `server.properties` does not say: always write that key (servers, live test, datapack test, server modpacks). Servers that already exist are never changed.
 - `tests/test_minecraft_join.py VERSIONS` (real servers, `IGORSBOX_TEST_EULA=1`) knocks on the door like a player, in the live test and in a server made by the Server Manager. Run it when something about starting servers changes.
+
+## 3.2.2
+- 26.4 writes "System chat: " before "X joined the game" too: every regex on a server line has to accept it (`dplive.JOINED`, `ui_servers_extra.JOIN`, `lag`). `tests/fake_mc.py` writes it like that.
+- `tests/test_minecraft_join.py` now goes all the way into the world and checks that the player becomes an operator.

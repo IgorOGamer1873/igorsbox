@@ -184,6 +184,14 @@ def whitelist():
     assert all('"white-list": "false"' in inspect.getsource(x) for x in (dplive.Live._do_start, dptest, modpacks))
 
 
-step("whitelist", whitelist)
+def joining():
+    for pre in ("", "System chat: "):
+        for who, what in (("Igor_1", "joined"), ("Igor_1", "left")):
+            m = dplive.JOINED.match(f"[01:13:21] [Server thread/INFO]: {pre}{who} {what} the game"); assert m and m.groups() == (who, what)
+    for fake in ("[Not Secure] <Ana> Bob joined the game", "<Ana> Bob joined the game", "<Ana> System chat: Bob joined the game", "[Server] Bob joined the game"):
+        assert not dplive.JOINED.match("[01:13:21] [Server thread/INFO]: " + fake), fake
+
+
+step("whitelist", whitelist); step("joining", joining)
 print("FAILED:", fails)
 sys.exit(bool(fails))

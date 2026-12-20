@@ -17,7 +17,7 @@ from .core import NO_WINDOW
 
 WORLDS = paths.DATA / "test-worlds"
 OPEN = set()  # folders with a server on, so the cleaning leaves them alone
-JOINED = re.compile(r"^\[[^\]]*\] \[Server thread/INFO\](?: \[[^\]]*\])?: (\w{1,16}) (joined|left) the game$")
+JOINED = re.compile(r"^\[[^\]]*\] \[Server thread/INFO\](?: \[[^\]]*\])?: (?:System chat: )?(\w{1,16})(?: \(formerly known as \w{1,16}\))? (joined|left) the game$")
 END = "Unknown command or insufficient permissions"
 # What /reload reads again. Everything else (enchantments, dialogs, biomes…) is read only when the world opens.
 RELOADS = {"function", "functions", "recipe", "recipes", "advancement", "advancements", "loot_table", "loot_tables", "predicate", "predicates",
