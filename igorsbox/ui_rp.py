@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QButtonGroup, QColorDialog, QComboBox, QDialogBut
                                QTableView, QTabWidget, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import _tr
-from . import icons, paths, rp, sources
+from . import feats, icons, paths, rp, sources
 from .ui_look import tab_icons
 from .ui import EscDialog, err_text, run_async
 from .ui_extras import buttons, run_job
@@ -1198,6 +1198,7 @@ class ResourcePackPage(QWidget):
         self.sounds.quiet()
         self.files.show_text(None)
         self.root, self.fmt = path, rp.read_format(path)
+        feats.mark("respack")
         # several versions share one format: prefer the one that is already on this computer
         same = [v for v, f in self.versions if f == self.fmt]
         self.mc = mc or next((v for v in same if rp.jar_of(v).exists()), None) or rp.mc_for(self.fmt, self.versions)

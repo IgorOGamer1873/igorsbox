@@ -255,7 +255,8 @@ def entries(win):
             out.append((_tr("Enter the world {}").format(wd.name), inst.name, "globe", lambda i=inst, w=wd: win.launch(i, world=w.folder), _tr("play")))
     except Exception:  # noqa: BLE001  (an unreadable world must not break the search)
         pass
-    for n, (text, icon, words) in enumerate(((_tr("Find items in a world"), "search", _tr("chest diamond lost where")), (_tr("Map of a world"), "map", _tr("see from above chunk")), (_tr("Edit a world"), "pencil", _tr("gamerule inventory spawn time weather")))):
+    for n, (text, icon, words) in enumerate(((_tr("Find items in a world"), "search", _tr("chest diamond lost where")), (_tr("Map of a world"), "map", _tr("see from above chunk")), (_tr("Edit a world"), "pencil", _tr("gamerule inventory spawn time weather")), (_tr("Advancements of a world"), "trophy", _tr("achievements missing biomes progress")),
+                                              (_tr("Statistics and ranking of a world"), "chart-column", _tr("hours played deaths distance recap picture")))):
         out.append((text, _tr("Worlds"), icon, lambda n=n: (win.show_page(9), win.worlds.tabs.setCurrentIndex(n)), words))
     for s in win.sv.servers:
         out.append((s.name, _tr("Server"), "server", lambda s=s: (win.show_page(3), win.sv.refresh(select=s.id)), "server playit"))
@@ -282,6 +283,7 @@ def entries(win):
         (_tr("Discord notices"), _tr("Server"), "message-circle", on(3, win.sv.open_discord), "webhook"), (_tr("Server performance"), _tr("Server"), "activity", on(3, win.sv.open_lag), _tr("lag tps memory slow")),
         (_tr("New datapack"), D, "plus", on(2, win.dp.new_pack)), (_tr("Open a datapack"), D, "folder-open", on(2, win.dp.open_dialog)),
         (_tr("New resource pack"), F, "plus", on(6, win.rp.new_pack), _tr("texture sound")), (_tr("Open a resource pack"), F, "folder-open", on(6, win.rp.open_dialog), _tr("texture sound")),
+        (_tr("Achievements of Igor's Box"), A, "trophy", win.open_feats, _tr("trophy fun")),
         (_tr("Check for updates"), A, "refresh-cw", win.look_for_update, _tr("new version"))]
     if win.dp.root:
         out += [(a.text(), D, "braces", on(2, a.trigger), a.toolTip()) for a in win.dp.search_actions]

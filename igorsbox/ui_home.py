@@ -69,7 +69,7 @@ class HomePage(QWidget):
             sub.setWordWrap(True)
             col.addWidget(head)
             col.addWidget(sub)
-            b.setMinimumWidth(130)
+            b.setMinimumWidth(150)
             b.clicked.connect(lambda _=False, fn=fn: fn())
             row.addWidget(mark)
             row.addLayout(col, 1)
@@ -133,7 +133,7 @@ class HomePage(QWidget):
         lay.addLayout(self.grid)
         self.arrange(3)
         foot = QHBoxLayout()
-        for text, fn in ((_tr("Igor's Box v{}").format(__version__), None), (_tr("Check for updates"), win.look_for_update), (_tr("Update from file…"), win.update_from_file)):
+        for text, fn in ((_tr("Igor's Box v{}").format(__version__), None), (_tr("Check for updates"), win.look_for_update), (_tr("Update from file…"), win.update_from_file), (_tr("Achievements"), win.open_feats)):
             if fn is None:
                 w = QLabel(text)
                 w.setObjectName("muted")
@@ -141,6 +141,8 @@ class HomePage(QWidget):
                 w = QPushButton(text)
                 w.setFlat(True)
                 w.clicked.connect(lambda _=False, fn=fn: fn())
+                if fn == win.open_feats:
+                    self.b_feats = w
             foot.addWidget(w)
         foot.addStretch()
         lay.addLayout(foot)
@@ -167,6 +169,7 @@ class HomePage(QWidget):
 
     def refresh(self):
         w = self.win
+        self.b_feats.setVisible(bool(w.settings["feats"]))
         acct = w.accounts.selected()
         last = max(w.instances, key=lambda i: i.last_played, default=None)
         played = bool(last and last.last_played)

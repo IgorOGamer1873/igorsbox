@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds dist/igorsbox.tar.gz (Linux) and dist/igorsbox-windows.zip from the last commit.
+# Builds dist/igorsbox.tar.gz (Linux), dist/igorsbox-windows.zip, the AppImage and the .exe installer from the last commit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf dist; mkdir dist
@@ -15,4 +15,5 @@ git archive --prefix=igorsbox/ HEAD igorsbox requirements.txt LICENSE windows | 
 mv "$tmp"/igorsbox/windows/* "$tmp/igorsbox/"; rmdir "$tmp/igorsbox/windows"; mv "$tmp/b/igorsbox/minebox" "$tmp/igorsbox/"; rm -r "$tmp/b"
 out="$PWD/dist/igorsbox-windows.zip"
 (cd "$tmp" && python3 -c 'import shutil,sys; shutil.make_archive(sys.argv[1][:-4], "zip", ".", "igorsbox")' "$out")
-(cd dist && sha256sum igorsbox.tar.gz igorsbox-windows.zip > SHA256SUMS && cat SHA256SUMS)
+python3 tools/make_bundles.py  # the AppImage and the .exe installer, which bring their own Python (needs wine)
+(cd dist && sha256sum igorsbox.tar.gz igorsbox-windows.zip IgorsBox-x86_64.AppImage IgorsBox-setup.exe > SHA256SUMS && cat SHA256SUMS)

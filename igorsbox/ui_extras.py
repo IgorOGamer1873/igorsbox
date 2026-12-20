@@ -80,7 +80,7 @@ class UpdateDialog(EscDialog):
         self.msg.setWordWrap(True)
         self.msg.setObjectName("muted")
         row = QHBoxLayout()
-        if how == "script" and info.get("asset"):
+        if how in ("script", "exe", "appimage") and info.get("asset"):
             go = QPushButton(_tr("Update now"))
             go.setDefault(True)
             go.clicked.connect(self.start_update)

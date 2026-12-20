@@ -4,6 +4,12 @@ Minecraft Java toolbox for Linux and Windows (Python + PySide6). Sections: Launc
 
 Site: https://igorogamer1873.github.io/igorsbox/
 
+**The easy way (everything comes along, nothing else to install):** from the [latest release](https://github.com/IgorOGamer1873/igorsbox/releases/latest)
+- **Windows 10/11:** download `IgorsBox-setup.exe` and double-click it. No administrator. It has no paid signature, so Windows may show a blue warning: *More info → Run anyway*.
+- **Linux (Ubuntu 22.04, Debian 12, Fedora 36 or newer, 64-bit):** download `IgorsBox-x86_64.AppImage`, allow it to run (Properties → Executable, or `chmod +x`) and double-click it. It offers to enter the app menu.
+
+Both update themselves from inside, and find the worlds and settings you already have.
+
 **Arch Linux (pacman package):** extract the tar, then in the folder run `makepkg -si` (it pulls `pyside6`, `python-requests`, `python-psutil` and `python-xlib`).
 Update = extract the new tar and run `makepkg -si` again. Remove = `sudo pacman -R igorsbox`.
 **Any distro (no root):** `sudo pacman -S pyside6 python-requests python-psutil python-xlib` (or `pip install --user PySide6 requests psutil python-xlib`), then `./install.sh`
@@ -21,7 +27,7 @@ irm https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox
 Expand-Archive igorsbox.zip igorsbox-new -Force
 .\igorsbox-new\igorsbox\install.bat
 ```
-**Windows by hand:** download `igorsbox-windows.zip` from the releases page, extract it and double-click `install.bat` (details in `windows/README.txt`). Not tested on a real Windows PC yet.
+**Windows by hand:** download `igorsbox-windows.zip` from the releases page, extract it and double-click `install.bat` (details in `windows/README.txt`). The new `.exe` installer was only tested in Wine so far, not on a real Windows PC.
 Run without installing: `python3 -m igorsbox`
 
 Your worlds, instances, accounts and settings live in `~/.local/share/igorsbox` and `~/.config/igorsbox`.
@@ -55,14 +61,29 @@ Every world of your instances and servers, from Minecraft 1.8 to the newest, in 
 *Edit* changes game rules, time, weather, spawn and players, and the map can delete chunks so Minecraft makes them again. A world that is open in
 the game is never changed, the files that change are copied first to `~/.local/share/igorsbox/world-edits` (the last 10 changes of each world), and *Undo a change* puts them back.
 
+*Advancements* shows what each player did and what is missing in each one, also of datapacks and mods (and the achievements of 1.8 to 1.11). The list comes from the game
+files on your computer. *Statistics* has the numbers Minecraft keeps, a ranking when more than one person played, and *Recap picture*, an image to send to friends.
+
 ## Not done yet
-Achievements, UPnP, AppImage/.exe.
+UPnP.
 
 ## Updates
 Newest first. Click to open.
 
 <details>
 <summary><b>3.X.X</b></summary>
+
+<details>
+<summary><b>3.4.0 - One Click Away</b></summary>
+
+- **Installers that bring everything:** `IgorsBox-setup.exe` for Windows and `IgorsBox-x86_64.AppImage` for Linux. No Python, no terminal, no administrator. They update themselves, and use the worlds, accounts and settings you already have. On Windows it replaces the copy installed by script.
+- **Advancements:** two new tabs in Worlds. See the advancements of each player, how far each one is and exactly what is missing, like the biomes of *Adventuring Time*. Datapacks and mods are included, and so are the old achievements of 1.8 to 1.11.
+- **Statistics:** time played, blocks mined, mobs, deaths, distance by each way of travelling and more, for every version since 1.8.
+- **Ranking:** when more than one person played, who played, mined, died and walked the most. On a server you can send it to your Discord channel; it always shows the message and asks first.
+- **Recap picture:** an image with the map and the numbers of the world, or of one player, to save or copy.
+- **Achievements of Igor's Box:** 18 of them, just for fun. They stay on your computer and can be turned off in Settings → Advanced.
+
+</details>
 
 <details>
 <summary><b>3.3.0 - The World Update</b></summary>

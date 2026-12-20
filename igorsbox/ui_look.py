@@ -222,6 +222,8 @@ HEADS = {
     "ChangesDialog": ("list-checks", _tr("Save these changes?"), _tr("A copy of the files that change is made first, so you can undo it.")),
     "UndoDialog": ("undo-2", _tr("Undo a change"), _tr("What Igor's Box changed in this world, the newest first.")),
     "AddItemDialog": ("plus", _tr("Add an item"), ""),
+    "RecapDialog": ("image", _tr("Recap of the world"), _tr("A picture to save or to send to your friends.")),
+    "FeatsDialog": ("trophy", _tr("Achievements of Igor's Box"), _tr("Just for fun. They stay on this computer, and can be turned off in Settings → Advanced.")),
     "SettingsDialog": ("settings", _tr("Settings"), _tr("Everything already works as it is. Change only what you want.")),
 }
 

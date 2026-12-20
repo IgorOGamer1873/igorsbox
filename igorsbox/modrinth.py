@@ -39,6 +39,9 @@ def install_project(pid, mc, loader, ptype, game_dir, seen=None, out=None, top=T
         return out
     v = versions[0]
     f = next((x for x in v["files"] if x.get("primary")), v["files"][0])
+    if ptype == "mod":
+        from . import feats
+        feats.mark("mod")
     download(f["url"], game_dir / (folder or FOLDER[ptype]) / Path(f["filename"]).name, f.get("hashes", {}).get("sha1"))
     out.append(f["filename"])
     if ptype == "mod":

@@ -6,7 +6,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QTextBrowser,
                                QVBoxLayout)
 
-from . import icons, modpacks, packcode, playit, servers, sources
+from . import feats, icons, modpacks, packcode, playit, servers, sources
 from .i18n import _tr
 from .ui import EscDialog, err_text, run_async
 from .ui_extras import run_job
@@ -61,6 +61,7 @@ class CodeBox(QGroupBox):
 
     def show_code(self, res, better):
         code, inside, missing, left = res
+        feats.mark("invite")
         self.view.setPlainText(code)
         t = _tr("Ready: {} file(s) from Modrinth.").format(len(inside)) if inside else _tr("Ready.")
         if missing:
@@ -163,6 +164,7 @@ class InviteDialog(EscDialog):
 
         def ok(res):
             listed, bundled, left = res
+            feats.mark("invite")
             t = _tr("Saved to {}\n\n{} mod(s) are downloaded from Modrinth.").format(dst, len(listed))
             if bundled:
                 t += "\n\n" + _tr("{} file(s) are not on Modrinth and went inside the pack. Check that their authors allow sharing: {}").format(len(bundled), short([p.name for p in bundled], 12))

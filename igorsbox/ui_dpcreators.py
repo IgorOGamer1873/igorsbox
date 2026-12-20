@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDoubleSpinBox,
                                QSplitter, QTableWidget, QTabWidget, QVBoxLayout, QWidget)
 
 from .i18n import _tr
-from . import datapacks as dp, dpbuild as B, dptest
+from . import feats, datapacks as dp, dpbuild as B, dptest
 from .core import Cancelled
 from .ui import EscDialog, TallRows, err_text, run_async
 from .ui_extras import run_job
@@ -587,6 +587,7 @@ class TestDialog(EscDialog):
             self.msg.setText(_tr("⚠ It loaded, with {} warning(s).").format(len(res.problems)))
         else:
             self.msg.setText(_tr("✔ Minecraft {} loaded everything without errors.").format(res.mc))
+            feats.mark("test_ok")
         self.tabs.setCurrentIndex(1)
 
     def open_problem(self, it):

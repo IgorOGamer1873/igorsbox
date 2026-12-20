@@ -68,6 +68,10 @@ class Instance:
             iid = f"{base}-{n}"
         inst = Instance(iid, name, mc, loader, loader_version)
         inst.save()
+        from . import feats
+        feats.mark("first_instance")
+        if len(list_instances()) >= 5:
+            feats.mark("five_instances")
         return inst
 
 

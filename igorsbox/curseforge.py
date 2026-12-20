@@ -182,6 +182,9 @@ def install(key, pid, mc, loader, ptype, game_dir, folder=None):
             name = safe_name(f["fileName"])
             fetch(key, f["downloadUrl"], where / name, sha1_of(f))
             out["files"].append(name)
+            if ptype == "mod":
+                from . import feats
+                feats.mark("mod")
         for d in (f.get("dependencies") or []) if ptype == "mod" else ():
             if d.get("relationType") == REQUIRED:
                 try:

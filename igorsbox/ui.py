@@ -1,5 +1,7 @@
 """Igor's Box GUI (PySide6)."""
 import html
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -17,7 +19,7 @@ from PySide6.QtWidgets import (
 import dataclasses
 
 from .i18n import _tr
-from . import paths, sources, curseforge, installer, modrinth, skins, accounts as accmod
+from . import feats, paths, sources, curseforge, installer, modrinth, skins, accounts as accmod
 from . import __version__
 from . import java as javamod
 from .skin3d import SkinView3D
@@ -1220,6 +1222,10 @@ class MainWindow(QMainWindow):
         self.show_page(0)
         run_async(sources.minecraft_versions)  # warm the cache in the background
         self.setup_tray()
+        from . import ui_feats
+        feats.on = bool(self.settings["feats"])
+        self.announcer = ui_feats.Announcer(self)
+        ui_feats.catch_up(self)
         QShortcut(QKeySequence("Ctrl+K"), self).activated.connect(self.open_search)
         QShortcut(QKeySequence("Ctrl+,"), self).activated.connect(self.open_settings)
         new = QShortcut(QKeySequence("Ctrl+N"), self)
@@ -1406,6 +1412,11 @@ class MainWindow(QMainWindow):
             super().closeEvent(e)
 
     def update_from_file(self):
+        from . import updates
+        if paths.BUNDLE:
+            f = QFileDialog.getOpenFileName(self, _tr("Choose the new Igor's Box package"), str(Path.home() / _tr('Downloads')),
+                                            _tr("Igor's Box package (*.exe)") if paths.IS_WIN else _tr("Igor's Box package (*.AppImage)"))[0]
+            return self.update_bundle(f) if f else None
         if not paths.IS_WIN and str(Path(__file__).resolve()).startswith("/usr/"):
             return QMessageBox.information(self, _tr("Update Igor's Box"), _tr("Igor's Box was installed with pacman, so update it the same way: build the new version with makepkg -si. Your worlds and settings are not touched."))
         script = paths.INSTALL_DIR / "update.ps1" if paths.IS_WIN else Path.home() / ".local/bin/igorsbox-update"
@@ -1442,12 +1453,58 @@ class MainWindow(QMainWindow):
         self.gallery = GalleryDialog(self)
         self.gallery.show()
 
+    def open_feats(self):
+        from .ui_feats import FeatsDialog
+        FeatsDialog(self).exec()
+
     def open_cleanup(self):
         from .ui_cleanup import CleanupDialog
         CleanupDialog(self).exec()
 
+    def update_bundle(self, f):
+        """The AppImage changes its own file. The .exe closes this window, installs over it and opens it again."""
+        from . import updates
+        title = _tr("Update Igor's Box")
+        if self.busy_with_games():
+            return QMessageBox.information(self, title, _tr("Close the running games and servers first."))
+        if not updates.is_package(f):
+            return QMessageBox.warning(self, title, _tr("That file is not an Igor's Box package for this system."))
+        if paths.IS_WIN:
+            if QMessageBox.question(self, title, _tr("Igor's Box closes now, updates and opens again by itself. Go on?")) == QMessageBox.Yes:
+                self.leave_to([str(f), "/S", "/UPDATE"])
+            return
+        try:
+            exe = updates.replace_appimage(f)
+        except RuntimeError as e:
+            return QMessageBox.warning(self, title, str(e))
+        if QMessageBox.question(self, title, _tr("Update finished. Your worlds were not touched. Open the new version now?")) == QMessageBox.Yes:
+            self.leave_to([str(exe)])
+
+    def leave_to(self, cmd):
+        """Closes (asking about what is not saved, as always) and only then starts the other program."""
+        self.quitting = True
+        if not self.close():
+            self.quitting = False
+            return
+        how = {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {"start_new_session": True}
+        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **how)
+        QApplication.quit()
+
+    def ask_menu(self):
+        """An AppImage is only a file: the first time, offer to put it in the app menu."""
+        from . import updates
+        updates.follow_appimage()
+        if not updates.appimage() or self.settings["menu_asked"] or updates.ENTRY.exists():
+            return
+        self.settings["menu_asked"] = True
+        self.settings.save()
+        if QMessageBox.question(self, "Igor's Box", _tr("Put Igor's Box in the app menu, so you do not have to look for this file? Keep the file where it is.")) == QMessageBox.Yes:
+            updates.add_to_menu()
+
     def run_updater(self, f):
         from . import updates
+        if paths.BUNDLE:
+            return self.update_bundle(f)
         script, f = updates.updater_script(), str(f)
         con = ConsoleWindow(_tr("Update Igor's Box"))
         con.kill.setText(_tr('Cancel update'))
@@ -1539,6 +1596,8 @@ class MainWindow(QMainWindow):
         self.apply_view()
         self.refresh()
         self.setup_tray()
+        feats.on = bool(self.settings["feats"])
+        self.home.refresh()
 
     # --- tray and update notice
     def setup_tray(self):
@@ -1884,6 +1943,7 @@ class MainWindow(QMainWindow):
         inst.save()
         con = ConsoleWindow(inst.name, self.settings)
         buf = []
+        feats.mark("first_game")
         proc = QProcess(self)
         proc.setWorkingDirectory(str(plan.cwd))
         hide_console(proc)

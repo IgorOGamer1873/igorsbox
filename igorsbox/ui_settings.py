@@ -148,6 +148,8 @@ class SettingsDialog(EscDialog):
         self.after.setCurrentIndex(max(0, self.after.findData(s["after_launch"])))
         self.show_console = QCheckBox(_tr('Show the game console when launching'))
         self.show_console.setChecked(bool(s["show_console"]))
+        self.feats = QCheckBox(_tr("Achievements of Igor's Box (just for fun)"))
+        self.feats.setChecked(bool(s["feats"]))
         self.confirm_quit = QCheckBox(_tr("Ask before closing Igor's Box while a game is running"))
         self.confirm_quit.setChecked(bool(s["confirm_quit_running"]))
         f.addRow(_tr('Window width'), self.gw)
@@ -248,6 +250,12 @@ class SettingsDialog(EscDialog):
         cfg = QPushButton(_tr('Open settings folder'))
         cfg.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths.CONFIG))))
         f.addRow("", self.tray)
+        f.addRow("", self.feats)
+        from . import updates
+        self.in_menu = QCheckBox(_tr("Show in the app menu"))
+        self.in_menu.setChecked(updates.in_menu())
+        if updates.appimage():
+            f.addRow("", self.in_menu)
         if not paths.IS_WIN:
             f.addRow("", self.x11)
         f.addRow(_tr('Microsoft client ID'), self.cid)
@@ -297,12 +305,15 @@ class SettingsDialog(EscDialog):
             "server_ram": self.sv_ram.value(), "server_port": self.sv_port.value(),
             "server_auto_restart": self.sv_restart.isChecked(), "server_backup_keep": self.sv_keep.value(),
             "server_backup_on_stop": self.sv_stop.isChecked(),
-            "close_to_tray": self.tray.isChecked(), "x11_mode": self.x11.isChecked(), "ms_client_id": self.cid.text().strip(),
+            "feats": self.feats.isChecked(), "close_to_tray": self.tray.isChecked(), "x11_mode": self.x11.isChecked(), "ms_client_id": self.cid.text().strip(),
             "curseforge_key": self.cf.text().strip(),
         }
         for k, v in vals.items():
             s[k] = v
         s.save()
+        from . import updates
+        if updates.appimage() and self.in_menu.isChecked() != updates.in_menu():
+            updates.add_to_menu() if self.in_menu.isChecked() else updates.remove_from_menu()
         apply_proxy(s)
         if hasattr(self.win, "apply_settings"):
             self.win.apply_settings()

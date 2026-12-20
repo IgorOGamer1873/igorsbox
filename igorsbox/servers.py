@@ -97,6 +97,8 @@ def create(name, kind, mc, loader_version="", port=25565, max_mem=2048):
         sid = f"{base}-{n}"
     srv = Server(sid, name, kind, mc, loader_version, int(port), min(1024, int(max_mem)), int(max_mem), created=time.time())
     srv.save()
+    from . import feats
+    feats.mark("first_server")
     return srv
 
 

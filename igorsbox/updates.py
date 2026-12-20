@@ -2,7 +2,9 @@
 
 Only one plain GET to GitHub is made; nothing about the person or the computer is sent. Nothing is installed without asking."""
 import hashlib
+import os
 import re
+import shutil
 from pathlib import Path
 
 from .i18n import _tr
@@ -20,6 +22,8 @@ def vkey(v):
 
 
 def asset_name():
+    if paths.BUNDLE:
+        return {"exe": "IgorsBox-setup.exe", "appimage": "IgorsBox-x86_64.AppImage"}.get(paths.BUNDLE, "")
     return "igorsbox-windows.zip" if paths.IS_WIN else "igorsbox.tar.gz"
 
 
@@ -80,7 +84,11 @@ def updater_script():
 
 
 def method(here=None):
-    """How this copy can be updated: pacman (system package), script (installed for the user) or source (just a folder)."""
+    """How this copy can be updated: pacman (system package), script (installed for the user), exe, appimage or source (just a folder)."""
+    if here is None and paths.BUNDLE == "exe":
+        return "exe"
+    if here is None and paths.BUNDLE == "appimage":
+        return "appimage" if appimage() else "source"
     here = str(Path(here or __file__).resolve())
     if not paths.IS_WIN and here.startswith("/usr/"):
         return "pacman"
@@ -89,3 +97,73 @@ def method(here=None):
     except OSError:
         inside = False
     return "script" if inside and updater_script().exists() else "source"
+
+
+# ---------- AppImage and .exe ----------
+def appimage():
+    """The file of the AppImage that is running."""
+    p = os.environ.get("APPIMAGE", "")
+    return Path(p) if paths.BUNDLE == "appimage" and p and Path(p).is_file() else None
+
+
+def is_package(path):
+    """Is this file the kind that updates this copy?"""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(11)
+    except OSError:
+        return False
+    return head[:4] == b"\x7fELF" and head[8:11] == b"AI\x02" if paths.BUNDLE == "appimage" else head[:2] == b"MZ"
+
+
+def replace_appimage(new):
+    """Puts the new file where the old one is, all at once. The one that is open goes on working until it closes."""
+    old = appimage()
+    if not old or not is_package(new):
+        raise RuntimeError(_tr("That file is not an Igor's Box package for this system."))
+    old = old.resolve()
+    tmp = old.with_name(old.name + ".part")
+    try:
+        shutil.copyfile(new, tmp)
+        tmp.chmod(old.stat().st_mode | 0o111)
+        tmp.replace(old)
+    except OSError as e:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(_tr("Could not write in {}. Download the new version from the site and put it there.").format(old.parent)) from e
+    return old
+
+
+ENTRY = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "applications" / "igorsbox.desktop"
+MARK = "X-IgorsBox-AppImage=true"
+
+
+def in_menu():
+    """Is the AppImage in the app menu? (an installed Igor's Box has an entry too, and it is left alone)"""
+    try:
+        return MARK in ENTRY.read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
+def add_to_menu():
+    f = appimage()
+    if not f or (ENTRY.exists() and not in_menu()):
+        return False
+    pic = ENTRY.parents[1] / "icons/hicolor/scalable/apps/igorsbox.svg"
+    pic.parent.mkdir(parents=True, exist_ok=True)
+    ENTRY.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(Path(__file__).parent / "assets" / "igorsbox.svg", pic)
+    exe = re.sub(r'([\\"`$])', lambda m: "\\" + m.group(1), str(f)).replace("\\", "\\\\").replace("%", "%%")  # quoted for Exec, and then for the file
+    ENTRY.write_text(f'[Desktop Entry]\nType=Application\nName=Igor\'s Box\nComment=Minecraft tools and your games\nExec="{exe}" %f\nIcon=igorsbox\nTerminal=false\nCategories=Game;\nStartupWMClass=igorsbox\n{MARK}\n', encoding="utf-8")
+    return True
+
+
+def remove_from_menu():
+    if in_menu():
+        ENTRY.unlink(missing_ok=True)
+
+
+def follow_appimage():
+    """The file was moved or renamed: the entry of the menu goes along."""
+    if appimage() and in_menu():
+        add_to_menu()

@@ -4,7 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from . import cmdtree, completions, dpconvert as C
+from . import feats, cmdtree, completions, dpconvert as C
 from .core import Cancelled
 from .i18n import _tr
 from .ui import EscDialog, err_text, run_async
@@ -134,6 +134,7 @@ class ConvertDialog(EscDialog):
 
     def show_report(self, rep):
         self.report = rep
+        feats.mark("converter")
         self.list.clear()
         errors = [x for x in rep.left if x[0] == "error"]
         self.branch(_tr("Still wrong: fix these by hand"), [(f"{rel}: {msg}", rel, line_of(msg)) for _l, rel, msg in errors])

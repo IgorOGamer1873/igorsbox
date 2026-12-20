@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QCompleter, QComboBox, Q
                                QTabWidget, QTextBrowser, QTextEdit, QToolBar, QToolButton, QToolTip, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import _tr
-from . import cmdtree, completions, datapacks as dp, dphistory, icons, json_hints, paths, servers, sources, texttools as T
+from . import feats, cmdtree, completions, datapacks as dp, dphistory, icons, json_hints, paths, servers, sources, texttools as T
 from .core import DEFAULTS
 from .ui import EscDialog, TallRows, run_async, err_text
 from .ui_shell import empty_page
@@ -1082,6 +1082,7 @@ class DatapackPage(QWidget):
         self.load_registry()
         self.reload_tree(first=True)
         self.open_file(path / "pack.mcmeta")
+        feats.mark("first_datapack")
         self.win.settings["last_pack"] = str(path)
         self.win.settings.save()
         self.history_auto(0)  # how it was before today's changes

@@ -2,7 +2,7 @@
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QCheckBox, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout
 
-from . import discord, icons, playit, serverextras
+from . import feats, discord, icons, playit, serverextras
 from .i18n import _tr
 from .ui import EscDialog, err_text, run_async
 
@@ -24,6 +24,8 @@ class Herald(QObject):
         self.problems[sid] = problem
 
     def tell(self, srv, kind, who=""):
+        if kind == "on":
+            feats.mark("server_on")
         cfg = serverextras.load(srv.id)["discord"]
         addr = ""
         if kind == "on" and discord.wants(cfg, "address") and playit.shared(srv.id):

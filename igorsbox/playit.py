@@ -202,6 +202,9 @@ def set_shared(sid, on):
     d = links()
     d.setdefault(sid, {})["on"] = bool(on)
     save_links(d)
+    if on:
+        from . import feats
+        feats.mark("playit")
 
 
 def drop_server(sid):

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
                                QSplitter, QStackedWidget, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import _tr
-from . import dpdocdata, gamelang, icons, world as W, worldedit as E, worldfiles, worldfind as F
+from . import dpdocdata, feats, gamelang, icons, world as W, worldedit as E, worldfiles, worldfind as F
 from .core import Cancelled
 from .ui import EscDialog, err_text, run_async
 from .ui_extras import run_job
@@ -32,6 +32,7 @@ class Ref:
     server: object = None
     played: float = 0.0
     version: str = ""
+    mc: str = ""  # of the instance or server: worlds of 1.8 do not say it
 
 
 def all_worlds(instances, servers):
@@ -42,12 +43,12 @@ def all_worlds(instances, servers):
         for d in saves.iterdir() if saves.is_dir() else []:
             if (d / "level.dat").is_file():
                 w = worldfiles.world_info(d)
-                out.append(Ref(d, w.name, i.name, None, w.last_played, w.version))
+                out.append(Ref(d, w.name, i.name, None, w.last_played, w.version, i.mc))
     for s in servers:
         d = s.world_dir()
         if (d / "level.dat").is_file():
             w = worldfiles.world_info(d)
-            out.append(Ref(d, s.name, _tr("Server"), s, w.last_played, w.version or s.mc))
+            out.append(Ref(d, s.name, _tr("Server"), s, w.last_played, w.version or s.mc, s.mc))
     return sorted(out, key=lambda r: -r.played)
 
 
@@ -156,6 +157,8 @@ class FindTab(QWidget):
             self.show_all()
         else:
             self.show_places(F.search(self.scan, text, gamelang._names))
+            if self.rows:
+                feats.mark("finder")
         if self.tree.topLevelItemCount():
             self.tree.setCurrentItem(self.tree.topLevelItem(0))
         self.sync()
@@ -323,6 +326,7 @@ class MapTab(QWidget):
             b.setEnabled(bool(files))
         if not files:
             return self.view.close_loader()
+        feats.mark("map")
         marks = self.marks()
         if not at:
             near = next((m for k in ("player", "spawn") for m in marks if m[3] == k and (m[0] >> 9, m[1] >> 9) in files), None)
@@ -829,7 +833,7 @@ class EditTab(QWidget):
             page.reload(keep=True)
             self.load()
 
-        run_async(lambda: s.save(what), lambda _r: (end(), page.say(_tr("Saved. If you change your mind: Undo a change."))),
+        run_async(lambda: s.save(what), lambda _r: (end(), feats.mark("editor"), page.say(_tr("Saved. If you change your mind: Undo a change."))),
                   lambda e: (self.setEnabled(True), QMessageBox.warning(self, _tr("Save"), _tr("Nothing was changed.") + "\n" + err_text(e))))
 
     def undo(self):
@@ -837,7 +841,7 @@ class EditTab(QWidget):
         if not d.exec() or not d.copy:
             return
         ref, page = self.page.ref, self.page
-        run_job(self, _tr("Undo a change"), lambda prog: E.undo(ref.path, d.copy, prog), lambda _r: (page.reload(keep=True), self.load(), page.say(_tr("Undone."))))
+        run_job(self, _tr("Undo a change"), lambda prog: E.undo(ref.path, d.copy, prog), lambda _r: (feats.mark("undo"), page.reload(keep=True), self.load(), page.say(_tr("Undone."))))
 
 
 class ChangesDialog(EscDialog):
@@ -971,9 +975,11 @@ class WorldsPage(QWidget):
         rl.addWidget(self.h_info)
         self.tabs = QTabWidget()
         self.find_tab, self.map, self.edit = FindTab(self), MapTab(self), EditTab(self)
-        for w, text in ((self.find_tab, _tr("Find items")), (self.map, _tr("Map")), (self.edit, _tr("Edit"))):
+        from .ui_progress import AdvancementsTab, StatsTab
+        self.goals, self.stats = AdvancementsTab(self), StatsTab(self)
+        for w, text in ((self.find_tab, _tr("Find items")), (self.map, _tr("Map")), (self.edit, _tr("Edit")), (self.goals, _tr("Advancements")), (self.stats, _tr("Statistics"))):
             self.tabs.addTab(w, text)
-        tab_icons(self.tabs, "search", "map", "pencil")
+        tab_icons(self.tabs, "search", "map", "pencil", "trophy", "chart-column")
         rl.addWidget(self.tabs, 1)
         split.addWidget(left)
         split.addWidget(right)
@@ -1051,7 +1057,7 @@ class WorldsPage(QWidget):
             return
         self.ref = self.refs[row]
         self.open_world()
-        for t in (self.find_tab, self.map, self.edit):
+        for t in (self.find_tab, self.map, self.edit, self.goals, self.stats):
             t.new_world()
 
     def open_path(self, path, tab=None):

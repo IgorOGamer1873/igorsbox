@@ -7,6 +7,7 @@ from .i18n import detect_language
 
 FILES = {"pt": "pt_br", "en": "en_us"}
 _names = {}
+words = {}  # everything the translation has, by key
 
 
 def _read(index_file, lang, fetch=False):
@@ -45,13 +46,16 @@ def load():
             continue
         if d:
             _names.update(parse(d))
+            words.update(d)
             return _names
     try:
         j = get_json(completions.pick_version(None, sources.minecraft_versions())["url"], ttl=86400 * 30)
         ai = j["assetIndex"]
         idx = paths.ASSETS / "indexes" / f"{ai['id']}.json"
         download(ai["url"], idx, ai.get("sha1"), ai.get("size"))
-        _names.update(parse(_read(idx, lang, True) or {}))
+        d = _read(idx, lang, True) or {}
+        _names.update(parse(d))
+        words.update(d)
     except Exception:  # noqa: BLE001 - the ids are enough to go on
         pass
     return _names

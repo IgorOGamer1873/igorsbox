@@ -14,6 +14,11 @@ else:
                   Path(os.environ.get("XDG_CONFIG_HOME", _home / ".config")))
     DATA, CACHE, CONFIG = _d / "igorsbox", _c / "igorsbox", _g / "igorsbox"
     INSTALL_DIR = _d / "igorsbox-app"
+# the copies that bring their own Python say so in this file: "appimage" or "exe" (made by tools/make_bundles.py)
+try:
+    BUNDLE = (Path(__file__).resolve().parents[1] / "bundle.txt").read_text().strip()
+except OSError:
+    BUNDLE = ""
 INSTANCES = DATA / "instances"
 LIBS = DATA / "libraries"
 ASSETS = DATA / "assets"

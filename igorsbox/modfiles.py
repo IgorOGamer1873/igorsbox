@@ -146,6 +146,9 @@ def add_files(src_files, folder):
             dst = unique(folder, s.name)
             shutil.copy2(s, dst)
         out.append(dst)
+    if folder.name == "mods" and out:
+        from . import feats
+        feats.mark("mod")
     return out
 
 

@@ -117,7 +117,7 @@ DEFAULTS = {
     "server_backup_on_stop": False, "view": "grid", "horizon_path": "",
     "auto_check_updates": True, "skipped_version": "",
     "world_backup": False, "world_backup_keep": 5, "world_backup_max_mb": 2048, "world_backup_dir": "", "test_eula": False, "live_mc": {},
-    "dp_history_auto": False, "dp_history_minutes": 5, "last_respack": "",
+    "dp_history_auto": False, "dp_history_minutes": 5, "last_respack": "", "feats": True, "menu_asked": False,
 }
 
 

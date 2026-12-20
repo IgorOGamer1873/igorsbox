@@ -14,7 +14,7 @@ Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, World
   (`core, instances, installer, sources, modrinth, modfiles, worldfiles, gamelog, modpacks, servers, datapacks, cmdtree, ...`).
 - `theme.py` builds colours and the style sheet (dark/light + accent). `core.py` has the settings defaults (`DEFAULTS`).
 - Interface pieces: `icons.py` (all icons), `ui_shell.py` (tiles, empty screens, search), `ui_home.py`, `ui_play.py` (panel of the selected instance), `ui_playit.py`.
-- Packaging: `PKGBUILD` (Arch), `install.sh`/`update.sh`/`uninstall.sh` (user install), Windows scripts live in `windows/`. `tools/make_release.sh` builds both packages from the last commit into `dist/`.
+- Packaging: `PKGBUILD` (Arch), `install.sh`/`update.sh`/`uninstall.sh` (user install), Windows scripts live in `windows/`. `tools/make_release.sh` builds all the packages from the last commit into `dist/`.
 - User data is outside the program folder: `~/.local/share/igorsbox`, `~/.config/igorsbox`. Updates must never touch it.
   If the on-disk layout changes, bump `DATA_VERSION` and add a step in `migrate.py`.
 
@@ -222,3 +222,16 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - Map: tiles of 512 x 512 saved in `CACHE/world-maps`; change `worldmap.FORMAT` when they change. `assets/blockcolors.json` comes from `tools/block_colors.py` with client jars: run it again when new blocks come out.
 - Tests: `tests/test_v33.py`, `tests/test_ui_v33.py` (needs `WORLDS`). Real servers, `IGORSBOX_TEST_EULA=1 CHECKER_HOME=folder`: `tests/world_maker.py OUT VERSIONS` makes worlds with known things inside, and `tests/test_minecraft_world.py OUT VERSIONS` edits them and asks the real Minecraft what it sees.
 - Run for real in 1.8.9, 1.12.2, 1.16.5, 1.17.1, 1.20.1, 1.20.6, 1.21.8, 1.21.11, 26.1.2 and 26.4.1. NOT tested: a world played alone in the real game after an edit (only made by hand), worlds with many mods, Windows.
+
+## 3.4.0 - One Click Away
+- Logic without Qt: `advancements` (catalog from the game jar, datapacks, mods; progress of each player), `worldstats` (one shape for the statistics of every version, ranking, text for Discord), `feats` (achievements of the app). Windows: `ui_progress` (tabs 3 and 4 of Worlds, recap picture), `ui_feats`.
+- The list of advancements is never shipped: it is read from `VERSIONS/<mc>/<mc>.jar`, the jar of the server, or a client jar downloaded to `CACHE/game-files` when the person clicks. Titles come from `gamelang.words`.
+- Advancements: folder `advancement` since 1.21, `advancements` before, in `assets/` in 1.12. Since 26.1 the files of players are in `players/advancements` and `players/stats`. Until 1.11 the achievements are keys `achievement.*` of the statistics, and the list is in the language file. `requirements` = every group needs one of its criteria.
+- Statistics: `play_one_minute` until 1.16 is in ticks, like `play_time`. Damage is in tenths of half a heart.
+- Sending to Discord always shows the text and asks. The address of the webhook is never shown.
+- `feats.mark(id)` is called where the thing happens, is cheap and never raises. `ui_feats.catch_up` marks in silence what was done before 3.4.0.
+- **Bundles:** `tools/make_bundles.py` (called by make_release) makes the AppImage and the .exe from the last commit. Every part is pinned with SHA-256 in `tools/bundle/lock.json`; the kit stays in `~/.cache/igorsbox-build`. To update Python or PySide6 change the lock. Never put a build in /tmp: it has a quota.
+- `app/bundle.txt` says which copy it is (`paths.BUNDLE`). `updates.method()` is `exe` or `appimage` there. The AppImage swaps its own file; the .exe closes the app, runs `/S /UPDATE`, waits up to a minute for the files and opens the app again.
+- PySide6 wheels need glibc 2.34. Ubuntu does not bring libxcb-cursor: `app/xcb` has it and `start.py` loads what the system lacks. Never set LD_LIBRARY_PATH: the games would inherit it.
+- The installer goes to the same folder as `windows/install.ps1` and replaces it (same entry in Settings → Apps). Uninstalling never deletes `%LOCALAPPDATA%\IgorsBox`.
+- Tested: AppImage in a clean Ubuntu 22.04 (X11, bubblewrap); .exe in Wine (install, open every page, update while open, uninstall). NOT tested: the .exe on a real Windows, AppImage on Wayland and other distros, a real Discord channel.
