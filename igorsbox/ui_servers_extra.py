@@ -12,20 +12,25 @@ from PySide6.QtWidgets import (QGroupBox, QCheckBox, QHBoxLayout, QInputDialog, 
 from .i18n import _tr
 from . import servers, worldfiles
 from .ui_look import EmptyHint, more, needs_selection
-from .ui import run_async, err_text
+from .ui import err_text
 from .ui_instance import FilesTab, human_size
 
-JOIN = re.compile(r"\]:\s+(\w{1,16}) joined the game")
-LEAVE = re.compile(r"\]:\s+(\w{1,16}) left the game")
+# only the server itself starts a line like this: in the chat there is a <name> before, so nobody can fake it
+JOIN = re.compile(r"^(?:\[[^\]]*\]\s*)+:\s+(?:System chat: )?(\w{1,16})(?: \(formerly known as \w{1,16}\))? joined the game\s*$")
+LEAVE = re.compile(r"^(?:\[[^\]]*\]\s*)+:\s+(?:System chat: )?(\w{1,16}) left the game\s*$")
 
 
 def track_players(runner, line):
+    """-> ("join" | "leave", name), or None."""
     m = JOIN.search(line)
     if m:
         runner.online.add(m.group(1))
+        return "join", m.group(1)
     m = LEAVE.search(line)
     if m:
         runner.online.discard(m.group(1))
+        return "leave", m.group(1)
+    return None
 
 
 class BackupsTab(QWidget):
@@ -72,40 +77,17 @@ class BackupsTab(QWidget):
         r = self.page.runner(self.srv)
         return r if r and r.running() else None
 
-    def make(self, quiet=False):
+    def make(self):
         srv = self.srv
         if not srv:
             return
-        keep = self.page.win.settings["server_backup_keep"]
-        r = self.running()
         self.status.setText(_tr('Backing up…'))
-        if r:  # flush the world to disk first, then copy while saving is paused
-            r.send_command("save-off")
-            r.send_command("save-all flush")
 
-        def work():
-            if r:
-                import time
-                time.sleep(4)
-            try:
-                return servers.backup(srv, keep)
-            finally:
-                pass
-
-        def finish():
-            if r and r.running():
-                r.send_command("save-on")
-
-        def ok(p):
-            finish()
-            self.reload()
-            self.status.setText(_tr('Saved {}').format(p.name) if p else _tr('There is no world to back up yet (start the server once).'))
-
-        def fail(e):
-            finish()
-            self.status.setText(_tr('Backup failed: ') + err_text(e))
-
-        run_async(work, ok, fail)
+        def end(zip_path, problem):
+            if self.srv and self.srv.id == srv.id:
+                self.status.setText(_tr('Backup failed: ') + problem if problem else _tr('Saved {}').format(zip_path.name) if zip_path else _tr('There is no world to back up yet (start the server once).'))
+        if not self.page.backup_now(srv, end):
+            self.status.setText(_tr("A backup of this server is already being made."))
 
     def selected(self):
         r = self.list.currentRow()

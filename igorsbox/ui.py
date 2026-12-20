@@ -1103,6 +1103,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Igor's Box")
         self.setWindowIcon(app_icon())
         self.resize(1040, 660)
+        self.setAcceptDrops(True)
         self.settings, self.accounts = Settings(), accmod.Accounts()
         self.instances, self.consoles, self.servers, self.instance_windows = [], [], [], []
         self.tray, self.quitting, self.running = None, False, {}
@@ -1133,7 +1134,7 @@ class MainWindow(QMainWindow):
             return a
 
         act(_tr("New instance"), "plus", self.add_instance, _tr("A separate Minecraft, with its own version, worlds and mods") + " (Ctrl+N)")
-        self.tb.addWidget(tool(_tr("Import"), "download", ((_tr("Modpack (.mrpack)…"), "package", self.import_mrpack), (_tr("Prism / MultiMC instance folder…"), "folder-open", self.import_prism)), self))
+        self.tb.addWidget(tool(_tr("Import"), "download", ((_tr("From a code…"), "link", self.import_code), (_tr("Modpack (.mrpack)…"), "package", self.import_mrpack), (_tr("Prism / MultiMC instance folder…"), "folder-open", self.import_prism)), self))
         act(_tr("Transfer"), "arrow-left-right", self.open_transfer, _tr("Copy worlds, mods and settings between instances and other launchers"))
         act(_tr("Versions"), "layers", self.open_versions, _tr("Ready-made versions with mods chosen for you"))
         self.tb.addSeparator()
@@ -1710,6 +1711,34 @@ class MainWindow(QMainWindow):
         VersionsDialog(self).exec()
         self.refresh()
 
+    def import_code(self):
+        from .ui_invite import from_code
+        from_code(self)
+
+    def share_code(self):
+        from .ui_invite import share_code
+        share_code(self)
+
+    def open_pack(self, f):
+        """A .mrpack dropped on the window or given when the program starts."""
+        self.show_page(1)
+        if QMessageBox.question(self, _tr('Import modpack'), _tr("Make an instance from {}?\n\nMods are programs that run on your computer. Only import modpacks from people or sites you trust.").format(Path(f).name)) == QMessageBox.Yes:
+            self.run_import(lambda prog: modpacks.import_mrpack(f, prog), _tr('Importing modpack'))
+
+    def dropped_pack(self, e):
+        us = e.mimeData().urls() if self.pages.currentIndex() in (0, 1) and e.mimeData().hasUrls() else []
+        return next((u.toLocalFile() for u in us if u.isLocalFile() and u.toLocalFile().lower().endswith(".mrpack")), "")
+
+    def dragEnterEvent(self, e):
+        if self.dropped_pack(e):
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        f = self.dropped_pack(e)
+        if f:
+            e.acceptProposedAction()
+            QTimer.singleShot(0, lambda: self.open_pack(f))
+
     def import_mrpack(self):
         f = QFileDialog.getOpenFileName(self, _tr('Import modpack'), str(Path.home() / _tr('Downloads')), _tr('Modrinth modpack (*.mrpack)'))[0]
         if f:
@@ -1731,7 +1760,9 @@ class MainWindow(QMainWindow):
         def ok(inst):
             dlg.accept()
             self.refresh()
-            self.statusBar().showMessage(_tr('Imported {}').format(inst.name), 6000)
+            self.select(inst.id)
+            self.home.refresh()
+            self.statusBar().showMessage(_tr('{} is ready. Press Play to go straight into the server {}.').format(inst.name, inst.join_server) if inst.join_server else _tr('Imported {}').format(inst.name), 12000)
 
         def fail(e):
             dlg.accept()
@@ -1768,7 +1799,7 @@ class MainWindow(QMainWindow):
                           (_tr('Mods…'), lambda: self.manage_instance("mods")), (_tr('Worlds…'), lambda: self.manage_instance("worlds")),
                           (_tr('Log…'), lambda: self.manage_instance("log")), (None, None),
                           (_tr('Change version…'), self.change_version), (_tr('Go back to a previous version…'), self.revert_version),
-                          (_tr('Duplicate…'), self.duplicate_instance), (_tr('Export modpack (.mrpack)…'), self.export_instance),
+                          (_tr('Duplicate…'), self.duplicate_instance), (_tr('Export modpack (.mrpack)…'), self.export_instance), (_tr('Share by code…'), self.share_code),
                           (_tr('Open folder'), self.open_folder), (None, None), (_tr('Delete'), self.delete_instance)):
             if label is None:
                 m.addSeparator()

@@ -48,7 +48,7 @@ class InstancePanel(QScrollArea):
         self.b_more.setObjectName("navitem")
         self.more_menu = fill_menu(QMenu(self), (
             (_tr("Change version…"), "layers", win.change_version), (_tr("Go back to a previous version…"), "rotate-ccw", win.revert_version), None,
-            (_tr("Duplicate…"), "copy", win.duplicate_instance), (_tr("Export modpack (.mrpack)…"), "upload", win.export_instance),
+            (_tr("Duplicate…"), "copy", win.duplicate_instance), (_tr("Export modpack (.mrpack)…"), "upload", win.export_instance), (_tr("Share by code…"), "link", win.share_code),
             (_tr("Log…"), "scroll-text", lambda: win.manage_instance("log")), None, (_tr("Delete"), "trash-2", win.delete_instance)))
         self.b_more.clicked.connect(lambda: self.more_menu.popup(self.b_more.mapToGlobal(self.b_more.rect().bottomLeft())))
         lay.addWidget(self.b_more)

@@ -265,6 +265,7 @@ def entries(win):
     out += [
         (_tr("New instance"), L, "plus", on(1, win.add_instance), _tr("create install minecraft version")),
         (_tr("Import a modpack (.mrpack)"), L, "download", on(1, win.import_mrpack), "curseforge modrinth"),
+        (_tr("Instance from a code"), L, "link", on(1, win.import_code), _tr("friend share paste")), (_tr("Share an instance by code"), L, "link", on(1, win.share_code), _tr("friend send")),
         (_tr("Import from Prism or MultiMC"), L, "download", on(1, win.import_prism)),
         (_tr("Transfer worlds and instances"), L, "arrow-left-right", on(1, win.open_transfer), _tr("copy move another launcher")),
         (_tr("Ready-made versions"), L, "layers", on(1, win.open_versions), "presets"),
@@ -275,6 +276,8 @@ def entries(win):
         (_tr("Add an offline account"), A, "circle-user-round", win.add_offline, "login"),
         (_tr("New server"), _tr("Server"), "plus", on(3, win.sv.new_server), _tr("play with friends host")),
         (_tr("Connect to playit.gg"), _tr("Server"), "globe", on(3, win.sv.open_playit), _tr("friends internet address ip tunnel")),
+        (_tr("Invite friends to the server"), _tr("Server"), "user-plus", on(3, win.sv.b_invite.click), _tr("code modpack share")), (_tr("Server tasks"), _tr("Server"), "clock", on(3, lambda: win.sv.tabs.setCurrentWidget(win.sv.tasks)), _tr("schedule restart backup automatic")),
+        (_tr("Discord notices"), _tr("Server"), "message-circle", on(3, win.sv.open_discord), "webhook"), (_tr("Server performance"), _tr("Server"), "activity", on(3, win.sv.open_lag), _tr("lag tps memory slow")),
         (_tr("New datapack"), D, "plus", on(2, win.dp.new_pack)), (_tr("Open a datapack"), D, "folder-open", on(2, win.dp.open_dialog)),
         (_tr("New resource pack"), F, "plus", on(6, win.rp.new_pack), _tr("texture sound")), (_tr("Open a resource pack"), F, "folder-open", on(6, win.rp.open_dialog), _tr("texture sound")),
         (_tr("Check for updates"), A, "refresh-cw", win.look_for_update, _tr("new version"))]

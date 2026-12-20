@@ -46,7 +46,7 @@ them on this computer. Datapacks from the Datapack Editor can be installed strai
 tab gives the server a public address (see 3.0.0).
 
 ## Not done yet
-Go-to-definition/hover docs in the editor, UPnP/tunnels, AppImage/.exe.
+Go-to-definition/hover docs in the editor, UPnP, AppImage/.exe.
 
 ## Updates
 Newest first. Click to open.
@@ -55,7 +55,20 @@ Newest first. Click to open.
 <summary><b>3.X.X</b></summary>
 
 <details>
-<summary><b>3.0.0</b></summary>
+<summary><b>3.1.0 - Servidor e Amigos</b></summary>
+
+- **Invite friends** (button in the server): a code or a `.mrpack` file with the right Minecraft, the mods players need and the address, filled in with the playit one. The friend imports it and *Play* goes straight into the server.
+- **Instances by code:** Launcher → *Share by code…* makes a short text with the version and the mods, resource packs and shaders that are on Modrinth; *Import → From a code…* shows what is inside before downloading. Worlds and settings never go in.
+- **Tasks:** restart, back up, write in the chat, run a command, start or stop the server at a time of the day or every so often. Players are warned 5 minutes and 1 minute before a restart. They only run while Igor's Box is open.
+- **Performance:** says in words if the server has lag, with TPS, memory and players over time.
+- **Discord notices (optional, off by default):** a message in your channel when the server turns on, stops or somebody joins, through a webhook you make. No bot.
+- A `.mrpack` can be dropped on the window. Backups with the server on wait for Minecraft to finish saving. A failed import no longer leaves half an instance behind.
+- Fixed: the server output was read in pieces, and sometimes a line (like somebody joining) was not recognised. A chat message could also pretend that a player had joined.
+
+</details>
+
+<details>
+<summary><b>3.0.0 - Oficialmente Igor's Box</b></summary>
 
 - **New interface:** a Home that shows the first steps and then what you were playing, a side menu in groups, one family of icons, screens that explain what to do when they are empty, and short forms with the rest under *More options*.
 - **Search everything with `Ctrl+K`:** pages, instances, worlds, servers, calculators and settings.

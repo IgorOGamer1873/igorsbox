@@ -27,7 +27,7 @@ def parse(data):
     """GitHub's release JSON -> {version, url, notes, asset, sums}."""
     assets = {a["name"]: a for a in data.get("assets", [])}
     a = assets.get(asset_name())
-    return {"version": str(data.get("tag_name", "")).lstrip("v"), "url": data.get("html_url", SITE), "notes": data.get("body") or "",
+    return {"version": str(data.get("tag_name", "")).lstrip("v"), "title": str(data.get("name") or "")[:80], "url": data.get("html_url", SITE), "notes": data.get("body") or "",
             "asset": {"name": a["name"], "url": a["browser_download_url"], "size": a.get("size")} if a else None,
             "sha256": (a or {}).get("digest", "").removeprefix("sha256:") if a and a.get("digest") else "",
             "sums_url": assets["SHA256SUMS"]["browser_download_url"] if "SHA256SUMS" in assets else ""}

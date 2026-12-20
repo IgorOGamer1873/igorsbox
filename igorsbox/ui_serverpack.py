@@ -1,4 +1,4 @@
-"""Server windows of 2.5.0: modpack for friends (.mrpack in and out) and changing the Minecraft version."""
+"""Server windows of 2.5.0: a server from a .mrpack and changing the Minecraft version."""
 import json
 import time
 from pathlib import Path
@@ -25,57 +25,6 @@ def short(names, n=12):
 
 
 # ---------- .mrpack ----------
-class ExportPackDialog(EscDialog):
-    def __init__(self, page, srv):
-        super().__init__(page)
-        self.srv = srv
-        self.setWindowTitle(_tr("Modpack for friends"))
-        self.setMinimumWidth(520)
-        f = QFormLayout(self)
-        f.addRow(muted(_tr("Creates a .mrpack with Minecraft {}, {} and the mods players need. Your friends import it in Igor's Box, Prism or the Modrinth App. The world, passwords and server settings never go in.").format(srv.mc, servers.KINDS[srv.kind])))
-        self.address = QLineEdit()
-        self.address.setPlaceholderText(_tr("e.g. play.example.com:25565 (optional)"))
-        f.addRow(_tr("Server address"), self.address)
-        f.addRow("", muted(_tr("With an address, the server already shows up in their multiplayer list. Everyone who gets the file can read it.")))
-        self.config = QCheckBox(_tr("Include the config folder"))
-        self.config.setEnabled(srv.kind in modpacks.SERVER_LOADERS and (srv.dir / "config").is_dir())
-        f.addRow("", self.config)
-        f.addRow("", muted(_tr("Careful: some mods keep passwords and tokens in config. Look inside before turning this on.")))
-        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        f.addRow(bb)
-
-
-def export_pack(page):
-    srv = page.current()
-    if not srv:
-        return
-    d = ExportPackDialog(page, srv)
-    if not d.exec():
-        return
-    dst = QFileDialog.getSaveFileName(page, _tr("Modpack for friends"), str(Path.home() / f"{srv.id}.mrpack"), "Modrinth (*.mrpack)")[0]
-    if not dst:
-        return
-    dst = dst if dst.endswith(".mrpack") else dst + ".mrpack"
-    address, config = d.address.text(), d.config.isChecked()
-
-    def work(prog):
-        prog.status(_tr("Looking up the mods on Modrinth…"))
-        return modpacks.export_server_mrpack(srv, dst, address, config)
-
-    def ok(res):
-        listed, bundled, left = res
-        t = _tr("Saved to {}\n\n{} mod(s) are downloaded from Modrinth.").format(dst, len(listed))
-        if bundled:
-            t += "\n\n" + _tr("{} file(s) are not on Modrinth and went inside the pack. Check that their authors allow sharing: {}").format(len(bundled), short([p.name for p in bundled]))
-        if left:
-            t += "\n\n" + _tr("{} server-only mod(s) were left out: {}").format(len(left), short([p.name for p in left]))
-        QMessageBox.information(page, _tr("Modpack for friends"), t)
-
-    run_job(page, _tr("Creating the modpack"), work, ok)
-
-
 class ImportPackDialog(EscDialog):
     def __init__(self, page, idx, mc, kind, lv):
         super().__init__(page)

@@ -145,7 +145,7 @@ look = lambda todo: {m / "a.jar": (F("a.jar"), {"client_side": "optional", "serv
 out = Path(tmp) / "p.mrpack"
 l, b, x = modpacks.export_server_mrpack(srv, out, "10.0.0.1:25570", lookup=look)
 z = zipfile.ZipFile(out)
-check([len(l), len(b), len(x)] == [1, 1, 1] and sorted(z.namelist()) == ["client-overrides/servers.dat", "modrinth.index.json", "overrides/mods/mine.jar"], "server pack: only what friends need, no config")
+check([len(l), len(b), len(x)] == [1, 1, 1] and sorted(z.namelist()) == ["client-overrides/servers.dat", "igorsbox.json", "modrinth.index.json", "overrides/mods/mine.jar"], "server pack: only what friends need, no config")
 (Path(tmp) / "servers.dat").write_bytes(z.read("client-overrides/servers.dat"))
 check(b"10.0.0.1:25570" in z.read("client-overrides/servers.dat"), "server pack: server already in the list")
 modpacks.export_server_mrpack(srv, out, include_config=True, lookup=look)

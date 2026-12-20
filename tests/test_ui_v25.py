@@ -240,7 +240,7 @@ step("server version: change and go back", version)
 
 
 def packs():
-    d = SP.ExportPackDialog(w.sv, srv); d.show(); shot(d, "pack_export"); d.close()
+    from igorsbox.ui_invite import InviteDialog; d = InviteDialog(w.sv, srv); d.show(); shot(d, "pack_export"); d.close()
     f = Path(tmp) / "p.mrpack"
     with zipfile.ZipFile(f, "w") as z:
         z.writestr("modrinth.index.json", json.dumps({"name": "Pacote", "files": [], "dependencies": {"minecraft": "1.21.1", "fabric-loader": "0.16.5"}}))

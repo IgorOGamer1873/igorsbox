@@ -65,6 +65,10 @@ def main():
     ui.apply_theme(app, Settings())
     win = ui.MainWindow()
     win.show()
+    pack = next((a for a in sys.argv[1:] if a.lower().endswith(".mrpack") and os.path.isfile(a)), None)
+    if pack:
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, lambda: win.open_pack(os.path.abspath(pack)))
     sys.exit(app.exec())
 
 

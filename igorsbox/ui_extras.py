@@ -70,7 +70,7 @@ class UpdateDialog(EscDialog):
         self.setWindowTitle(_tr("Update Igor's Box"))
         self.resize(560, 420)
         lay = QVBoxLayout(self)
-        head = QLabel(_tr("<b>Igor's Box {} is out.</b> You have {}.").format(html.escape(info["version"]), __version__))
+        head = QLabel(_tr("<b>Igor's Box {} is out.</b> You have {}.").format(html.escape(info["title"] if info.get("title", "").startswith(info["version"] + " - ") else info["version"]), __version__))
         notes = QPlainTextEdit(info.get("notes") or _tr("No release notes."))
         notes.setReadOnly(True)
         how = updates.method()

@@ -296,7 +296,8 @@ def backup(srv, keep=5):
     d = backups_dir(srv)
     d.mkdir(parents=True, exist_ok=True)
     dst = d / f"{w.name}-{time.strftime('%Y%m%d-%H%M%S')}.zip"
-    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
+    tmp = dst.with_name(dst.name + ".part")  # a copy cut in the middle must not look like a good one
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         for root, _, files in os.walk(w):
             for f in files:
                 if f == "session.lock":
@@ -306,6 +307,7 @@ def backup(srv, keep=5):
                     z.write(full, Path(w.name) / full.relative_to(w))
                 except OSError:
                     pass  # a file changed while it was written; the rest is still valid
+    tmp.replace(dst)
     for old in list_backups(srv)[max(1, int(keep)):]:
         old.unlink(missing_ok=True)
     return dst
@@ -339,7 +341,13 @@ def restore_backup(srv, zip_path):
 
 
 def rss_mb(pid):
-    """Resident memory of a process in MB (Linux only; None elsewhere)."""
+    """Resident memory of a process in MB (None = unknown)."""
+    if paths.IS_WIN:
+        try:
+            import psutil
+            return psutil.Process(int(pid)).memory_info().rss // 1048576
+        except Exception:  # noqa: BLE001
+            return None
     try:
         for line in open(f"/proc/{int(pid)}/status"):
             if line.startswith("VmRSS:"):

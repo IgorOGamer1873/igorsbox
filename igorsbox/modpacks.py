@@ -12,6 +12,9 @@ from .instances import Instance
 from .modfiles import sha1_file, sha512_file
 
 
+INVITE = "igorsbox.json"
+
+
 def safe_target(root, rel):
     root = Path(root).resolve()
     t = (root / rel).resolve()
@@ -27,26 +30,47 @@ def import_mrpack(path, prog=None, name=None):
         mc = deps.get("minecraft", "")
         loader, lv = sources.from_pack(deps)
         inst = Instance.create(name or idx.get("name", "Modpack"), mc, loader, lv)
-        gd = inst.game_dir
-        files = idx.get("files", [])
-        for n, f in enumerate(files):
-            if f.get("env", {}).get("client") == "unsupported":
-                continue
-            dst = safe_target(gd, f["path"])
-            url = (f.get("downloads") or [None])[0]
-            if not url:
-                continue
-            if prog:
-                prog.status(_tr('Downloading {} ({}/{})').format(Path(f['path']).name, n + 1, len(files)))
-            download(url, dst, f.get("hashes", {}).get("sha1"))
-        for prefix in ("overrides/", "client-overrides/"):
-            for n in z.namelist():
-                if n.startswith(prefix) and not n.endswith("/"):
-                    dst = safe_target(gd, n[len(prefix):])
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    with z.open(n) as a, open(dst, "wb") as b:
-                        shutil.copyfileobj(a, b)
+        try:
+            _fill(z, idx, inst, prog)
+            inst.join_server = invite_address(z)
+            inst.save()
+        except BaseException:  # half an instance is worse than none
+            inst.delete()
+            raise
     return inst
+
+
+def invite_address(z):
+    """The server a pack made by Igor's Box leads to ("" = none). Other launchers ignore this file."""
+    from .packcode import good_address
+    try:
+        if z.getinfo(INVITE).file_size > 4096:
+            return ""
+        return good_address(json.loads(z.read(INVITE)).get("join", ""))
+    except (KeyError, ValueError, AttributeError):
+        return ""
+
+
+def _fill(z, idx, inst, prog):
+    gd = inst.game_dir
+    files = idx.get("files", [])
+    for n, f in enumerate(files):
+        if f.get("env", {}).get("client") == "unsupported":
+            continue
+        dst = safe_target(gd, f["path"])
+        url = (f.get("downloads") or [None])[0]
+        if not url:
+            continue
+        if prog:
+            prog.status(_tr('Downloading {} ({}/{})').format(Path(f['path']).name, n + 1, len(files)))
+        download(url, dst, f.get("hashes", {}).get("sha1"))
+    for prefix in ("overrides/", "client-overrides/"):
+        for n in z.namelist():
+            if n.startswith(prefix) and not n.endswith("/"):
+                dst = safe_target(gd, n[len(prefix):])
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(n) as a, open(dst, "wb") as b:
+                    shutil.copyfileobj(a, b)
 
 
 def export_mrpack(inst, dest, name=None, version="1.0.0", lookup=True):
@@ -154,8 +178,8 @@ def servers_dat(name, address):
     return b"\x0a" + s("") + b"\x09" + s("servers") + b"\x0a" + struct.pack(">i", 1) + entry + b"\x00"
 
 
-def _lookup(todo):
-    """{path: (file dict, project dict)} for the files Modrinth knows."""
+def known(todo):
+    """{path: (version dict, file dict, project dict)} for the files Modrinth knows."""
     from .core import S
     from .modrinth import API
     hs = {sha1_file(p): p for p in todo}
@@ -172,8 +196,12 @@ def _lookup(todo):
     for h, v in found.items():
         f = next((x for x in v["files"] if x.get("hashes", {}).get("sha1") == h), None)
         if f and h in hs:
-            out[hs[h]] = (f, projects.get(v["project_id"], {}))
+            out[hs[h]] = (v, f, projects.get(v["project_id"], {}))
     return out
+
+
+def _lookup(todo):
+    return {p: (f, proj) for p, (_v, f, proj) in known(todo).items()}
 
 
 def export_server_mrpack(srv, dest, address="", include_config=False, version="1.0.0", lookup=_lookup):
@@ -208,6 +236,7 @@ def export_server_mrpack(srv, dest, address="", include_config=False, version="1
                 z.write(p, f"overrides/mods/{p.name}")
             if address.strip():
                 z.writestr("client-overrides/servers.dat", servers_dat(srv.name, address.strip()))
+                z.writestr(INVITE, json.dumps({"join": address.strip()}))
             cfg = srv.dir / "config"
             if include_config and key and cfg.is_dir():
                 for f in sorted(cfg.rglob("*")):

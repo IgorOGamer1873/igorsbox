@@ -1,4 +1,5 @@
 """Igor's Box Server Manager page (PySide6)."""
+import re
 import shutil
 import threading
 import time
@@ -11,18 +12,22 @@ from PySide6.QtWidgets import (QFrame, QGroupBox, QApplication, QCheckBox, QComb
                                QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QStyle,
                                QMenu, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from . import datapacks as dpmod, icons, java as javamod, paths, playit, servers, sources
+from . import datapacks as dpmod, icons, java as javamod, paths, playit, serverextras, servers, sources, tasks as taskmod
 from .i18n import _tr
 from .core import Cancelled, Progress
 from .ui import EscDialog, ProgressDialog, TallRows, hide_console, run_async, ui_call, err_text
-from . import ui_serverpack
+from . import ui_discord, ui_invite, ui_serverpack
+from .lag import Meter
 from .ui_extras import DiaryTab
 from .ui_look import EmptyHint, dress_buttons, more, needs_selection, side_nav
+from .ui_lag import LagTab
 from .ui_playit import Hub, PlayitTab
 from .ui_shell import empty_page, fill_menu, scrolled, tool
 from .ui_logview import LogView
 from .ui_servers_extra import BackupsTab, PlayersTab, ModsHolder, track_players
+from .ui_tasks import TasksTab
 
+SAVED = re.compile(r"^(?:\[[^\]]*\]\s*)+:\s+(?:System chat: )?Saved the (?:game|world)\s*$")
 STATE_ICON = {"stopped": "○", "starting": "◐", "running": "●", "stopping": "◑"}
 GAMEMODES = ["survival", "creative", "adventure", "spectator"]
 DIFFICULTIES = ["peaceful", "easy", "normal", "hard"]
@@ -34,23 +39,38 @@ class ServerRunner(QObject):
     changed = Signal()
     crashed = Signal()
     stopped_ok = Signal()
+    ready = Signal()
+    people = Signal(str, str)
 
     def __init__(self, srv):
         super().__init__()
         self.srv, self.state, self.log, self.proc = srv, "stopped", [], None
-        self.online, self.user_stop, self.crash_times = set(), False, []
+        self.online, self.user_stop, self.crash_times, self.rest = set(), False, [], b""
+        self.meter, self.ready_at, self.restarting, self.saved = Meter(), None, False, threading.Event()
 
     def running(self):
         return self.proc is not None and self.state in ("starting", "running", "stopping")
 
+    def ask(self, text):
+        """A question of Igor's Box itself: neither it nor the answer shows up in the console."""
+        if self.state == "running" and text:
+            self.proc.write((text + "\n").encode())
+
     def add(self, line):
+        if self.meter.feed(line):
+            return
+        if SAVED.search(line):
+            self.saved.set()
         self.log.append(line)
         del self.log[:-5000]
-        track_players(self, line)
+        who = track_players(self, line)
         if self.state == "starting" and "Done (" in line:
-            self.state = "running"
+            self.state, self.ready_at = "running", time.time()
             self.changed.emit()
+            self.ready.emit()
         self.output.emit(line)
+        if who:
+            self.people.emit(*who)
 
     def launch(self, cmd):
         self.proc = QProcess(self)
@@ -60,20 +80,28 @@ class ServerRunner(QObject):
         self.proc.readyReadStandardOutput.connect(self.read_output)
         self.proc.finished.connect(self.process_finished)
         self.proc.errorOccurred.connect(self.process_error)
-        self.state, self.user_stop = "starting", False
+        self.state, self.user_stop, self.ready_at = "starting", False, None
         self.online.clear()
+        self.meter.reset()
+        self.rest = b""
         self.add("[Igor's Box] " + " ".join(cmd))
         self.proc.start(cmd[0], cmd[1:])
         self.changed.emit()
 
-    def read_output(self):
-        for line in bytes(self.proc.readAllStandardOutput()).decode(errors="replace").splitlines():
-            self.add(line)
+    def read_output(self, last=False):
+        """Whole lines only: the output comes in pieces, and half a line would not be recognised."""
+        *lines, self.rest = (self.rest + bytes(self.proc.readAllStandardOutput())).split(b"\n")
+        if last and self.rest:
+            lines, self.rest = lines + [self.rest], b""
+        for line in lines:
+            self.add(line.decode(errors="replace").rstrip("\r"))
 
     def process_finished(self, code=0, _status=None):
+        self.read_output(last=True)
         was_user = self.user_stop or self.state == "stopping"
-        self.state = "stopped"
+        self.state, self.ready_at = "stopped", None
         self.online.clear()
+        self.saved.set()  # nobody has to wait for it anymore
         self.add(_tr("[Igor's Box] Server stopped (exit code {})").format(code))
         self.changed.emit()
         if was_user or code == 0:
@@ -89,6 +117,8 @@ class ServerRunner(QObject):
 
     def send_command(self, text):
         if self.running() and text.strip():
+            if text.strip().lstrip("/").split()[0] in ("tick", "time"):
+                self.meter.waiting = False  # this answer is for the person
             self.proc.write((text.strip() + "\n").encode())
             self.add("> " + text.strip())
 
@@ -268,7 +298,10 @@ class ServerPage(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
+        self.saving, self.after_backup, self.quiet_ids, self.looked = set(), {}, set(), time.time()
         self.hub = Hub(win)
+        self.herald = ui_discord.Herald(self)
+        self.hub.changed.connect(self.herald.address_news)
         self.tb = QToolBar()
         self.tb.setMovable(False)
         self.tb.setIconSize(QSize(22, 22))
@@ -308,9 +341,10 @@ class ServerPage(QWidget):
         rl.setSpacing(8)
         rl.addLayout(self.build_head())
         self.tabs = QTabWidget()
+        self.lag, self.tasks = LagTab(self), TasksTab(self)
         self.playit, self.players, self.mods_holder, self.backups, self.diary = PlayitTab(self), PlayersTab(self), ModsHolder(self), BackupsTab(self), DiaryTab(self.win, self.diary_source)
-        pages = ((self.build_console(), _tr('Console'), "terminal"), (self.playit, "playit", "globe"), (self.players, _tr('Players'), "users"), (scrolled(self.build_settings()), _tr('Settings'), "settings"),
-                 (self.mods_holder, _tr('Mods / Plugins'), "puzzle"), (scrolled(self.build_datapacks()), _tr('Datapacks'), "braces"), (self.backups, _tr('Backups'), "archive"), (self.diary, _tr('Diary'), "book-open"), (self.build_info(), _tr('Info'), "info"))
+        pages = ((self.build_console(), _tr('Console'), "terminal"), (self.playit, "playit", "globe"), (self.players, _tr('Players'), "users"), (scrolled(self.lag), _tr("Performance"), "activity"), (scrolled(self.build_settings()), _tr('Settings'), "settings"),
+                 (self.mods_holder, _tr('Mods / Plugins'), "puzzle"), (scrolled(self.build_datapacks()), _tr('Datapacks'), "braces"), (self.backups, _tr('Backups'), "archive"), (self.tasks, _tr("Tasks"), "clock"), (self.diary, _tr('Diary'), "book-open"), (self.build_info(), _tr('Info'), "info"))
         for w, text, _icon in pages:
             self.tabs.addTab(w, text)
         self.nav = side_nav(self.tabs, [p[2] for p in pages], 200)
@@ -347,6 +381,10 @@ class ServerPage(QWidget):
         self.perf.setInterval(3000)
         self.perf.timeout.connect(lambda: self.show_state(self.current()) if self.current() else None)
         self.perf.start()
+        self.clock = QTimer(self)
+        self.clock.setInterval(5000)
+        self.clock.timeout.connect(self.tick)
+        self.clock.start()
         self.refresh()
 
     def build_head(self):
@@ -362,15 +400,18 @@ class ServerPage(QWidget):
         self.b_start.clicked.connect(lambda: self.stop_server() if self.is_up() else self.start_server())
         self.b_restart = icons.put(QPushButton(_tr("Restart")), "refresh-cw")
         self.b_restart.clicked.connect(lambda: self.restart_server())
+        self.b_invite = icons.put(QPushButton(_tr("Invite")), "user-plus")
+        self.b_invite.setToolTip(_tr("A code or a file with everything your friends need to join"))
+        self.b_invite.clicked.connect(lambda: ui_invite.invite(self))
         more = icons.put(QPushButton(_tr("More")), "ellipsis")
         more.setMenu(fill_menu(QMenu(self), (
-            (_tr('Open Folder'), "folder-open", self.open_folder), (_tr('Modpack for friends (.mrpack)…'), "package", lambda: ui_serverpack.export_pack(self)), None,
+            (_tr('Open Folder'), "folder-open", self.open_folder), (_tr("Discord notices…"), "message-circle", lambda: ui_discord.open_dialog(self)), None,
             (_tr('Change the Minecraft version…'), "layers", lambda: ui_serverpack.change_version(self)), (_tr('Go back to a previous version…'), "rotate-ccw", lambda: ui_serverpack.revert_version(self)), None,
             (_tr('Delete'), "trash-2", self.delete_server))))
         for w in (self.h_name, self.h_state):
             top.addWidget(w)
         top.addStretch()
-        for w in (self.b_start, self.b_restart, more):
+        for w in (self.b_start, self.b_restart, self.b_invite, more):
             top.addWidget(w)
         low = QHBoxLayout()
         self.h_addr = QLabel("")
@@ -412,6 +453,14 @@ class ServerPage(QWidget):
         if not self.servers:
             return self.say(_tr("Create a server first."))
         self.tabs.setCurrentWidget(self.playit)
+
+    def open_lag(self):
+        self.nav.setCurrentRow(3)
+
+    def open_discord(self):
+        if not self.servers:
+            return self.say(_tr("Create a server first."))
+        ui_discord.open_dialog(self)
 
     def diary_source(self):
         srv = self.current()
@@ -478,6 +527,16 @@ class ServerPage(QWidget):
                 f.addRow(label, wd)
             outer.addWidget(g)
         outer.addWidget(self.save_btn, 0, Qt.AlignLeft)
+        g = QGroupBox(_tr("Discord notices (optional)"))
+        gl = QHBoxLayout(g)
+        self.dc_label = QLabel("")
+        self.dc_label.setObjectName("muted")
+        self.dc_label.setWordWrap(True)
+        b = icons.put(QPushButton(_tr("Set up…")), "message-circle")
+        b.clicked.connect(lambda: ui_discord.open_dialog(self))
+        gl.addWidget(self.dc_label, 1)
+        gl.addWidget(b)
+        outer.addWidget(g)
         outer.addStretch()
         return w
 
@@ -584,6 +643,9 @@ class ServerPage(QWidget):
         self.players.set_server(srv)
         self.mods_holder.set_server(srv)
         self.playit.set_server(srv)
+        self.lag.set_server(srv)
+        self.tasks.set_server(srv)
+        self.show_discord()
         if self.diary.isVisible():
             self.diary.reload()
 
@@ -599,7 +661,8 @@ class ServerPage(QWidget):
                 txt += _tr('   ·   players: {}').format(len(r.online))
         self.state_label.setText(txt)
         state, up = self.state_of(srv), self.state_of(srv) != "stopped"
-        self.h_name.setText(srv.name)
+        self.h_name.setText(srv.name if len(srv.name) <= 24 else srv.name[:23] + "…")
+        self.h_name.setToolTip(srv.name)
         self.nav_title.setText(srv.name.upper()[:22])
         self.h_state.setText(names[state])
         self.h_state.setProperty("state", {"running": "on", "stopped": ""}.get(state, "wait"))
@@ -634,7 +697,103 @@ class ServerPage(QWidget):
             srv = next((s for s in self.servers if s.id == sid), None)
             if r and srv and not r.running():
                 self.restart_ids.discard(sid)
-                self.begin_start(srv)
+                quiet = sid in self.quiet_ids
+                self.quiet_ids.discard(sid)
+                self.begin_start(srv, quiet)
+
+    # ---------- by itself: tasks, notices, measuring ----------
+    def show_discord(self):
+        srv = self.current()
+        if srv:
+            self.dc_label.setText(_tr("On: your channel gets the notices of this server.") if serverextras.load(srv.id)["discord"].get("active") else _tr("A message in your Discord channel when the server turns on, stops or somebody joins."))
+
+    def tick(self):
+        now, before = time.time(), self.looked
+        self.looked = now
+        for srv in list(self.servers):
+            r = self.runner(srv)
+            if r and r.state == "running":
+                r.meter.sample(servers.rss_mb(r.proc.processId()), len(r.online), now)
+            for t, lead in taskmod.due(serverextras.load(srv.id)["tasks"], before, now, r.ready_at if r and r.state == "running" else None):
+                if lead:
+                    self.warn_players(srv, t, lead)
+                else:
+                    self.run_task(srv, t)
+        self.measure()
+        self.lag.show_now()
+
+    def measure(self):
+        """Ask the server how fast it is, only while somebody is looking."""
+        srv = self.current()
+        r = srv and self.runner(srv)
+        if r and r.state == "running" and self.lag.isVisible():
+            r.ask(r.meter.question())
+
+    def warn_players(self, srv, t, lead):
+        r = self.runner(srv)
+        if r and r.state == "running" and r.online:
+            text = _tr("The server restarts in {} minute(s).") if t["action"] == "restart" else _tr("The server turns off in {} minute(s).")
+            r.send_command("say " + text.format(lead // 60))
+
+    def run_task(self, srv, t, asked=False):
+        """What the person scheduled. Never opens a window: nobody may be at the PC."""
+        r, a = self.runner(srv), t["action"]
+        up = bool(r and r.state == "running")
+        if srv.id in self.busy:
+            return self.say(_tr('Wait: the version of {} is being changed.').format(srv.name))
+        if a == "backup":
+            return self.backup_now(srv, lambda p, _problem: self.herald.tell(srv, "backup") if p else None)
+        if a == "start":
+            return None if r and r.running() else self.begin_start(srv, quiet=True)
+        if not up:
+            return self.say(_tr('{} is not running.').format(srv.name)) if asked else None
+        if a in ("restart", "stop") and srv.id in self.saving:  # the world must be copied before
+            self.after_backup[srv.id] = t
+            return None
+        r.add("[Igor's Box] " + _tr("Task: {}").format(taskmod.describe(t)[0]))
+        if a == "restart":
+            self.quiet_ids.add(srv.id)
+            self.restart(srv, r)
+        elif a == "stop":
+            r.request_stop()
+        else:
+            text = taskmod.clean(t["text"])
+            r.send_command("say " + text if a == "say" else text.lstrip("/"))
+        return None
+
+    def backup_now(self, srv, done=None):
+        """Copy the world, also with the server on. done(zip or None, problem). False = one is already being made."""
+        if srv.id in self.saving:
+            return False
+        self.saving.add(srv.id)
+        keep, r = self.win.settings["server_backup_keep"], self.runner(srv)
+        r = r if r and r.state == "running" else None
+        if r:  # write everything to the disk and stop writing while it is copied
+            r.saved.clear()
+            r.send_command("save-off")
+            r.send_command("save-all flush")
+
+        def work():
+            if r:
+                r.saved.wait(45)
+            return servers.backup(srv, keep)
+
+        def finish(zip_path, problem):
+            self.saving.discard(srv.id)
+            if r and r.state == "running":
+                r.send_command("save-on")
+            if self.backups.srv and self.backups.srv.id == srv.id:
+                self.backups.reload()
+            if done:
+                done(zip_path, problem)
+            elif problem:
+                self.say(_tr('Backup failed: ') + problem, 12000)
+            t = self.after_backup.pop(srv.id, None)
+            if t:
+                self.run_task(srv, t)
+
+        run_async(work, lambda p: finish(p, ""), lambda e: finish(None, err_text(e)))
+        return True
 
     # ---------- create / start / stop ----------
     def new_server(self):
@@ -678,8 +837,11 @@ class ServerPage(QWidget):
         if srv:
             self.begin_start(srv)
 
-    def begin_start(self, srv):
+    def begin_start(self, srv, quiet=False):
+        """quiet = nobody asked now (a task, a restart after a crash): say what is wrong in the console instead of opening windows."""
         r = self.runner(srv)
+        if quiet:
+            return self.quiet_start(srv)
         if srv.id in self.busy:
             return self.say(_tr('Wait: the version of {} is being changed.').format(srv.name))
         if r and r.running():
@@ -712,7 +874,33 @@ class ServerPage(QWidget):
         run_async(work, ok, fail)
         dlg.exec()
 
-    def launch_server(self, srv, java):
+    def quiet_start(self, srv):
+        r = self.get_runner(srv)
+
+        def no(text):
+            r.add("[Igor's Box] " + text)
+            self.say(f"{srv.name}: {text}", 12000)
+        if srv.id in self.busy or r.running():
+            return
+        servers.fix_launch(srv)
+        if not srv.eula_ok():
+            return no(_tr("Not started: the Minecraft EULA was not accepted yet. Press Start once to read it."))
+        if not servers.port_free(srv.port):
+            return no(_tr('Port {} is already used by another program. Change the port in Settings.').format(srv.port))
+        st = self.win.settings
+        run_async(lambda: javamod.ensure_java(srv.java_path or st["java_path"], srv.java_major, Progress(), auto=bool(st["auto_java"])),
+                  lambda java: self.launch_server(srv, java, True) if not r.running() and srv.id not in self.busy else None, lambda e: no(err_text(e)))
+
+    def launch_server(self, srv, java, quiet=False):
+        r = self.get_runner(srv)
+        r.srv = srv
+        r.add("")
+        r.launch(srv.command(java))
+        self.hub.server_started(srv)
+        if not quiet:
+            self.tabs.setCurrentIndex(0)
+
+    def get_runner(self, srv):
         r = self.runner(srv)
         if r is None:
             r = self.runners[srv.id] = ServerRunner(srv)
@@ -720,11 +908,20 @@ class ServerPage(QWidget):
             r.changed.connect(self.on_state)
             r.crashed.connect(lambda sid=srv.id: self.on_crash(sid))
             r.stopped_ok.connect(lambda sid=srv.id: self.on_clean_stop(sid))
-        r.srv = srv
-        r.add("")
-        r.launch(srv.command(java))
-        self.hub.server_started(srv)
-        self.tabs.setCurrentIndex(0)
+            r.ready.connect(lambda sid=srv.id: self.tell(sid, "on"))
+            r.people.connect(lambda kind, who, sid=srv.id: self.tell(sid, kind, who))
+        return r
+
+    def tell(self, sid, kind, who=""):
+        srv = next((s for s in self.servers if s.id == sid), None)
+        if srv:
+            self.herald.tell(srv, kind, who)
+
+    def restart(self, srv, r):
+        self.restart_ids.add(srv.id)
+        r.restarting = True
+        self.herald.tell(srv, "restart")
+        r.request_stop()
 
     def stop_server(self):
         srv = self.current()
@@ -738,8 +935,7 @@ class ServerPage(QWidget):
         srv = self.current()
         r = srv and self.runner(srv)
         if r and r.running():
-            self.restart_ids.add(srv.id)
-            r.request_stop()
+            self.restart(srv, r)
         elif srv:
             self.begin_start(srv)
 
@@ -766,11 +962,12 @@ class ServerPage(QWidget):
         if not srv:
             return
         r = self.runner(srv)
-        if srv.id in self.busy or (r and r.running()):
+        if srv.id in self.busy or srv.id in self.saving or (r and r.running()):
             return QMessageBox.information(self, _tr('Delete server'), _tr('Stop the server first.'))
         if QMessageBox.question(self, _tr('Delete server'), _tr('Delete “{}” with its world and all files? This cannot be undone.').format(srv.name) + (
                 "\n\n" + _tr("Its playit address is deleted too.") if playit.links().get(srv.id, {}).get("tunnel") else "")) == QMessageBox.Yes:
             self.runners.pop(srv.id, None)
+            serverextras.drop(srv.id)
             tid = playit.drop_server(srv.id)
             if tid and self.hub.connected():  # the address led to a server that no longer exists
                 run_async(lambda: playit.delete(tid), lambda _r: self.hub.load(), lambda _e: self.hub.load())
@@ -809,18 +1006,25 @@ class ServerPage(QWidget):
     def on_crash(self, sid):
         srv = next((s for s in self.servers if s.id == sid), None)
         r = self.runners.get(sid)
-        if not srv or not r or not self.win.settings["server_auto_restart"]:
+        if not srv or not r:
             return
+        if not self.win.settings["server_auto_restart"]:
+            return self.herald.tell(srv, "crash")
         now = time.time()
         r.crash_times = [t for t in r.crash_times if now - t < 600] + [now]
+        self.herald.tell(srv, "crash" if len(r.crash_times) > 3 else "again")
         if len(r.crash_times) > 3:
             r.add(_tr("[Igor's Box] The server crashed 3 times in 10 minutes. Auto-restart gave up."))
             return
         r.add(_tr("[Igor's Box] The server stopped unexpectedly. Restarting in 5 seconds…"))
-        QTimer.singleShot(5000, lambda: self.begin_start(srv) if not r.running() else None)
+        QTimer.singleShot(5000, lambda: self.begin_start(srv, quiet=True) if not r.running() else None)
 
     def on_clean_stop(self, sid):
-        srv = next((s for s in self.servers if s.id == sid), None)
+        srv, r = next((s for s in self.servers if s.id == sid), None), self.runners.get(sid)
+        if srv and r and not r.restarting:
+            self.herald.tell(srv, "off")
+        if r:
+            r.restarting = False
         if srv and self.win.settings["server_backup_on_stop"] and srv.world_dir().is_dir():
             keep = self.win.settings["server_backup_keep"]
             run_async(servers.backup, lambda _: self.backups.reload() if self.backups.srv and self.backups.srv.id == sid else None,
@@ -838,11 +1042,15 @@ class ServerPage(QWidget):
         n = len(live)
         if QMessageBox.question(self, _tr('Servers running'), (_tr("{} server is still running. Stop it and quit?") if n == 1 else _tr("{} servers are still running. Stop them and quit?")).format(n)) != QMessageBox.Yes:
             return False
+        self.clock.stop()
+        self.restart_ids.clear()
         for r in live:
+            r.restarting = False
             r.request_stop()
         for r in live:
             if not r.proc.waitForFinished(30000):
                 r.force_kill()
+        self.herald.sender.flush()
         self.hub.shut_down()
         return True
 
