@@ -24,7 +24,7 @@ ICON_OF = {
     "crown": "Make operator", "user-minus": "Remove operator|Remove from whitelist", "user-plus": "Add account|Add to whitelist", "door-open": "Kick", "ban": "Ban", "shield-check": "Unban", "monitor": "Run in Igor's Box",
     "list-checks": "All|Select all", "circle-dashed": "None|Select none", "arrow-up": "Go to top", "check": "Apply to my account|It worked|Leave it off and finish|Create it|OK", "text-cursor-input": "Insert into editor|Insert|Use the colour above", "log-in": "Sign in",
     "undo-2": "Undo|Undo last answer", "redo-2": "Redo", "eraser": "Eraser", "paint-bucket": "Fill", "pipette": "Pick colour|Pick", "clock": "Later", "file-plus": "New file|New function", "folder-plus": "New folder",
-    "rocket": "Horizon", "key-round": "Trouble? Use a pasted address instead", "settings-2": "Manage"}
+    "rocket": "Horizon", "key-round": "Trouble? Use a pasted address instead", "settings-2": "Manage", "map-pinned": "Items, map and editing"}
 _names = {}
 
 
@@ -219,6 +219,9 @@ HEADS = {
     "ChangeVersionDialog": ("layers", "", ""), "RevertDialog": ("history", _tr("Go back to a previous version"), ""),
     "NewServerDialog": ("server", _tr("New server"), _tr("It runs on this PC. You can change all of this later.")),
     "NewAddressDialog": ("globe", _tr("New address"), ""),
+    "ChangesDialog": ("list-checks", _tr("Save these changes?"), _tr("A copy of the files that change is made first, so you can undo it.")),
+    "UndoDialog": ("undo-2", _tr("Undo a change"), _tr("What Igor's Box changed in this world, the newest first.")),
+    "AddItemDialog": ("plus", _tr("Add an item"), ""),
     "SettingsDialog": ("settings", _tr("Settings"), _tr("Everything already works as it is. Change only what you want.")),
 }
 

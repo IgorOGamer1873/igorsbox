@@ -1,7 +1,7 @@
 # Igor's Box
 
 Minecraft toolbox for Linux (Arch first) and Windows. Python package: `igorsbox`. Python 3.12 + PySide6 + requests.
-Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, Games, Apps, Calculators, Desper. Version in `igorsbox/__init__.py`.
+Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, Worlds, Games, Apps, Calculators, Desper. Version in `igorsbox/__init__.py`.
 
 ## Language
 - The app UI source language is **English**; **Portuguese (Brasil)** is in `igorsbox/lang/pt.json` (English text is the key). Wrap every UI string in `_tr("...")` (`from .i18n import _tr`); f-strings become `_tr("... {}").format(x)`. Every new string needs a pt.json entry with the same `{}` placeholders (`python3 tests/check_i18n.py`). Language is chosen at start-up (`i18n.detect_language`: env IGORSBOX_LANG, saved setting, system locale), so module-level `_tr()` works. Never wrap NBT/JSON keys, state strings (`"starting"`), paths or commands.
@@ -210,3 +210,15 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 ## 3.2.2
 - 26.4 writes "System chat: " before "X joined the game" too: every regex on a server line has to accept it (`dplive.JOINED`, `ui_servers_extra.JOIN`, `lag`). `tests/fake_mc.py` writes it like that.
 - `tests/test_minecraft_join.py` now goes all the way into the world and checks that the player becomes an operator.
+
+## 3.3.0 - The World Update
+- Logic without Qt: `nbt` (lossless: what is not changed comes out byte for byte; numbers keep their type), `world` (dimensions, players, chunks, lock), `worldfind`, `worldmap`, `worldedit`, `gamelang` (names from the translation of the game). Windows: `ui_worlds` (page 9) and `ui_worldmap` (the map widget).
+- **Only `worldedit.commit()` and `undo()` write in a world.** They hold session.lock like the game, refuse when a file changed since it was read, copy the files to `DATA/world-edits` (10 per world), replace files whole, and put everything back if something fails. Never write in a world any other way.
+- Before 1.16 the game does not hold session.lock: `used_by_java` looks in /proc, Linux only. On Windows a 1.8 to 1.15 world open in the game is NOT noticed.
+- Where things are: game rules in `Data.GameRules` (texts) until 1.21.10, `Data.game_rules` (typed, snake_case) in 1.21.11, `data/minecraft/game_rules.dat` since 26.1. Since 26.1 also `world_clocks.dat`, `weather.dat`, `world_gen_settings.dat` (seed), `players/data/`, `dimensions/minecraft/overworld/`. `difficulty_settings` in level.dat. 26.4: block palettes are texts or `{id, properties}`, and a text in a mixed list comes as `{"": text}`; chunk `status` in lower case.
+- Until 1.21 the owner of a world played alone is in level.dat AND in playerdata: `PlayerEdit` changes both. Since 26.1 level.dat only has `singleplayer_uuid`.
+- A server writes its own name, mode and difficulty over the world: the page does not offer them there.
+- Items: `count` since DataVersion 3837 (1.20.5), armour in `equipment` since 1.21.5. Trades and spawners look like items and are not (`NOT_ITEMS`).
+- Map: tiles of 512 x 512 saved in `CACHE/world-maps`; change `worldmap.FORMAT` when they change. `assets/blockcolors.json` comes from `tools/block_colors.py` with client jars: run it again when new blocks come out.
+- Tests: `tests/test_v33.py`, `tests/test_ui_v33.py` (needs `WORLDS`). Real servers, `IGORSBOX_TEST_EULA=1 CHECKER_HOME=folder`: `tests/world_maker.py OUT VERSIONS` makes worlds with known things inside, and `tests/test_minecraft_world.py OUT VERSIONS` edits them and asks the real Minecraft what it sees.
+- Run for real in 1.8.9, 1.12.2, 1.16.5, 1.17.1, 1.20.1, 1.20.6, 1.21.8, 1.21.11, 26.1.2 and 26.4.1. NOT tested: a world played alone in the real game after an edit (only made by hand), worlds with many mods, Windows.

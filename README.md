@@ -1,6 +1,6 @@
 # Igor's Box
 
-Minecraft Java toolbox for Linux and Windows (Python + PySide6). Sections: Launcher, Servers, Datapacks, Resource Packs, Calculators, Apps, Desper.
+Minecraft Java toolbox for Linux and Windows (Python + PySide6). Sections: Launcher, Servers, Worlds, Datapacks, Resource Packs, Calculators, Apps, Desper.
 
 Site: https://igorogamer1873.github.io/igorsbox/
 
@@ -49,14 +49,34 @@ them on this computer. Datapacks from the Datapack Editor can be installed strai
 /reload when it is running). Servers live in `~/.local/share/igorsbox/servers`. For players outside your network, the *playit*
 tab gives the server a public address (see 3.0.0).
 
+## Worlds
+Every world of your instances and servers, from Minecraft 1.8 to the newest, in one page (or open the folder of any world).
+*Find items* looks inside chests, shulker boxes, minecarts, mobs, players and ender chests, and only reads. *Map* draws what was already explored.
+*Edit* changes game rules, time, weather, spawn and players, and the map can delete chunks so Minecraft makes them again. A world that is open in
+the game is never changed, the files that change are copied first to `~/.local/share/igorsbox/world-edits` (the last 10 changes of each world), and *Undo a change* puts them back.
+
 ## Not done yet
-World tools (item finder, map, editor), achievements, UPnP, AppImage/.exe.
+Achievements, UPnP, AppImage/.exe.
 
 ## Updates
 Newest first. Click to open.
 
 <details>
 <summary><b>3.X.X</b></summary>
+
+<details>
+<summary><b>3.3.0 - The World Update</b></summary>
+
+- **New page: Worlds.** All the worlds of your instances and servers together, also reachable from the Worlds tab of an instance, from *More* in a server and from Ctrl+K.
+- **Find items:** type "diamond" (or the name in your language, or the name you gave it in an anvil) and see how many there are and where: chests, barrels, shulker boxes inside chests, bundles, minecarts, mobs, players and ender chests, in every dimension. Copy a `/tp` to get there or see the places on the map. With the search empty it lists everything in the world. It also says how many chests of structures nobody has opened yet.
+- **Map:** the world from above with zoom, without opening the game. The mouse shows the block, the height and the coordinates; spawn, players and what you searched for are marked. In the Nether it looks under the roof.
+- **Edit:** game rules with an explanation of each one, difficulty, time, weather, spawn, name, cheats, and the health, food, XP, mode, position, inventory and ender chest of each player.
+- **Delete chunks:** choose them on the map and Minecraft makes them again, new, the next time somebody goes there.
+- **Careful with your worlds:** it refuses to write while the world is open in the game or in a server, shows the list of changes before saving, copies the files first and has *Undo a change*.
+- Works with worlds from 1.8 to 26.4, which keep these things in four different ways.
+- Fixed: the seed and hardcore of 26.1+ worlds did not show up in the instance.
+
+</details>
 
 <details>
 <summary><b>3.2.2</b></summary>

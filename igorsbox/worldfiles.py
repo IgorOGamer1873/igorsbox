@@ -96,6 +96,11 @@ def world_info(folder):
         hc = bool(d.get("hardcore", 0))
         ver = (d.get("Version") or {}).get("Name", "")
         s = (d.get("WorldGenSettings") or {}).get("seed", d.get("RandomSeed"))
+        gen = folder / "data" / "minecraft" / "world_gen_settings.dat"  # since 26.1
+        if s is None and gen.is_file():
+            s = read_nbt(gzip.decompress(gen.read_bytes())).get("data", {}).get("seed")
+        hard = d.get("difficulty_settings")
+        hc = bool(hard.get("hardcore", 0)) if isinstance(hard, dict) else hc
         seed = "" if s is None else str(s)
     except Exception:  # noqa: BLE001
         try:

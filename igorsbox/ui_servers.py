@@ -387,6 +387,13 @@ class ServerPage(QWidget):
         self.clock.start()
         self.refresh()
 
+    def open_world_tools(self):
+        srv = self.current()
+        if srv and (srv.world_dir() / "level.dat").is_file():
+            self.win.worlds.open_path(srv.world_dir())
+        elif srv:
+            QMessageBox.information(self, _tr("Worlds"), _tr("The world is made the first time the server starts."))
+
     def build_head(self):
         """Name, state, the address to give to people, and the main buttons."""
         box = QVBoxLayout()
@@ -405,7 +412,7 @@ class ServerPage(QWidget):
         self.b_invite.clicked.connect(lambda: ui_invite.invite(self))
         more = icons.put(QPushButton(_tr("More")), "ellipsis")
         more.setMenu(fill_menu(QMenu(self), (
-            (_tr('Open Folder'), "folder-open", self.open_folder), (_tr("Discord notices…"), "message-circle", lambda: ui_discord.open_dialog(self)), None,
+            (_tr('Open Folder'), "folder-open", self.open_folder), (_tr("World: items, map and editing"), "map-pinned", self.open_world_tools), (_tr("Discord notices…"), "message-circle", lambda: ui_discord.open_dialog(self)), None,
             (_tr('Change the Minecraft version…'), "layers", lambda: ui_serverpack.change_version(self)), (_tr('Go back to a previous version…'), "rotate-ccw", lambda: ui_serverpack.revert_version(self)), None,
             (_tr('Delete'), "trash-2", self.delete_server))))
         for w in (self.h_name, self.h_state):

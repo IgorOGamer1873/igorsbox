@@ -323,18 +323,18 @@ class WorldsTab(QWidget):
         self.drop.dropped.connect(self.import_files)
         self.drop.clicked.connect(self.pick)
         b = {}
-        for key, text, fn in (("play", _tr('Play this world'), self.play), ("import", _tr('Import world…'), self.pick), ("backups", _tr('Backups…'), self.backups), ("export", _tr('Export .zip…'), self.export),
+        for key, text, fn in (("play", _tr('Play this world'), self.play), ("import", _tr('Import world…'), self.pick), ("tools", _tr("Items, map and editing"), self.tools), ("backups", _tr('Backups…'), self.backups), ("export", _tr('Export .zip…'), self.export),
                               ("copy", _tr('Duplicate'), self.duplicate), ("delete", _tr('Delete'), self.delete), ("folder", _tr('Open folder'), self.open_folder)):
             b[key] = QPushButton(text)
             b[key].setAutoDefault(False)
             b[key].clicked.connect(lambda _=False, fn=fn: fn())
         b["play"].setDefault(True)
         row = QHBoxLayout()
-        for k in ("play", "backups", "import"):
+        for k in ("play", "tools", "backups", "import"):
             row.addWidget(b[k])
         row.addStretch()
         row.addWidget(more(b["export"], b["copy"], b["delete"], None, b["folder"]))
-        needs_selection(self.tree, b["play"], b["backups"], b["export"], b["copy"], b["delete"])
+        needs_selection(self.tree, b["play"], b["tools"], b["backups"], b["export"], b["copy"], b["delete"])
         self.tree.itemDoubleClicked.connect(lambda *_: self.play())
         EmptyHint(self.tree, "globe", _tr("No worlds yet"), _tr("They show up here after you create one in the game. You can also drop a world here to import it."))
         dress_buttons(self)
@@ -370,6 +370,13 @@ class WorldsTab(QWidget):
         if not w:
             self.status.setText(_tr('Select a world first.'))
         return w
+
+    def tools(self):
+        w = self.need()
+        if w:
+            self.win.worlds.open_path(w.path)
+            self.win.raise_()
+            self.win.activateWindow()
 
     def backups(self):
         w = self.need()

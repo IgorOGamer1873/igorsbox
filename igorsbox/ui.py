@@ -1102,7 +1102,7 @@ class MainWindow(QMainWindow):
         from .ui_shell import empty_page, tool
         self.setWindowTitle("Igor's Box")
         self.setWindowIcon(app_icon())
-        self.resize(1040, 660)
+        self.resize(1040, 700)
         self.setAcceptDrops(True)
         self.settings, self.accounts = Settings(), accmod.Accounts()
         self.instances, self.consoles, self.servers, self.instance_windows = [], [], [], []
@@ -1208,6 +1208,9 @@ class MainWindow(QMainWindow):
         from .ui_games import GamesPage
         self.games = GamesPage(self)
         self.pages.addWidget(self.games)
+        from .ui_worlds import WorldsPage
+        self.worlds = WorldsPage(self)
+        self.pages.addWidget(self.worlds)
         root.addWidget(self.pages, 1)
         self.setCentralWidget(central)
 
@@ -1281,6 +1284,7 @@ class MainWindow(QMainWindow):
         self.nav = item(_tr("Launcher"), "pickaxe", 1, _tr("Your Minecrafts: versions, mods, worlds and skins"), "instances")
         self.nav_games = item(_tr("Games"), "gamepad-2", 8, _tr("Your Steam games and any other game on this PC"), "steam")
         self.nav_sv = item(_tr("Servers"), "server", 3, _tr("Play with friends on a server that runs on this PC"), "playit")
+        self.nav_worlds = item(_tr("Worlds"), "map-pinned", 9, _tr("Find items, see the map and change your worlds"), _tr("chest diamond gamerule inventory chunk seed spawn"))
         group(_tr("Create"))
         self.nav_dp = item(_tr("Datapacks"), "braces", 2, _tr("New recipes, commands and bosses, with help while you type"), _tr("Datapack Editor"))
         self.nav_rp = item(_tr("Resource packs"), "palette", 6, _tr("Change textures, sounds and texts of the game"), _tr("Resource Pack Editor"))

@@ -255,6 +255,8 @@ def entries(win):
             out.append((_tr("Enter the world {}").format(wd.name), inst.name, "globe", lambda i=inst, w=wd: win.launch(i, world=w.folder), _tr("play")))
     except Exception:  # noqa: BLE001  (an unreadable world must not break the search)
         pass
+    for n, (text, icon, words) in enumerate(((_tr("Find items in a world"), "search", _tr("chest diamond lost where")), (_tr("Map of a world"), "map", _tr("see from above chunk")), (_tr("Edit a world"), "pencil", _tr("gamerule inventory spawn time weather")))):
+        out.append((text, _tr("Worlds"), icon, lambda n=n: (win.show_page(9), win.worlds.tabs.setCurrentIndex(n)), words))
     for s in win.sv.servers:
         out.append((s.name, _tr("Server"), "server", lambda s=s: (win.show_page(3), win.sv.refresh(select=s.id)), "server playit"))
     L, D, F, A = _tr("Launcher"), _tr("Datapack Editor"), _tr("Resource Pack Editor"), _tr("App")

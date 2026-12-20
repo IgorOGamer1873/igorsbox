@@ -192,7 +192,7 @@ def scan(settings):
         out.append(Item("shared", "shared", _tr("Libraries, sounds and languages of unused versions"), _tr("{} files that no instance needs").format(len(shared)), shared))
     out += _java(insts, srvs)
     for name, label in (("installers", _tr("Forge and NeoForge installers already used")), ("updates", _tr("Downloaded updates of Igor's Box")),
-                        ("dptest", _tr("Server files of the datapack test")), ("http", _tr("Lists of versions and mods (they also help without internet)"))):
+                        ("world-maps", _tr("Saved drawings of the world maps")), ("dptest", _tr("Server files of the datapack test")), ("http", _tr("Lists of versions and mods (they also help without internet)"))):
         d = paths.CACHE / name
         if d.is_dir() and any(d.iterdir()):
             out.append(Item(f"cache:{name}", "cache", label, _tr("Temporary files"), sorted(d.iterdir())))

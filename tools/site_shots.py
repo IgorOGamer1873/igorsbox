@@ -49,4 +49,16 @@ while not dp.engine.exact and time.time() < end:
 shot(w, "editor")
 s = servers.create("Servidor da galera", "paper", "1.21", "", 25565, 2048)
 w.show_page(3); w.sv.refresh(s.id); w.sv.tabs.setCurrentIndex(1); shot(w, "servidor")
+world = os.environ.get("MAP_WORLD")  # a world of tests/world_maker.py, without anything of the user
+if world:
+    import shutil
+    (i.game_dir / "saves").mkdir(parents=True, exist_ok=True); shutil.copytree(world, i.game_dir / "saves" / "Minha casa")
+    from igorsbox import worldedit
+    r = worldedit.Rules(i.game_dir / "saves" / "Minha casa"); r.put("name", "Minha casa"); r.save("x")
+    w.worlds.open_path(i.game_dir / "saves" / "Minha casa", 1)
+    end = time.time() + 60
+    while not (w.worlds.ref and w.worlds.map.view.files and w.worlds.map.view.ready()) and time.time() < end:
+        app.processEvents(); time.sleep(0.02)
+    w.worlds.map.view.step_zoom(True)
+    shot(w, "mundos")
 os._exit(0)
