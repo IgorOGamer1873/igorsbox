@@ -204,7 +204,7 @@ def versions_test():
     try: versions.create_from_preset(p, {"lithium"}, "x"); raise SystemExit("should fail")
     except RuntimeError: pass
     from igorsbox.ui_versions import VersionsDialog
-    d = VersionsDialog(w); d.show(); assert len(d.checks) == 6 and d.name.text().endswith("26.3"); d.close()
+    d = VersionsDialog(w); d.show(); assert d.preset().id == "ultimate" and not d.checks; d.preset_list.setCurrentRow(1); assert len(d.checks) == 6 and d.name.text().endswith("26.3"); d.close()
     w.open_versions if hasattr(w, "open_versions") else (_ for _ in ()).throw(AssertionError("no open_versions"))
 step("Igor's Box Versions preset", versions_test)
 

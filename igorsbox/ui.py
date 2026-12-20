@@ -6,7 +6,7 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QObject, Signal, Slot, QSize, QProcess, QTimer, QUrl
+from PySide6.QtCore import Qt, QObject, Signal, Slot, QSize, QProcess, QProcessEnvironment, QTimer, QUrl
 from PySide6.QtGui import QKeySequence, QShortcut, QIcon, QImage, QPixmap, QPainter, QColor, QPalette, QDesktopServices, QFont
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 import dataclasses
 
 from .i18n import _tr
-from . import feats, paths, sources, curseforge, installer, modrinth, skins, accounts as accmod
+from . import feats, paths, tune, sources, curseforge, installer, modrinth, skins, accounts as accmod
 from . import __version__
 from . import java as javamod
 from .skin3d import SkinView3D
@@ -260,6 +260,9 @@ class NewInstanceDialog(EscDialog):
         easy.addRow(_tr("Minecraft version"), self.easy_mc)
         easy.addRow(_tr("Name"), self.name)
         self.easy = easy
+        self.fast = QCheckBox(_tr("Open the Optimize page next, to make it faster"))
+        self.fast.setVisible(False)
+        easy.addRow("", self.fast)
         outer.addLayout(easy)
         self.more = icons.put(QPushButton(_tr("More options")), "chevron-right", "muted")
         self.more.setFlat(True)
@@ -333,6 +336,7 @@ class NewInstanceDialog(EscDialog):
     def mark_kind(self):
         for key, t in self.easy_kind.items():
             t.setChecked(key == self.loader.currentData())
+        self.fast.setVisible(self.loader.currentData() in ("fabric", "quilt", "neoforge", "forge"))
 
     def show_more(self, on):
         icons.put(self.more, "chevron-down" if on else "chevron-right", "muted")
@@ -1136,7 +1140,7 @@ class MainWindow(QMainWindow):
             return a
 
         act(_tr("New instance"), "plus", self.add_instance, _tr("A separate Minecraft, with its own version, worlds and mods") + " (Ctrl+N)")
-        self.tb.addWidget(tool(_tr("Import"), "download", ((_tr("From a code…"), "link", self.import_code), (_tr("Modpack (.mrpack)…"), "package", self.import_mrpack), (_tr("Prism / MultiMC instance folder…"), "folder-open", self.import_prism)), self))
+        self.tb.addWidget(tool(_tr("Import"), "download", ((_tr("From a code…"), "link", self.import_code), (_tr("Modpack (.mrpack)…"), "package", self.import_mrpack), (_tr("Official launcher (.minecraft)…"), "box", self.import_official), (_tr("Prism / MultiMC instance folder…"), "folder-open", self.import_prism)), self))
         act(_tr("Transfer"), "arrow-left-right", self.open_transfer, _tr("Copy worlds, mods and settings between instances and other launchers"))
         act(_tr("Versions"), "layers", self.open_versions, _tr("Ready-made versions with mods chosen for you"))
         self.tb.addSeparator()
@@ -1213,6 +1217,9 @@ class MainWindow(QMainWindow):
         from .ui_worlds import WorldsPage
         self.worlds = WorldsPage(self)
         self.pages.addWidget(self.worlds)
+        from .ui_boost import BoostPage
+        self.boost = BoostPage(self)
+        self.pages.addWidget(self.boost)
         root.addWidget(self.pages, 1)
         self.setCentralWidget(central)
 
@@ -1222,6 +1229,8 @@ class MainWindow(QMainWindow):
         self.show_page(0)
         run_async(sources.minecraft_versions)  # warm the cache in the background
         self.setup_tray()
+        if tune.POWER.exists():  # the computer turned off with a game open
+            run_async(tune.power_back)
         from . import ui_feats
         feats.on = bool(self.settings["feats"])
         self.announcer = ui_feats.Announcer(self)
@@ -1288,6 +1297,7 @@ class MainWindow(QMainWindow):
         self.nav_home = item(_tr("Home"), "house", 0, _tr("Where to start and what you were doing"))
         group(_tr("Play"))
         self.nav = item(_tr("Launcher"), "pickaxe", 1, _tr("Your Minecrafts: versions, mods, worlds and skins"), "instances")
+        self.nav_boost = item(_tr("Optimize"), "gauge", 10, _tr("More FPS and fewer freezes, with one button"), _tr("performance fps slow lag fast mods memory sodium"))
         self.nav_games = item(_tr("Games"), "gamepad-2", 8, _tr("Your Steam games and any other game on this PC"), "steam")
         self.nav_sv = item(_tr("Servers"), "server", 3, _tr("Play with friends on a server that runs on this PC"), "playit")
         self.nav_worlds = item(_tr("Worlds"), "map-pinned", 9, _tr("Find items, see the map and change your worlds"), _tr("chest diamond gamerule inventory chunk seed spawn"))
@@ -1368,6 +1378,8 @@ class MainWindow(QMainWindow):
             self.dp.on_show()
         elif i == 3:
             self.sv.on_show()
+        elif i == 10:
+            self.boost.on_show()
 
     def play_last(self):
         recent = max(self.instances, key=lambda i: i.last_played, default=None)
@@ -1409,6 +1421,8 @@ class MainWindow(QMainWindow):
         else:
             if hasattr(self, "dp"):
                 self.dp.live_bar.stop()
+            if tune.POWER.exists():  # the games close with this window
+                tune.power_back()
             super().closeEvent(e)
 
     def update_from_file(self):
@@ -1708,6 +1722,8 @@ class MainWindow(QMainWindow):
             self.refresh()
             self.select(new.id)
             self.home.refresh()
+            if d.fast.isChecked() and new.loader != "vanilla":
+                self.optimize()
 
     def manage_instance(self, tab=None):
         i = self.need_instance()
@@ -1809,6 +1825,16 @@ class MainWindow(QMainWindow):
         if f:
             self.run_import(lambda prog: modpacks.import_mrpack(f, prog), _tr('Importing modpack'))
 
+    def import_official(self):
+        from .ui_official import OfficialDialog
+        OfficialDialog(self).exec()
+
+    def optimize(self):
+        i = self.need_instance()
+        if i:
+            self.show_page(10)
+            self.boost.on_show(i)
+
     def import_prism(self):
         start = Path.home() / ".local/share/PrismLauncher/instances"
         d = QFileDialog.getExistingDirectory(self, _tr('Choose a Prism / MultiMC instance folder'), str(start if start.exists() else Path.home()))
@@ -1873,7 +1899,7 @@ class MainWindow(QMainWindow):
         from .ui_look import popup
         popup(m, self.list.mapToGlobal(pos))
 
-    def launch(self, inst=None, world=None, skip_backup=False, server=None):
+    def launch(self, inst=None, world=None, skip_backup=False, server=None, skip_check=False):
         inst = inst or self.need_instance()
         if not inst:
             return
@@ -1890,6 +1916,11 @@ class MainWindow(QMainWindow):
 
         def work():
             prog = Progress(lambda t, f: ui_call(lambda: dlg.update_(t, f)), cancel)
+            if self.settings["check_mods"] and not skip_check and inst.loader != "vanilla" and inst.id not in self.hunts:
+                from . import boost, modcheck
+                bad = [p for p in modcheck.problems(boost.scan(inst), inst.mc, inst.loader, boost.loader_version(inst)) if p.stops]
+                if bad:
+                    raise ModTrouble(bad)
             if self.settings["world_backup"] and not skip_backup:
                 try:
                     _made, skipped = worldbackups.backup_instance(self.settings, inst, prog)
@@ -1899,6 +1930,11 @@ class MainWindow(QMainWindow):
                     raise BackupFailed(err_text(e)) from e
                 if skipped:
                     ui_call(lambda: self.statusBar().showMessage(_tr('Too big for the automatic backup, so not copied: {}').format(", ".join(skipped)), 15000))
+            try:
+                from . import videoopts
+                videoopts.pending(inst)
+            except (OSError, ValueError):
+                pass
             plan = installer.prepare(run_inst, acct, self.settings, prog)
             self.accounts.save()
             try:
@@ -1915,7 +1951,14 @@ class MainWindow(QMainWindow):
             dlg.accept()
             if isinstance(e, BackupFailed):
                 if QMessageBox.question(self, _tr('World backup'), _tr('The automatic world backup failed:\n{}\n\nLaunch the game without a backup?').format(e)) == QMessageBox.Yes:
-                    self.launch(inst, world, skip_backup=True, server=server)
+                    self.launch(inst, world, skip_backup=True, server=server, skip_check=True)
+            elif isinstance(e, ModTrouble):
+                from . import ui_boost
+                d = ui_boost.TroubleDialog(self, inst, e.problems)
+                if d.exec() and d.choice == "play":
+                    self.launch(inst, world, skip_backup, server, skip_check=True)
+                elif d.choice == "fix":
+                    ui_boost.fix(self, inst, e.problems, lambda: self.launch(inst, world, skip_backup, server))
             elif not isinstance(e, Cancelled):
                 QMessageBox.critical(self, _tr('Could not launch'), err_text(e))
 
@@ -1957,6 +2000,8 @@ class MainWindow(QMainWindow):
         def finished(code, _s):
             con.add(_tr("\n[Igor's Box] Game exited with code {}").format(code))
             self.running.pop(inst.id, None)
+            if not self.running:
+                run_async(tune.power_back)
             try:
                 gamelog.save_launch_log(inst.id, "".join(buf)[-4_000_000:])
                 fresh = next((i for i in list_instances() if i.id == inst.id), None)
@@ -1985,7 +2030,24 @@ class MainWindow(QMainWindow):
         jm = javamod.java_major(plan.cmd[0])
         if jm:
             con.add(_tr("[Igor's Box] Java {}").format(jm))
-        proc.start(plan.cmd[0], plan.cmd[1:])
+        pc = self.settings["pc_tune"] or {}
+        before, add = [], {}
+        try:
+            before, add = tune.wrap(pc, plan.cmd[0])
+            tune.windows_apply(pc, plan.cmd[0])
+        except Exception as e:  # noqa: BLE001  (a game that opens slower is better than one that does not open)
+            con.add("[Igor's Box] " + err_text(e))
+        if add:
+            env = QProcessEnvironment.systemEnvironment()
+            for k, v in add.items():
+                env.insert(k, v)
+            proc.setProcessEnvironment(env)
+        if pc.get("power"):
+            run_async(tune.power_on)
+        if pc.get("priority") and paths.IS_WIN:
+            proc.started.connect(lambda: tune.first(proc.processId()))
+        cmd = [*before, *plan.cmd]
+        proc.start(cmd[0], cmd[1:])
         self.running[inst.id] = proc
         self.panel.show_for(self.current())
         if self.settings["show_console"]:
@@ -2001,6 +2063,12 @@ class MainWindow(QMainWindow):
 
 class BackupFailed(Exception):
     pass
+
+
+class ModTrouble(Exception):
+    def __init__(self, problems):
+        super().__init__(problems[0].text)
+        self.problems = problems
 
 
 class CrashDialog(EscDialog):

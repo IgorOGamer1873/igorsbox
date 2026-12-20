@@ -38,7 +38,7 @@ class InstancePanel(QScrollArea):
         self.links = {}
         for key, text, icon, fn in (("mods", _tr("Mods"), "puzzle", lambda: win.manage_instance("mods")), ("worlds", _tr("Worlds"), "globe", lambda: win.manage_instance("worlds")),
                                     ("packs", _tr("Resource packs"), "palette", lambda: win.manage_instance("resourcepacks")), ("shots", _tr("Screenshots"), "image", lambda: win.manage_instance("screenshots")),
-                                    ("all", _tr("Manage everything"), "settings-2", lambda: win.manage_instance()), ("folder", _tr("Open folder"), "folder-open", win.open_folder)):
+                                    ("fast", _tr("Optimize"), "gauge", win.optimize), ("all", _tr("Manage everything"), "settings-2", lambda: win.manage_instance()), ("folder", _tr("Open folder"), "folder-open", win.open_folder)):
             b = icons.put(QPushButton(text), icon)
             b.setObjectName("navitem")
             b.clicked.connect(lambda _=False, fn=fn: fn())

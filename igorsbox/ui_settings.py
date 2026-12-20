@@ -130,6 +130,9 @@ class SettingsDialog(EscDialog):
         f.addRow(_tr('Min memory'), self.mn)
         f.addRow(_tr('Max memory'), self.mx)
         f.addRow(_tr('JVM arguments'), self.jvm)
+        self.tuned = QCheckBox(_tr("Open the game with the Java settings Mojang recommends"))
+        self.tuned.setChecked(bool(s["java_tune"]))
+        f.addRow("", self.tuned)
         f.addRow("", _note(_tr('Each instance can override these in its own Settings tab.')))
         add_page(_tr('Java and memory'), w)
 
@@ -291,7 +294,7 @@ class SettingsDialog(EscDialog):
             "theme": self.theme.currentData(), "accent": self.accent.currentData(), "ui_font_size": self.font_sp.value(),
             "icon_size": self.icon.value(), "view": self.view.currentData(), "language": self.lang.currentData(),
             "java_path": self.java.text().strip(), "auto_java": self.auto_java.isChecked(),
-            "min_mem": self.mn.value(), "max_mem": max(self.mx.value(), self.mn.value()), "jvm_args": self.jvm.text().strip(),
+            "min_mem": self.mn.value(), "max_mem": max(self.mx.value(), self.mn.value()), "jvm_args": self.jvm.text().strip(), "java_tune": self.tuned.isChecked(),
             "win_w": self.gw.value(), "win_h": self.gh.value(), "fullscreen": self.full.isChecked(),
             "game_args": self.gargs.text().strip(), "after_launch": self.after.currentData(),
             "show_console": self.show_console.isChecked(), "confirm_quit_running": self.confirm_quit.isChecked(),

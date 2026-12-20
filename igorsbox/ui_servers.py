@@ -12,13 +12,13 @@ from PySide6.QtWidgets import (QFrame, QGroupBox, QApplication, QCheckBox, QComb
                                QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QStyle,
                                QMenu, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
-from . import datapacks as dpmod, icons, java as javamod, paths, playit, serverextras, servers, sources, tasks as taskmod
+from . import boost, datapacks as dpmod, icons, java as javamod, papermode, paths, playit, serverextras, servers, sources, tasks as taskmod
 from .i18n import _tr
 from .core import Cancelled, Progress
 from .ui import EscDialog, ProgressDialog, TallRows, hide_console, run_async, ui_call, err_text
 from . import ui_discord, ui_invite, ui_serverpack
 from .lag import Meter
-from .ui_extras import DiaryTab
+from .ui_extras import DiaryTab, run_job
 from .ui_look import EmptyHint, dress_buttons, more, needs_selection, side_nav
 from .ui_lag import LagTab
 from .ui_playit import Hub, PlayitTab
@@ -413,6 +413,7 @@ class ServerPage(QWidget):
         more = icons.put(QPushButton(_tr("More")), "ellipsis")
         more.setMenu(fill_menu(QMenu(self), (
             (_tr('Open Folder'), "folder-open", self.open_folder), (_tr("World: items, map and editing"), "map-pinned", lambda: self.open_world_tools()), (_tr("Ranking of the players"), "trophy", lambda: self.open_world_tools(4)), (_tr("Discord notices…"), "message-circle", lambda: ui_discord.open_dialog(self)), None,
+            (_tr("Performance mods…"), "gauge", lambda: self.more_fast()),
             (_tr('Change the Minecraft version…'), "layers", lambda: ui_serverpack.change_version(self)), (_tr('Go back to a previous version…'), "rotate-ccw", lambda: ui_serverpack.revert_version(self)), None,
             (_tr('Delete'), "trash-2", self.delete_server))))
         for w in (self.h_name, self.h_state):
@@ -520,6 +521,11 @@ class ServerPage(QWidget):
                 box.addItem(n, v)
         self.f_motd.setPlaceholderText(_tr("The sentence under the name in the list of servers"))
         self.f_online, self.f_pvp, self.f_white = QCheckBox(_tr('Online mode (only real accounts)')), QCheckBox(_tr("Players can hurt each other (PvP)")), QCheckBox(_tr("Only who is on the list (whitelist)"))
+        self.f_tuned, self.f_vanilla = QCheckBox(_tr("Java settings for servers")), QCheckBox(_tr("Like vanilla (duplicators, big farms)"))
+        self.f_tuned.setToolTip(_tr("Fewer freezes. Needs at least 2048 MB of memory for the server."))
+        self.f_vanilla.setToolTip(_tr("Paper turns off things that many machines depend on: TNT and carpet duplicators, big farms, breaking bedrock. This gives them back, and the server gets a little heavier. Your settings of Paper are copied first."))
+        self.b_fast = icons.put(QPushButton(_tr("Performance mods…")), "gauge")
+        self.b_fast.clicked.connect(lambda: self.fast_mods())
         self.save_btn = QPushButton(_tr('Save settings'))
         self.save_btn.setDefault(True)
         self.save_btn.clicked.connect(lambda: self.save_settings())
@@ -527,7 +533,7 @@ class ServerPage(QWidget):
                             (_tr("The game"), ((_tr('Game mode'), self.f_mode), (_tr('Difficulty'), self.f_diff), ("", self.f_pvp))),
                             (_tr("Who can join"), (("", self.f_online), ("", self.f_white))),
                             (_tr("Memory and advanced"), ((_tr('Min memory'), self.f_min), (_tr('Max memory'), self.f_max), (_tr('View distance'), self.f_view), (_tr('Port'), self.f_port),
-                                                          (_tr('World folder name'), self.f_level), (_tr('Java path'), self.f_java)))):
+                                                          (_tr('World folder name'), self.f_level), (_tr('Java path'), self.f_java), ("", self.f_tuned), ("", self.f_vanilla), ("", self.b_fast)))):
             g = QGroupBox(title)
             f = QFormLayout(g)
             for label, wd in rows:
@@ -1078,6 +1084,10 @@ class ServerPage(QWidget):
         self.f_online.setChecked(p.get("online-mode", "true") == "true")
         self.f_pvp.setChecked(p.get("pvp", "true") == "true")
         self.f_white.setChecked(p.get("white-list", "false") == "true")
+        self.f_tuned.setChecked(srv.tuned)
+        self.f_vanilla.setVisible(srv.kind == "paper")
+        self.f_vanilla.setChecked(papermode.is_on(srv.dir))
+        self.b_fast.setVisible(srv.kind in boost.LOADERS)
 
     def save_settings(self):
         srv = self.current()
@@ -1092,12 +1102,55 @@ class ServerPage(QWidget):
         srv.name = self.f_name.text().strip() or srv.name
         srv.port, srv.max_mem = self.f_port.value(), self.f_max.value()
         srv.min_mem, srv.java_path = min(self.f_min.value(), srv.max_mem), self.f_java.text().strip()
+        srv.tuned = self.f_tuned.isChecked()
         srv.save()
+        if srv.kind == "paper" and self.f_vanilla.isChecked() != papermode.is_on(srv.dir):
+            self.paper_mode(srv, self.f_vanilla.isChecked())
         if self.hub.connected() and playit.shared(srv.id):
             self.hub.fix(srv)  # the address follows the port
         self.refresh(select=srv.id)
         r = self.runner(srv)
         self.say(_tr('Settings saved.') + (_tr(' Restart the server to apply them.') if r and r.running() else ""))
+
+    def paper_mode(self, srv, on):
+        r = self.runner(srv)
+        if r and r.running():
+            return QMessageBox.information(self, _tr("Like vanilla"), _tr("Stop the server first: Paper only reads these settings when it opens."))
+        try:
+            papermode.turn_on(srv.dir) if on else papermode.turn_off(srv.dir)
+        except (OSError, RuntimeError, ValueError) as e:
+            QMessageBox.warning(self, _tr("Like vanilla"), err_text(e))
+
+    def more_fast(self):
+        srv = self.current()
+        if srv and srv.kind not in boost.LOADERS:
+            return QMessageBox.information(self, _tr("Performance mods"), _tr("Only servers with Fabric, Forge or NeoForge have mods. Paper is already a faster server by itself."))
+        self.fast_mods()
+
+    def fast_mods(self):
+        """The same performance mods of the Optimize page, only the ones that work in a server."""
+        srv = self.current()
+        if not srv:
+            return
+        r = self.runner(srv)
+        if r and r.running():
+            return QMessageBox.information(self, _tr("Performance mods"), _tr('Stop the server first.'))
+        from .ui_boost import ReportDialog, names_of
+        parts = [p for p in boost.parts_for("server") if p.on]
+        mine = boost.mine(srv)
+        box = QMessageBox(QMessageBox.Question, _tr("Performance mods"), _tr("Install up to {} mods that make “{}” lighter? Players don't need to install anything, and the game stays the same.").format(len(parts), srv.name) + "\n\n" + names_of(f"{p.title}: {p.note}" for p in parts), QMessageBox.Cancel, self)
+        go = box.addButton(_tr("Install"), QMessageBox.AcceptRole)
+        out = box.addButton(_tr("Take them out"), QMessageBox.DestructiveRole) if mine else None
+        box.exec()
+        if box.clickedButton() is go:
+            def ok(res):
+                ReportDialog(self, _tr("Done"), ((_tr("Installed"), [f"{n} {v}".strip() for n, v in res.added]), (_tr("Already there"), sorted(set(res.had))), (_tr("Left out"), [f"{t}: {w}" for t, w in res.skipped]))).exec()
+                self.refresh(select=srv.id)
+            run_job(self, _tr("Performance mods"), lambda prog: boost.install(srv, [p.key for p in parts], prog, "server"), ok)
+        elif out and box.clickedButton() is out:
+            gone, stay = boost.remove(srv)
+            self.refresh(select=srv.id)
+            self.say(_tr("{} mods were taken out.").format(len(gone)) + (" " + _tr("These stay, because other mods of yours need them:") + " " + ", ".join(stay) if stay else ""))
 
     def addresses(self, srv):
         return f"localhost:{srv.port}", f"{servers.lan_ip()}:{srv.port}"

@@ -1,4 +1,5 @@
 """Live version sources. Everything is fetched on demand, so new releases show up without updating Igor's Box."""
+import functools
 import re
 import xml.etree.ElementTree as ET
 
@@ -183,6 +184,9 @@ def loader_versions(kind, mc):
             v = e["loader"]["version"]
             res.append({"id": v, "label": v,
                         "stable": e["loader"].get("stable", not re.search(r"alpha|beta|rc|pre", v))})
+        if kind == "quilt":  # the list of Quilt comes out of order, with versions of 2024 before the newest
+            from .modcheck import compare
+            res.sort(key=functools.cmp_to_key(lambda a, b: compare(a["id"], b["id"]) or 0), reverse=True)
         return res
     if kind == "forge":
         full = forge_meta().get(mc.replace("-", "_"), [])

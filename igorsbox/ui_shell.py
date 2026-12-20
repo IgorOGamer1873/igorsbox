@@ -256,7 +256,7 @@ def entries(win):
     except Exception:  # noqa: BLE001  (an unreadable world must not break the search)
         pass
     for n, (text, icon, words) in enumerate(((_tr("Find items in a world"), "search", _tr("chest diamond lost where")), (_tr("Map of a world"), "map", _tr("see from above chunk")), (_tr("Edit a world"), "pencil", _tr("gamerule inventory spawn time weather")), (_tr("Advancements of a world"), "trophy", _tr("achievements missing biomes progress")),
-                                              (_tr("Statistics and ranking of a world"), "chart-column", _tr("hours played deaths distance recap picture")))):
+                                              (_tr("Advancements of a world"), "trophy", _tr("achievements missing")), (_tr("Statistics and ranking of a world"), "chart-column", _tr("hours played deaths distance recap picture")), (_tr("NBT of a world"), "braces", _tr("level.dat edit values tree")))):
         out.append((text, _tr("Worlds"), icon, lambda n=n: (win.show_page(9), win.worlds.tabs.setCurrentIndex(n)), words))
     for s in win.sv.servers:
         out.append((s.name, _tr("Server"), "server", lambda s=s: (win.show_page(3), win.sv.refresh(select=s.id)), "server playit"))
@@ -269,6 +269,7 @@ def entries(win):
         (_tr("New instance"), L, "plus", on(1, win.add_instance), _tr("create install minecraft version")),
         (_tr("Import a modpack (.mrpack)"), L, "download", on(1, win.import_mrpack), "curseforge modrinth"),
         (_tr("Instance from a code"), L, "link", on(1, win.import_code), _tr("friend share paste")), (_tr("Share an instance by code"), L, "link", on(1, win.share_code), _tr("friend send")),
+        (_tr("Optimize"), L, "gauge", win.optimize, _tr("performance fps slow lag fast mods memory sodium")), (_tr("Bring from the official launcher"), L, "download", on(1, win.import_official), ".minecraft tlauncher"),
         (_tr("Import from Prism or MultiMC"), L, "download", on(1, win.import_prism)),
         (_tr("Transfer worlds and instances"), L, "arrow-left-right", on(1, win.open_transfer), _tr("copy move another launcher")),
         (_tr("Ready-made versions"), L, "layers", on(1, win.open_versions), "presets"),

@@ -10,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+import requests
+
 from .i18n import _tr
 from . import paths, sources, java as javamod, accounts as accmod
 from .core import CP_SEP, NO_WINDOW, OS_NAME, get_json, download, rule_ok
@@ -67,7 +69,7 @@ def merged(vid):
     r["libraries"] = j.get("libraries", []) + base.get("libraries", [])
     if "arguments" in j or ("arguments" in base and "minecraftArguments" not in j):
         a, b = base.get("arguments", {}), j.get("arguments", {})
-        r["arguments"] = {k: a.get(k, []) + b.get(k, []) for k in ("jvm", "game")}
+        r["arguments"] = {k: a.get(k, []) + b.get(k, []) for k in ("jvm", "game", "default-user-jvm") if k in a or k in b or k != "default-user-jvm"}
     else:
         r.pop("arguments", None)
     r["_jar"], r["id"] = base["_jar"], j["id"]
@@ -236,7 +238,12 @@ def ensure_loader(inst, java, prog):
     if k in sources.META:
         base = sources.META[k]
         prog.status(_tr('Installing {} {}…').format(sources.LOADERS[k], inst.loader_version))
-        j = get_json(f"{base}/versions/loader/{inst.mc}/{inst.loader_version}/profile/json")
+        try:
+            j = get_json(f"{base}/versions/loader/{inst.mc}/{inst.loader_version}/profile/json")
+        except requests.HTTPError as e:
+            if e.response is None or e.response.status_code != 404:
+                raise
+            raise RuntimeError(_tr("{} {} is not available for Minecraft {} yet. Use “Change version” in the instance and choose another one.").format(sources.LOADERS[k], inst.loader_version, inst.mc)) from None
         vid = j["id"]
         f = paths.VERSIONS / vid / f"{vid}.json"
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -365,5 +372,8 @@ def prepare(inst, acct, settings, prog):
     mn = inst.min_mem or settings["min_mem"]
     mx = inst.max_mem or settings["max_mem"]
     extra = shlex.split(settings["jvm_args"]) + shlex.split(inst.jvm_args)
+    if settings["java_tune"]:
+        from . import tune
+        extra = tune.java_args(v, javamod.java_major(java), extra) + extra
     cmd = [java, f"-Xms{mn}M", f"-Xmx{mx}M", *old_forge_args(inst.loader, inst.mc), *extra, *jvm, *([logarg] if logarg else []), v["mainClass"], *game]
     return Plan(cmd, game_dir)

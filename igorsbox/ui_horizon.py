@@ -20,7 +20,7 @@ class HorizonDialog(EscDialog):
         lay = QVBoxLayout(self)
         self.status = QLabel("")
         self.status.setWordWrap(True)
-        note = QLabel(_tr("Horizon is Minecraft 26.3 rewritten in Rust. Igor's Box drives the official Horizon launcher through its documented commands; it needs your own Minecraft 26.3 copy and Microsoft account (set up once in Horizon's window). Fabric mods do not run on it."))
+        note = QLabel(_tr("Horizon is a recent Minecraft rewritten in Rust. Igor's Box drives the official Horizon launcher through its documented commands; it needs your own Minecraft and Microsoft account (set up once in Horizon's window). Fabric mods do not run on it."))
         note.setWordWrap(True)
         note.setObjectName("muted")
         self.builds = QListWidget()
@@ -43,7 +43,7 @@ class HorizonDialog(EscDialog):
         top = QHBoxLayout()
         for b in (button("get", _tr('Download launcher'), self.get_launcher, _tr("Official launcher from GitHub, SHA256-checked, into Igor's Box's folder.")),
                   button("pick", _tr('Use existing…'), self.pick_existing, _tr("Point Igor's Box at a Horizon launcher you already installed.")),
-                  button("open", _tr('Open launcher'), self.open_window, _tr('Sign in and prepare your Minecraft 26.3 files.')),
+                  button("open", _tr('Open launcher'), self.open_window, _tr('Sign in and prepare your Minecraft files.')),
                   button("refresh", _tr('Refresh'), self.refresh)):
             top.addWidget(b)
         top.addStretch(1)

@@ -34,6 +34,7 @@ class Server:
     java_major: int = 21
     launch: list = field(default_factory=list)  # arguments after "java -Xms -Xmx" and before "nogui"
     created: float = 0.0
+    tuned: bool = False  # the arguments of Java made for servers
 
     @property
     def dir(self):
@@ -68,7 +69,9 @@ class Server:
             return False
 
     def command(self, java):
-        return [java, f"-Xms{min(self.min_mem, self.max_mem)}M", f"-Xmx{self.max_mem}M", *self.launch, "nogui"]
+        from . import tune
+        fast = tune.server_args(self.max_mem, self.java_major) if self.tuned else []
+        return [java, f"-Xms{min(self.min_mem, self.max_mem)}M", f"-Xmx{self.max_mem}M", *fast, *self.launch, "nogui"]
 
 
 def accept_eula(srv):
@@ -95,7 +98,7 @@ def create(name, kind, mc, loader_version="", port=25565, max_mem=2048):
     while (SERVERS / sid).exists():
         n += 1
         sid = f"{base}-{n}"
-    srv = Server(sid, name, kind, mc, loader_version, int(port), min(1024, int(max_mem)), int(max_mem), created=time.time())
+    srv = Server(sid, name, kind, mc, loader_version, int(port), min(1024, int(max_mem)), int(max_mem), created=time.time(), tuned=True)
     srv.save()
     from . import feats
     feats.mark("first_server")

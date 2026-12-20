@@ -32,6 +32,9 @@ class Preset:
 
 PRESETS = [
     Preset(
+        id="ultimate", name="Ultimate", mc="", loader="fabric",
+        summary=_tr("The newest Minecraft with Fabric and everything of the Optimize page: performance mods, balanced video settings and the right memory. All of it can be changed or undone there.")),
+    Preset(
         id="fabric-rust-26.3", name=_tr("Fabric + Rust boost"), mc="26.3", loader="fabric",
         summary=_tr("Fabric for Minecraft 26.3 with performance mods. Oxidizium runs some game code as native Rust."),
         components=[
@@ -59,9 +62,31 @@ def preset_by_id(pid):
     return next((p for p in PRESETS if p.id == pid), None)
 
 
+def ultimate(name, prog=None):
+    """The newest version that Fabric and the main performance mod already have. -> like create_from_preset"""
+    from . import boost, tune, videoopts
+    new = [v["id"] for v in sources.minecraft_versions() if v["type"] == "release"][:6]
+    mc = next((v for v in new if boost.ready(v)), None)
+    if not mc:
+        raise RuntimeError(_tr("The performance mods are not ready for the newest versions yet, or Modrinth did not answer. Try again later."))
+    vs = sources.loader_versions("fabric", mc)
+    inst = Instance.create(name or f"Ultimate {mc}", mc, "fabric", next((v for v in vs if v["stable"]), vs[0])["id"])
+    try:
+        r = boost.install(inst, [p.key for p in boost.PARTS if p.on], prog)
+        videoopts.apply(inst, "medium")
+        inst.max_mem = tune.good_memory(len(r.added))
+        inst.save()
+    except BaseException:
+        inst.delete()
+        raise
+    return inst, r.added, r.skipped
+
+
 def create_from_preset(preset, chosen, name, prog=None):
     """Create the instance and install the chosen components. Returns (instance, installed, skipped).
     skipped is a list of (slug, reason) for components Modrinth has no compatible build for (or that failed)."""
+    if preset.id == "ultimate":
+        return ultimate(name, prog)
     vs = sources.loader_versions(preset.loader, preset.mc)
     if not vs:
         raise RuntimeError(_tr("{} has no loader for Minecraft {} yet, so this version can't be created right now.").format(preset.loader.capitalize(), preset.mc))

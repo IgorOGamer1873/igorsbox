@@ -975,11 +975,13 @@ class WorldsPage(QWidget):
         rl.addWidget(self.h_info)
         self.tabs = QTabWidget()
         self.find_tab, self.map, self.edit = FindTab(self), MapTab(self), EditTab(self)
+        from .ui_nbt import NbtTab
         from .ui_progress import AdvancementsTab, StatsTab
         self.goals, self.stats = AdvancementsTab(self), StatsTab(self)
-        for w, text in ((self.find_tab, _tr("Find items")), (self.map, _tr("Map")), (self.edit, _tr("Edit")), (self.goals, _tr("Advancements")), (self.stats, _tr("Statistics"))):
+        self.nbt = NbtTab(self)
+        for w, text in ((self.find_tab, _tr("Find items")), (self.map, _tr("Map")), (self.edit, _tr("Edit")), (self.goals, _tr("Advancements")), (self.stats, _tr("Statistics")), (self.nbt, _tr("NBT"))):
             self.tabs.addTab(w, text)
-        tab_icons(self.tabs, "search", "map", "pencil", "trophy", "chart-column")
+        tab_icons(self.tabs, "search", "map", "pencil", "trophy", "chart-column", "braces")
         rl.addWidget(self.tabs, 1)
         split.addWidget(left)
         split.addWidget(right)
@@ -1055,9 +1057,14 @@ class WorldsPage(QWidget):
             self.list.setCurrentRow(next((n for n, r in enumerate(self.refs) if r.path == self.ref.path), 0))
             self.list.blockSignals(False)
             return
+        if self.ref and self.refs[row].path != self.ref.path and not self.nbt.sure():
+            self.list.blockSignals(True)
+            self.list.setCurrentRow(next((n for n, r in enumerate(self.refs) if r.path == self.ref.path), 0))
+            self.list.blockSignals(False)
+            return
         self.ref = self.refs[row]
         self.open_world()
-        for t in (self.find_tab, self.map, self.edit, self.goals, self.stats):
+        for t in (self.find_tab, self.map, self.edit, self.goals, self.stats, self.nbt):
             t.new_world()
 
     def open_path(self, path, tab=None):

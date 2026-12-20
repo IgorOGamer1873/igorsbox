@@ -1,6 +1,6 @@
 # Igor's Box
 
-Minecraft Java toolbox for Linux and Windows (Python + PySide6). Sections: Launcher, Servers, Worlds, Datapacks, Resource Packs, Calculators, Apps, Desper.
+Minecraft Java toolbox for Linux and Windows (Python + PySide6). Sections: Launcher, Optimize, Servers, Worlds, Datapacks, Resource Packs, Calculators, Apps, Desper.
 
 Site: https://igorogamer1873.github.io/igorsbox/
 
@@ -38,6 +38,11 @@ Version lists are fetched live (Mojang, Prism meta, Fabric, Quilt, Forge, NeoFor
 Datapack Editor suggestions (blocks, items, entities...) also come from the game's own data, so they follow new versions.
 Microsoft sign-in: enter a short code on microsoft.com (automatic), or sign in on the Microsoft page and paste the address you land on. Offline accounts also work.
 
+## Optimize
+One button makes a Minecraft lighter: performance mods in the right version, balanced video settings, the memory it needs and the Java settings Mojang recommends.
+It says what it will do before, what it did after, and *Undo everything* takes it back. Each part can also be used by itself. Before a game opens,
+Igor's Box checks whether the mods work together, says what is wrong in plain words and offers to fix it.
+
 ## Datapack Editor
 New datapacks get load/tick automatically (Ctrl+Shift+L adds them to any pack, using its namespace). Right-click a folder in the
 file tree > New file here to create files inside it (or type `utils/my_function`). Press F1 for all keyboard shortcuts.
@@ -72,6 +77,23 @@ Newest first. Click to open.
 
 <details>
 <summary><b>3.X.X</b></summary>
+
+<details>
+<summary><b>3.5.0 - The Ultimate</b></summary>
+
+Features focused on performance, and a few more.
+- **Optimize**, a new page: choose a Minecraft and press one button. It installs the performance mods that exist for that version (Fabric, Quilt, Forge and NeoForge, from Modrinth), in versions that go along with each other and with your own mods. What has no version yet is left out, and you are told. Measured once in one PC (RX 570, 1080p, Minecraft 26.4.1 with Fabric, a village with many chests and animals): about 460 FPS before, 739 with the mods, 858 with *Balanced* and 1083 with *Most FPS*. Yours will be different. Shader support and very distant terrain are there too, off until you tick them.
+- **Video settings** in two levels, *Balanced* and *Most FPS*, with a way back to yours.
+- **Memory and Java:** suggests the right amount of memory for the number of mods and for your PC, and opens the game with the Java settings Mojang recommends for each version (Settings → Java turns it off).
+- **This computer** (optional): the strong graphics card in laptops with two, full power while you play, and on Windows no background recording and Minecraft first. Nothing needs an administrator, and it goes back afterwards.
+- **Do the mods work together?** Before opening, Igor's Box looks for missing, repeated, damaged, wrong-version and conflicting mods, and can fix them. It only turns mods off, it never deletes them. *Play anyway* is always there.
+- **Ultimate** in *Ready-made versions*: the newest Minecraft with all of this already done.
+- **Servers:** performance mods for Fabric, Forge and NeoForge (players install nothing), Java settings made for servers, and *Like vanilla* for Paper, which gives back TNT duplicators, big farms and other machines Paper turns off.
+- **NBT**, a new tab in Worlds: open, search and change any value of the files of a world, with a copy before and undo. Loose `.nbt` and `.dat` files too.
+- **Bring from the official launcher:** your profiles, worlds and mods from `.minecraft`, as copies.
+- Fixed: Quilt instances were created with an old loader from 2024 instead of the newest one.
+
+</details>
 
 <details>
 <summary><b>3.4.0 - One Click Away</b></summary>

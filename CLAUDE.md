@@ -39,8 +39,8 @@ Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, World
 
 ## Ready-made versions
 `versions.py` + `ui_versions.py`. Presets are plain Fabric instances plus Modrinth mods resolved live. Fabric mods can NOT run on
-Horizon (Rust rewrite): it has its own `.hmod` system and no documented CLI, so Igor's Box only opens its launcher. Do not claim otherwise.
-Check each new component supports the preset's Minecraft version before adding it. Currently 26.3 only.
+Horizon (Rust rewrite): it has its own `.hmod` system. The user played the official Horizon through Igor's Box (December 2026). Do not write a version of Minecraft for it: it follows the newest ones.
+Check each new component supports the preset's Minecraft version before adding it. "Fabric + Rust boost" is 26.3 because its Rust mods stop there; "Ultimate" (3.5.0) finds the newest version by itself.
 
 ## Transfer
 `transfer.py` + `ui_transfer.py`: copy-only moves of worlds/mods/packs/settings between instances and servers, with version warnings.
@@ -235,3 +235,19 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - PySide6 wheels need glibc 2.34. Ubuntu does not bring libxcb-cursor: `app/xcb` has it and `start.py` loads what the system lacks. Never set LD_LIBRARY_PATH: the games would inherit it.
 - The installer goes to the same folder as `windows/install.ps1` and replaces it (same entry in Settings → Apps). Uninstalling never deletes `%LOCALAPPDATA%\IgorsBox`.
 - Tested: AppImage in a clean Ubuntu 22.04 (X11, bubblewrap); .exe in Wine (install, open every page, update while open, uninstall). NOT tested: the .exe on a real Windows, AppImage on Wayland and other distros, a real Discord channel.
+
+## 3.5.0 - The Ultimate
+- Logic without Qt: `modcheck` (reads fabric.mod.json / quilt.mod.json / mods.toml / neoforge.mods.toml and the jars inside, finds problems), `boost` (the performance pack and `repair`), `videoopts` (options.txt), `tune` (Java, memory, system), `papermode`, `official` (import from .minecraft), `nbtedit`. Windows: `ui_boost` (page 10, "Optimize", and the question before playing), `ui_nbt` (tab 5 of Worlds), `ui_official`.
+- **The pack is a list of jobs, not of mods** (`boost.PARTS`): each part has the mods that do it, the preferred one first, and `install` takes the first with a version for that Minecraft and loader. Everything is downloaded to a hidden folder, checked by `modcheck` together with the mods of the person, and only then moved in. What conflicts is left out and told. New mods go in PARTS; check the licence and that it is on Modrinth.
+- What was installed is in `<instance>/boost.json` (ids and part), so "Undo everything" never touches the mods of the person, and keeps what they need.
+- `modcheck.problems`: only `stops=True` asks before playing. Unknown version text gives None = no opinion: never block a game for something not understood. Multi-loader jars are read as the family of the loader in use.
+- `videoopts` only changes keys that exist in options.txt, because the names differ by version. Without the file the change waits (`video_wait`) for the second opening. Undo puts back only what is still as we left it.
+- `tune.java_args`: since 26.x Mojang gives the arguments in `arguments["default-user-jvm"]`; the older ones get a short G1 list. Arguments of the person always win, and if they chose a garbage collector ours is left out.
+- `tune.power_on/back` and `windows_apply/back` keep the old value in DATA (`power-before.json`, `windows-before.json`) and only put it back if nobody changed it since. Windows: only HKCU, never an administrator.
+- `papermode` changes line by line (the comments stay), copies the files first and needs the server stopped. Keys checked in a real Paper 26.4.1.
+- `nbtedit.File` finds the world of the file by itself and saves through `worldedit.commit`. A loose file gets a `.bak` next to it.
+- Tests: `tests/test_v35.py`, `tests/test_ui_v35.py`.
+- Run for real (hidden Weston screen with the GPU): the pack reaches the menu in Fabric 1.20.1, Forge 1.20.1, NeoForge 1.21.1 and 26.4.1, and plays a world in Fabric 26.4.1 (FPS 460 -> 739 mods -> 858 Balanced -> 1083 Most FPS). Real Paper 26.4.1 keeps every key of `papermode` and opens with the server arguments. A NeoForge dependency without `type` is required: authors do mark wrong versions on Modrinth, and `modcheck` is what catches them.
+- "Window in the background" (Dynamic FPS) is off by default: without focus the game drops to 1 FPS even when visible, which is bad with tiling window managers.
+- NOT tested: Windows (registry, power plan, priority), GameMode and two graphics cards (simulated only), a real .minecraft of the official launcher.
+- **Quilt:** its version list comes out of order (it offered 0.24.0 of 2024 as the newest until 3.5.0): `sources.loader_versions` sorts it. Its jar says which Fabric Loader it stands for, and `boost.loader_version` reads that for `modcheck`. The pack opens in Quilt 0.30.2 with 1.21.1. On 2026-12-20 the site of Quilt had no 0.30.2 for 26.4.1 (404).

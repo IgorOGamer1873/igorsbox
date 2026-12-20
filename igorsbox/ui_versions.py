@@ -24,7 +24,7 @@ class VersionsDialog(EscDialog):
         self.preset_list = QListWidget()
         self.preset_list.setMaximumHeight(90)
         for p in versions.PRESETS:
-            self.preset_list.addItem(_tr('{}  ·  Minecraft {}').format(p.name, p.mc))
+            self.preset_list.addItem(_tr('{}  ·  Minecraft {}').format(p.name, p.mc) if p.mc else _tr('{}  ·  newest Minecraft').format(p.name))
         self.summary = QLabel("")
         self.summary.setWordWrap(True)
         self.parts = QVBoxLayout()
@@ -38,7 +38,7 @@ class VersionsDialog(EscDialog):
         self.hz_btn = QPushButton("Horizon…")
         self.hz_btn.setToolTip(_tr('Download or detect the Horizon launcher, manage builds and instances, or remove it.'))
         self.hz_btn.clicked.connect(self.open_horizon)
-        note = QLabel(_tr("Horizon (Minecraft rewritten in Rust) is a separate program that only plays 26.3 and uses its own .hmod mods, not Fabric. Igor's Box downloads the official Horizon launcher and uses its documented commands; Horizon itself needs your own Minecraft 26.3 copy and Microsoft account (set up in its window once)."))
+        note = QLabel(_tr("Horizon (Minecraft rewritten in Rust) is a separate program that follows the newest versions and uses its own .hmod mods, not Fabric. Igor's Box downloads the official Horizon launcher and uses its documented commands; Horizon itself needs your own Minecraft and Microsoft account (set up in its window once)."))
         note.setWordWrap(True)
         note.setObjectName("muted")
         lay.addWidget(QLabel("<b>" + _tr("Presets") + "</b>"))
@@ -71,7 +71,7 @@ class VersionsDialog(EscDialog):
         if not p:
             return
         self.summary.setText(p.summary)
-        self.name.setText(f"{p.name} {p.mc}")
+        self.name.setText(f"{p.name} {p.mc}".strip())
         for c in p.components:
             cb = QCheckBox(f"{c.title}  —  {c.note}" if len(c.note) < 70 else c.title)
             cb.setToolTip(c.note)

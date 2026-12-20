@@ -125,10 +125,10 @@ class HomePage(QWidget):
             Tile("puzzle", _tr("Add mods"), _tr("Search and install in one click."), win.get_mods),
             Tile("braces", _tr("Create a datapack"), _tr("New recipes, commands and bosses, with help while you type."), lambda: win.show_page(2)),
             Tile("palette", _tr("Change how the game looks"), _tr("Paint textures, swap sounds and rename things."), lambda: win.show_page(6)),
+            Tile("gauge", _tr("Get more FPS"), _tr("Performance mods and the right settings, with one button."), lambda: win.show_page(10)),
             Tile("shirt", _tr("Change skin"), _tr("See it in 3D before you use it."), win.open_skins),
             Tile("calculator", _tr("Do the maths"), _tr("Portals, anvil, XP, circles and chests."), lambda: win.show_page(7)),
-            Tile("gamepad-2", _tr("Play other games"), _tr("Your Steam games and any other you add."), lambda: win.show_page(8)),
-            Tile("eye", _tr("Fix a slow PC"), _tr("See what is using memory and close it."), lambda: win.show_page(5))]
+            Tile("gamepad-2", _tr("Play other games"), _tr("Your Steam games and any other you add."), lambda: win.show_page(8))]
         self.columns = 0
         lay.addLayout(self.grid)
         self.arrange(3)
