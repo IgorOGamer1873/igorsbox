@@ -59,6 +59,14 @@ Newest first. Click to open.
 <summary><b>3.X.X</b></summary>
 
 <details>
+<summary><b>3.2.1</b></summary>
+
+- Fixed: nobody could enter the world of the live test in new versions of Minecraft ("You are not white-listed on this server!").
+- Fixed: new servers came with the whitelist on, because new versions of Minecraft turn it on by themselves. Now it starts off, and you can turn it on in the server's Settings. Servers you already have are not changed.
+
+</details>
+
+<details>
 <summary><b>3.2.0 - More for Datapacks!</b></summary>
 
 - **Explanations under the mouse:** rest the mouse on a command, selector, component, enchantment, effect, gamerule or JSON key (or press Ctrl+I) to read what it does, with an example that works in the version of the datapack. On a function of yours it shows its first comment and who calls it. It can be turned off in Settings.

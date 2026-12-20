@@ -295,7 +295,8 @@ def import_server_mrpack(path, name, port, max_mem, prog=None):
                         with z.open(n) as a, open(dst, "wb") as b:
                             shutil.copyfileobj(a, b)
         props = srv.dir / "server.properties"
-        servers.write_props(props, {**({} if props.exists() else servers.DEFAULT_PROPS), "server-port": srv.port})
+        said = servers.read_props(props)
+        servers.write_props(props, {**(servers.DEFAULT_PROPS if not said else {} if "white-list" in said else {"white-list": "false"}), "server-port": srv.port})
     except BaseException:
         srv.delete()
         raise

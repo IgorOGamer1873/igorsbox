@@ -145,7 +145,7 @@ class Live:
         self.port = s.getsockname()[1]
         s.close()
         servers.write_props(self.dir / "server.properties", {
-            "server-ip": "127.0.0.1", "server-port": self.port, "online-mode": "false", "enforce-secure-profile": "false", "level-type": "minecraft\\:flat",
+            "server-ip": "127.0.0.1", "server-port": self.port, "online-mode": "false", "white-list": "false", "enforce-secure-profile": "false", "level-type": "minecraft\\:flat",
             "generate-structures": "false", "view-distance": 8, "simulation-distance": 6, "spawn-protection": 0, "max-tick-time": -1, "pause-when-empty-seconds": -1,
             "gamemode": "creative", "enable-rcon": "false", "enable-query": "false", "sync-chunk-writes": "false", "motd": f"Igor's Box - {self.pack.name}", "max-players": 8})
         self._copy()

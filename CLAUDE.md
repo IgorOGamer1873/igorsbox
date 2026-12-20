@@ -201,3 +201,8 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - A dialog class cannot have methods called `fit` (EscDialog) or `done` (QDialog).
 - Tests: `tests/test_v32.py`, `tests/test_ui_v32.py` (with `tests/fake_mc.py` as the server). Real servers: `tests/test_minecraft_more.py VERSIONS` (creators) and `tests/test_minecraft_convert.py OLD NEW` (an old datapack and the 3,500 official files of the old version), both with `IGORSBOX_TEST_EULA=1`.
 - Run for real: creators in 1.20.1, 1.21.1, 1.21.8 and 26.4.1; converter in 13 pairs between 1.20.1 and 26.4.1; live test in 1.20.1, 1.21.1, 1.21.8 and 26.4.1. NOT tested: a player pressing the buttons of a dialog, trading or seeing the colours of a biome, "Enter the world" with the real game, Windows.
+
+## 3.2.1
+- **Patches (x.y.Z) have no name**, only the number, in the release title and in the README.
+- New versions of Minecraft write `white-list=true` when `server.properties` does not say: always write that key (servers, live test, datapack test, server modpacks). Servers that already exist are never changed.
+- `tests/test_minecraft_join.py VERSIONS` (real servers, `IGORSBOX_TEST_EULA=1`) knocks on the door like a player, in the live test and in a server made by the Server Manager. Run it when something about starting servers changes.

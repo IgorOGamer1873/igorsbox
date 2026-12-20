@@ -174,5 +174,16 @@ def tables():
 
 
 step("tables", tables); step("explanations", docs); step("rename", rename); step("NBT text", nbt_text); step("creators", creators); step("converter", converter); step("cleaning", cleaning)
+
+
+def whitelist():
+    """New versions of Minecraft turn it on when nothing is said (3.2.1)."""
+    import inspect
+    from igorsbox import dptest, modpacks, servers
+    assert servers.DEFAULT_PROPS["white-list"] == "false"
+    assert all('"white-list": "false"' in inspect.getsource(x) for x in (dplive.Live._do_start, dptest, modpacks))
+
+
+step("whitelist", whitelist)
 print("FAILED:", fails)
 sys.exit(bool(fails))

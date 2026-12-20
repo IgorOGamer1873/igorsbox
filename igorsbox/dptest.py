@@ -191,7 +191,7 @@ def run(pack, mc, java, jar, prog, functions=(), eula=False, start_timeout=300, 
         port = s.getsockname()[1]
         s.close()
         servers.write_props(work / "server.properties", {
-            "server-ip": "127.0.0.1", "server-port": port, "online-mode": "false", "level-type": "minecraft\\:flat", "generate-structures": "false",
+            "server-ip": "127.0.0.1", "server-port": port, "online-mode": "false", "white-list": "false", "level-type": "minecraft\\:flat", "generate-structures": "false",
             "view-distance": 3, "simulation-distance": 3, "spawn-protection": 0, "max-tick-time": -1, "pause-when-empty-seconds": -1,
             "enable-rcon": "false", "enable-query": "false", "sync-chunk-writes": "false", "motd": "datapack test", "max-players": 1})
         (work / "world" / "datapacks").mkdir(parents=True)

@@ -182,7 +182,8 @@ def fix_launch(srv):
     return False
 
 
-DEFAULT_PROPS = {"online-mode": "true", "enable-command-block": "false"}
+# white-list: new versions of Minecraft turn it on when the file does not say
+DEFAULT_PROPS = {"online-mode": "true", "enable-command-block": "false", "white-list": "false"}
 
 
 def install(srv, custom_java, prog):
