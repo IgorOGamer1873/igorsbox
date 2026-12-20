@@ -142,14 +142,15 @@ def keys():
     D.NewPackDialog = Fake; press(Qt.Key_D, C | S); assert called[-1] == "new"
     ed = page.tabs.currentWidget().edit; ed.setFocus(); ed.insertPlainText("x"); press(Qt.Key_S, C); assert "x" in main.read_text() and not page.tabs.currentWidget().modified
     got = []
-    for a in page.tb.actions():
+    for a in page.search_actions:
         if a.shortcut().toString():
             a.triggered.disconnect(); a.triggered.connect(lambda _=0, k=a.shortcut().toString(): got.append(k))
     for k, m in ((Qt.Key_N, C), (Qt.Key_F5, Qt.NoModifier), (Qt.Key_F6, Qt.NoModifier), (Qt.Key_I, C | S)):
         press(k, m)
     assert got == ["Ctrl+N", "F5", "F6", "Ctrl+Shift+I"], got
     al = [x.key().toString() for x in page.findChildren(QShortcut)] + [q.toString() for a in set(page.findChildren(__import__("PySide6.QtGui", fromlist=["QAction"]).QAction)) for q in a.shortcuts()]
-    mine = [k for k in al if k and k != "Esc"]; assert len(mine) == len(set(mine)), sorted(k for k in mine if mine.count(k) > 1)
+    mine = [k for k in al if k and k != "Esc"]; mine.remove("F2")  # one in the file list, another in the open file: test_ui_v32 presses both
+    assert len(mine) == len(set(mine)), sorted(k for k in mine if mine.count(k) > 1)
     assert "Del" in mine and "" not in [x.key().toString() for x in page.findChildren(QShortcut)], mine
     h = D.HelpDialog(page); h.show(); shot(h, "help"); shot(w, "editor")
 

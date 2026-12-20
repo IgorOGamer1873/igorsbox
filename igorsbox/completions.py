@@ -559,9 +559,9 @@ class ProjectIndex:
         self.refresh()
 
     def refresh(self):
-        self.ids = {k[0]: [] for k in dp.KINDS}
+        self.ids = {k[0]: [] for k in dp.KINDS + dp.MORE_KINDS}
         self.objectives, self.tags, self.teams, self.storages, self.bossbars = set(), set(), set(), set(), set()
-        self.namespaces = set()
+        self.namespaces, self.map = set(), None  # map: who calls whom, built when dpdocs asks
         data = self.root / "data" if self.root else None
         if not data or not data.is_dir():
             return
@@ -572,8 +572,8 @@ class ProjectIndex:
               "bossbars": re.compile(r"\bbossbar\s+add\s+(\S+)")}
         self.namespaces = {p.name for p in data.iterdir() if p.is_dir()}
         for ns in (p for p in data.iterdir() if p.is_dir()):
-            for key, _label, plural, single, ext in dp.KINDS:
-                for folder in (plural, single):
+            for key, _label, plural, single, ext in dp.KINDS + dp.MORE_KINDS:
+                for folder in {plural, single}:
                     base = ns / folder
                     for f in list(base.rglob(f"*{ext}"))[:20000] if base.is_dir() else []:
                         pid = f"{ns.name}:{f.relative_to(base).with_suffix('').as_posix()}"
@@ -677,7 +677,7 @@ class Engine:
             base = ["@a", "@p", "@r", "@s"] + ([] if typ == "player" else ["@e", "@n"]) + (["*"] if typ == "scoreholder" else [])
             return [(x, False) for x in base], 0
         table = {"coord": ["~", "^"], "block": r.blocks, "blockpred": r.blocks, "item": r.items, "itempred": r.items,
-                 "entity_type": r.entities, "effect": r.effects, "enchant": r.enchants, "biome": r.biomes,
+                 "entity_type": r.entities, "effect": r.effects, "enchant": p.ids["enchantment"] + r.enchants, "biome": p.ids["biome"] + r.biomes,
                  "attribute": r.attributes, "gamerule": r.gamerules, "sound": r.sounds, "particle": r.particles,
                  "function": p.ids["function"] + p.ids["tag_function"], "advancement": p.ids["advancement"],
                  "recipe": p.ids["recipe"], "loot": p.ids["loot_table"],

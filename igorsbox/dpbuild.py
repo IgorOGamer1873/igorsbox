@@ -410,6 +410,6 @@ def write(root, fmt, files, load=(), tick=()):
     made = []
     for rel, txt in [*((root / r, t) for r, t in files.items()), *tags]:
         rel.parent.mkdir(parents=True, exist_ok=True)
-        rel.write_text(txt, encoding="utf-8")
+        rel.write_bytes(txt) if isinstance(txt, bytes) else rel.write_text(txt, encoding="utf-8")
         made.append(rel)
     return made

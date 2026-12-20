@@ -1397,6 +1397,8 @@ class MainWindow(QMainWindow):
         elif hasattr(self, "rp") and not self.rp.confirm_close():
             e.ignore()
         else:
+            if hasattr(self, "dp"):
+                self.dp.live_bar.stop()
             super().closeEvent(e)
 
     def update_from_file(self):
@@ -1524,7 +1526,7 @@ class MainWindow(QMainWindow):
         s = self.settings
         ui_datapacks.EDITOR.update(font=int(s["editor_font_size"]), tab=int(s["editor_tab_size"]),
                                    suggest=bool(s["editor_suggest"]), lint=bool(s["editor_lint"]),
-                                   autosave=bool(s["editor_autosave"]))
+                                   autosave=bool(s["editor_autosave"]), hover=bool(s["editor_hover"]))
 
     def apply_settings(self):
         """Called after the Settings dialog saved."""
@@ -1808,7 +1810,7 @@ class MainWindow(QMainWindow):
         from .ui_look import popup
         popup(m, self.list.mapToGlobal(pos))
 
-    def launch(self, inst=None, world=None, skip_backup=False):
+    def launch(self, inst=None, world=None, skip_backup=False, server=None):
         inst = inst or self.need_instance()
         if not inst:
             return
@@ -1819,7 +1821,7 @@ class MainWindow(QMainWindow):
             if not self.ask_account(launching=True):
                 return
             acct = self.accounts.selected()
-        run_inst = dataclasses.replace(inst, join_world=world) if world else inst  # one-shot quick join
+        run_inst = dataclasses.replace(inst, join_server=server) if server else dataclasses.replace(inst, join_world=world) if world else inst  # one-shot quick join
         cancel = threading.Event()
         dlg = ProgressDialog(self, _tr('Preparing {}').format(inst.name), cancel)
 
@@ -1850,7 +1852,7 @@ class MainWindow(QMainWindow):
             dlg.accept()
             if isinstance(e, BackupFailed):
                 if QMessageBox.question(self, _tr('World backup'), _tr('The automatic world backup failed:\n{}\n\nLaunch the game without a backup?').format(e)) == QMessageBox.Yes:
-                    self.launch(inst, world, skip_backup=True)
+                    self.launch(inst, world, skip_backup=True, server=server)
             elif not isinstance(e, Cancelled):
                 QMessageBox.critical(self, _tr('Could not launch'), err_text(e))
 

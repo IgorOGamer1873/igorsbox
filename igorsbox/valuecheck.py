@@ -805,6 +805,14 @@ def custom(cx, n):
         raise Bad(n.a, n.b, _tr("{} must be a {{…}} block").format("custom_data"))
 
 
+def pot(cx, n):
+    """A list of four until 26.2, a map of sides from 26.3."""
+    if cx.fmt >= 121:
+        need_map(n, _tr("The drawings of the pot"))
+    elif n.k != "list":
+        raise Bad(n.a, n.b, _tr("{} must be a list [ ]").format("pot_decorations"))
+
+
 COMPONENT = {
     "custom_data": custom,     "custom_name": text_value, "item_name": text_value, "lore": texts, "dyed_color": dyed, "enchantments": ench,
     "stored_enchantments": ench, "max_stack_size": num(1, 99), "max_damage": num(1), "damage": num(0), "repair_cost": num(0),
@@ -818,6 +826,8 @@ COMPONENT = {
     "equippable": field("slot", choice(EQUIP, "slot"), True),
     "firework_explosion": field("shape", choice(["small_ball", "large_ball", "star", "creeper", "burst"], "shape"), True),
     "bundle_contents": lambda cx, n: [item_obj(cx, x) for x in n.items],
+    "jukebox_playable": lambda cx, n: need_map(n, _tr("The song")) if cx.fmt < 71 else need_str(n, _tr("The song")),
+    "pot_decorations": lambda cx, n: pot(cx, n),
     "charged_projectiles": lambda cx, n: [item_obj(cx, x) for x in n.items],
 }
 

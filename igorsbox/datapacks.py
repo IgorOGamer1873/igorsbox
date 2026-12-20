@@ -35,6 +35,8 @@ KINDS = [("function", _tr("Function (.mcfunction)"), "functions", "function", ".
          ("tag_function", _tr("Function tag"), "tags/functions", "tags/function", ".json"),
          ("tag_item", _tr("Item tag"), "tags/items", "tags/item", ".json"),
          ("tag_block", _tr("Block tag"), "tags/blocks", "tags/block", ".json")]
+# found in the datapack for the suggestions, but with no "New file" of their own: the creators make them
+MORE_KINDS = [(k.rpartition("/")[2], k, k, k, ".json") for k in ("enchantment", "dialog", "villager_trade", "worldgen/biome", "worldgen/structure", "dimension")]
 LOAD_TICK = ("load_tick", _tr("Load & tick setup (load.mcfunction + tick.mcfunction)"))
 _TOP = {"advancements": "advancement", "recipes": "recipe", "loot_tables": "loot_table", "predicates": "predicate",
         "item_modifiers": "item_modifier", "functions": "function", "structures": "structure"}

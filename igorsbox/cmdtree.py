@@ -2,6 +2,7 @@
 version-exact suggestions plus a real command checker, with an offline cache."""
 import difflib
 import json
+import os
 import re
 import time
 
@@ -17,6 +18,13 @@ TTL = 7 * 86400
 
 
 # ---------- downloading (several sources, cached on disk) ----------
+def save(f, data):
+    """In one move, so another Igor's Box that is open never reads half a file."""
+    part = f.with_name(f"{f.name}.{os.getpid()}.part")
+    part.write_text(json.dumps(data))
+    os.replace(part, f)
+
+
 def _fetch_json(urls, name, ttl, check):
     f = DIR / name
     if f.exists() and time.time() - f.stat().st_mtime < ttl:
@@ -33,7 +41,7 @@ def _fetch_json(urls, name, ttl, check):
             if not check(data):
                 raise ValueError("unexpected format")
             DIR.mkdir(parents=True, exist_ok=True)
-            f.write_text(json.dumps(data))
+            save(f, data)
             return data
         except Exception as e:  # noqa: BLE001
             last = e
@@ -52,7 +60,7 @@ def fetch_versions():
             pv = pv.get("major", pv.get("data"))
         out.append({"id": v.get("id") or v.get("name"), "type": v.get("type", "release"),
                     "format": int(pv) if isinstance(pv, (int, float)) else None})
-    (DIR / "formats.json").write_text(json.dumps({v["id"]: v["format"] for v in out if v["id"] and v["format"]}))
+    save(DIR / "formats.json", {v["id"]: v["format"] for v in out if v["id"] and v["format"]})
     return out
 
 

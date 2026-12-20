@@ -41,7 +41,12 @@ execute as @a[tag=fogo] at @s run function fogo:tick
 scoreboard players add @p usos 1
 """, encoding="utf-8")
 dp = next(x for x in w.findChildren(__import__("igorsbox.ui_datapacks", fromlist=["x"]).DatapackPage))
-w.show_page(2); dp.open_pack(str(pack)); dp.open_file(Path(f)); shot(w, "editor")
+w.show_page(2); dp.open_pack(str(pack)); dp.open_file(Path(f))
+import time
+end = time.time() + 60
+while not dp.engine.exact and time.time() < end:
+    app.processEvents(); time.sleep(0.02)
+shot(w, "editor")
 s = servers.create("Servidor da galera", "paper", "1.21", "", 25565, 2048)
 w.show_page(3); w.sv.refresh(s.id); w.sv.tabs.setCurrentIndex(1); shot(w, "servidor")
 os._exit(0)

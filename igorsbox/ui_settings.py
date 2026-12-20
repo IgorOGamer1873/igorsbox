@@ -207,12 +207,15 @@ class SettingsDialog(EscDialog):
         self.e_sug.setChecked(bool(s["editor_suggest"]))
         self.e_lint = QCheckBox(_tr('Check commands for problems while typing'))
         self.e_lint.setChecked(bool(s["editor_lint"]))
+        self.e_hover = QCheckBox(_tr('Explain commands, components and functions under the mouse'))
+        self.e_hover.setChecked(bool(s["editor_hover"]))
         self.e_auto = QCheckBox(_tr('Auto-save files after editing'))
         self.e_auto.setChecked(bool(s["editor_autosave"]))
         f.addRow(_tr('Font size'), self.e_font)
         f.addRow(_tr('Tab width'), self.e_tab)
         f.addRow("", self.e_sug)
         f.addRow("", self.e_lint)
+        f.addRow("", self.e_hover)
         f.addRow("", self.e_auto)
         add_page(_tr('Datapack Editor'), w)
 
@@ -290,7 +293,7 @@ class SettingsDialog(EscDialog):
             "check_updates": self.check_upd.isChecked(), "update_url": self.upd_url.text().strip(),
             "editor_font_size": self.e_font.value(), "editor_tab_size": self.e_tab.value(),
             "editor_suggest": self.e_sug.isChecked(), "editor_lint": self.e_lint.isChecked(),
-            "editor_autosave": self.e_auto.isChecked(),
+            "editor_autosave": self.e_auto.isChecked(), "editor_hover": self.e_hover.isChecked(),
             "server_ram": self.sv_ram.value(), "server_port": self.sv_port.value(),
             "server_auto_restart": self.sv_restart.isChecked(), "server_backup_keep": self.sv_keep.value(),
             "server_backup_on_stop": self.sv_stop.isChecked(),

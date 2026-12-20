@@ -18,8 +18,8 @@ curl -fL https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igo
 ```powershell
 cd $env:TEMP
 irm https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox-windows.zip -OutFile igorsbox.zip
-Expand-Archive igorsbox.zip igorsbox-novo -Force
-.\igorsbox-novo\igorsbox\install.bat
+Expand-Archive igorsbox.zip igorsbox-new -Force
+.\igorsbox-new\igorsbox\install.bat
 ```
 **Windows by hand:** download `igorsbox-windows.zip` from the releases page, extract it and double-click `install.bat` (details in `windows/README.txt`). Not tested on a real Windows PC yet.
 Run without installing: `python3 -m igorsbox`
@@ -38,6 +38,10 @@ file tree > New file here to create files inside it (or type `utils/my_function`
 The command checker and suggestions use the official command tree of the datapack's Minecraft version, downloaded from the
 Spyglass API / misode's mcmeta (with a saved copy for offline use); registries (blocks, items, entities...) come from the same place,
 and JSON files (advancements, recipes, loot tables, tags) get suggestions too.
+Rest the mouse on a word (or Ctrl+I) to read what it does, with an example. F2 renames a function, file or id everywhere it is used.
+*Test → Live test* (Shift+F6) keeps a test world open and shows the errors of the real Minecraft each time you save. *Create* has forms for
+recipes, loot tables, advancements, items, bosses, enchantments, villager trades, dialogs, structures and biomes.
+*Tools → Convert to another version* takes an old datapack to a newer Minecraft, in a copy.
 
 ## Server Manager
 Create Vanilla, Paper, Fabric, Forge or NeoForge servers, start/stop them with a live console, edit common settings and host
@@ -46,7 +50,7 @@ them on this computer. Datapacks from the Datapack Editor can be installed strai
 tab gives the server a public address (see 3.0.0).
 
 ## Not done yet
-Go-to-definition/hover docs in the editor, UPnP, AppImage/.exe.
+World tools (item finder, map, editor), achievements, UPnP, AppImage/.exe.
 
 ## Updates
 Newest first. Click to open.
@@ -55,7 +59,20 @@ Newest first. Click to open.
 <summary><b>3.X.X</b></summary>
 
 <details>
-<summary><b>3.1.0 - Servidor e Amigos</b></summary>
+<summary><b>3.2.0 - More for Datapacks!</b></summary>
+
+- **Explanations under the mouse:** rest the mouse on a command, selector, component, enchantment, effect, gamerule or JSON key (or press Ctrl+I) to read what it does, with an example that works in the version of the datapack. On a function of yours it shows its first comment and who calls it. It can be turned off in Settings.
+- **Real rename (F2):** functions, loot tables, tags, folders and the whole namespace change name together with every place that uses them. It shows the list first; what it is not sure about comes unticked, and the state before goes to the History.
+- **Live test (Shift+F6):** a test world stays open while you work. Each save goes there and reloads by itself, and the errors of Minecraft show up on the right line of the editor. Enter the world with one button, or run the open function from there. It only listens on this computer and needs your agreement to the Minecraft EULA.
+- **Five new creators:** enchantments (1.21+), villager trades (a merchant of yours from 1.20.5, or every villager of a profession from 26.1), dialogs with buttons that also work for players who are not operators (1.21.6+), structures from your own `.nbt` files, and biomes, with an optional world made only of them.
+- **Version converter** (Tools → Convert to another version): rewrites the commands, recipes, loot tables, advancements, conditions and item data of an old datapack for a newer Minecraft, in a copy. The original does not change. In the end it lists what changed and what still needs your hand. World generation, enchantments and dialogs are only copied.
+- The bar of the editor fits in the window again: new/open are in the *Datapack* button, and the two tests in *Test* (*Test once* is still F6).
+- Fixed: the datapack test complained about text displays that were right. Two open copies of Igor's Box could spoil each other's saved game data.
+
+</details>
+
+<details>
+<summary><b>3.1.0 - Server and Friends</b></summary>
 
 - **Invite friends** (button in the server): a code or a `.mrpack` file with the right Minecraft, the mods players need and the address, filled in with the playit one. The friend imports it and *Play* goes straight into the server.
 - **Instances by code:** Launcher → *Share by code…* makes a short text with the version and the mods, resource packs and shaders that are on Modrinth; *Import → From a code…* shows what is inside before downloading. Worlds and settings never go in.
@@ -68,7 +85,7 @@ Newest first. Click to open.
 </details>
 
 <details>
-<summary><b>3.0.0 - Oficialmente Igor's Box</b></summary>
+<summary><b>3.0.0 - Officially Igor's Box</b></summary>
 
 - **New interface:** a Home that shows the first steps and then what you were playing, a side menu in groups, one family of icons, screens that explain what to do when they are empty, and short forms with the rest under *More options*.
 - **Search everything with `Ctrl+K`:** pages, instances, worlds, servers, calculators and settings.

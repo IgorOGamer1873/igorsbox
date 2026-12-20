@@ -4,13 +4,13 @@ import re
 import shutil
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSize, QStringListModel, QTimer, QUrl, Signal
+from PySide6.QtCore import QEvent, QPoint, Qt, QRect, QSize, QStringListModel, QTimer, QUrl, Signal
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QKeySequence, QPainter, QShortcut, QSyntaxHighlighter,
                            QTextCharFormat, QTextCursor, QTextDocument)
 from PySide6.QtWidgets import (QApplication, QCheckBox, QCompleter, QComboBox, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
-                               QTabWidget, QTextBrowser, QTextEdit, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QTabWidget, QTextBrowser, QTextEdit, QToolBar, QToolButton, QToolTip, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import _tr
 from . import cmdtree, completions, datapacks as dp, dphistory, icons, json_hints, paths, servers, sources, texttools as T
@@ -72,7 +72,20 @@ LEVEL_COLORS = {"error": "#ff6b6b", "warn": "#f6c177", "info": "#7ec8e3"}
 RANK = {"info": 1, "warn": 2, "error": 3}
 
 
-EDITOR = {"font": 10, "tab": 2, "suggest": True, "lint": True, "autosave": False}  # set from Settings by the main window
+EDITOR = {"font": 10, "tab": 2, "suggest": True, "lint": True, "autosave": False, "hover": True}  # set from Settings by the main window
+
+
+def doc_html(doc):
+    """The explanation of dpdocs as a small card."""
+    e = html.escape
+    out = f"<b style='font-size:large'>{e(doc.title)}</b> <span style='color:#8b95a5'>· {e(doc.what)}</span>"
+    if doc.text:
+        out += f"<p style='margin:6px 0 0 0'>{e(doc.text)}</p>"
+    if doc.example:
+        out += f"<p style='margin:8px 0 0 0'><span style='color:#8b95a5'>{e(_tr('Example:'))}</span><br><code style='color:#a5d6a7'>{e(doc.example)}</code></p>"
+    if doc.opens:
+        out += f"<p style='margin:8px 0 0 0; color:#8b95a5'>{e(_tr('F12 opens it. F2 renames it everywhere.'))}</p>"
+    return out
 
 
 class CodeEdit(QPlainTextEdit):
@@ -170,6 +183,66 @@ class CodeEdit(QPlainTextEdit):
             top = bottom
             bottom = top + round(self.blockBoundingRect(block).height())
             n += 1
+
+    # --- explanations
+    def viewportEvent(self, e):
+        if e.type() == QEvent.ToolTip:
+            self.hover(e.pos(), e.globalPos())
+            return True
+        return super().viewportEvent(e)
+
+    def spot(self, pos):
+        """(line, column) of the character under the mouse, or None over an empty area."""
+        c = self.cursorForPosition(pos)
+        block, col = c.block(), c.positionInBlock()
+        r = self.cursorRect(c)
+        if pos.x() < r.left() and col > 0:  # cursorForPosition rounds to the nearest edge
+            col -= 1
+        if not r.top() - 2 <= pos.y() <= r.bottom() + 2 or col >= len(block.text()):
+            return None
+        return block.blockNumber(), col
+
+    def explain(self, line, col):
+        """HTML for a position: what is wrong there first, then what it is. "" when there is nothing to say."""
+        parts = [f"<p style='margin:0 0 6px 0; color:{LEVEL_COLORS[lv]}'>{html.escape(msg)}</p>"
+                 for ln, a, b, lv, msg in self.diags if ln == line and a <= col < max(b, a + 1)]
+        self.doc_at = None
+        if EDITOR["hover"] and self.engine:
+            from . import dpdocs
+            try:
+                self.doc_at = dpdocs.at(self.engine, self.kind, self.json_kind, self.toPlainText(), line, col)
+            except (OSError, ValueError, IndexError):
+                pass  # the file is in the middle of an edit: an explanation is never worth an error window
+            if self.doc_at:
+                parts.append(doc_html(self.doc_at))
+        return "".join(parts)
+
+    def hover(self, pos, at):
+        s = self.spot(pos)
+        text = self.explain(*s) if s else ""
+        if not text:
+            return QToolTip.hideText()
+        QToolTip.showText(at + QPoint(4, 12), f"<div style='max-width:460px'>{text}</div>", self.viewport(), self.word_rect(*s))
+
+    def word_rect(self, line, col):
+        """The tooltip stays while the mouse is inside this area."""
+        d, block = self.doc_at, self.document().findBlockByNumber(line)
+        a, b = (d.a, d.b) if d and d.a <= col <= d.b else (col, col + 1)
+        ca, cb = QTextCursor(block), QTextCursor(block)
+        ca.setPosition(block.position() + max(0, a))
+        cb.setPosition(block.position() + min(len(block.text()), b))
+        ra, rb = self.cursorRect(ca), self.cursorRect(cb)
+        return QRect(ra.topLeft(), rb.bottomRight())
+
+    def explain_here(self):
+        """The same by the keyboard, for the word at the text cursor."""
+        c = self.textCursor()
+        line, col = c.blockNumber(), c.positionInBlock()
+        text = self.explain(line, col) or (self.explain(line, col - 1) if col else "")
+        if text:
+            r = self.cursorRect()
+            QToolTip.showText(self.viewport().mapToGlobal(r.bottomLeft()) + QPoint(0, 6), f"<div style='max-width:460px'>{text}</div>", self.viewport())
+        return bool(text)
 
     # --- suggestions
     def current_line(self):
@@ -612,19 +685,22 @@ SHORTCUTS = [
         ("Ctrl+N", _tr("New file (inside the selected folder)")), ("Ctrl+Shift+N", _tr("New function (.mcfunction) in the selected folder")),
         ("Ctrl+Alt+N", _tr("New folder")), ("Ctrl+O", _tr("Open a datapack folder")), ("Ctrl+Shift+O", _tr("Open a datapack from a world")),
         ("Ctrl+S", _tr("Save")), ("Ctrl+Shift+S", _tr("Save all")), ("Ctrl+W", _tr("Close tab")),
-        ("Ctrl+PgDown / Ctrl+PgUp", _tr("Next / previous tab")), ("F2", _tr("Rename the selected file or folder")),
+        ("Ctrl+PgDown / Ctrl+PgUp", _tr("Next / previous tab")), ("F2", _tr("Rename the file, folder or id under the cursor, and everything that uses it")),
         ("Delete", _tr("Delete the selected file or folder (file tree)"))]),
     (_tr("Datapack tools"), [
         ("Ctrl+Shift+L", _tr("Add load & tick, using the datapack's namespace")), ("F5", _tr("Validate the whole datapack")),
         ("F6", _tr("Test in a temporary Minecraft server")),
+        ("Shift+F6", _tr("Live test: every save goes to a test world, and the errors show up in the editor")),
         ("Ctrl+Alt+C", _tr("Colours: HEX for texts, number for leather armour")),
         ("Ctrl+Shift+F", _tr("Format JSON")), ("Ctrl+Shift+I", _tr("Install into a world")), ("Ctrl+Shift+E", _tr("Export as .zip")),
         ("Ctrl+Alt+H", _tr("History: saved versions, compare and go back")), ("Ctrl+Alt+M", _tr("Map: who calls whom")),
         ("Ctrl+Shift+D", _tr("New datapack")), ("Ctrl+Shift+R", _tr("Show the datapack's folder")),
-        ("Alt+1 … Alt+5", _tr("Create: recipe, loot table, advancement, item, boss")),
+        ("Ctrl+Alt+V", _tr("Convert the datapack to a newer Minecraft")),
+        ("Alt+1 … Alt+0", _tr("Create: recipe, loot table, advancement, item, boss, enchantment, trades, dialog, structure, biome")),
         ("F1", _tr("Show this help"))]),
     (_tr("Move around"), [
         ("Ctrl+P", _tr("Open a file by typing part of its name")), ("F12", _tr("Open the function, loot table or recipe under the cursor")),
+        (_tr("Mouse on a word / Ctrl+I"), _tr("Explain the command, component, function or JSON key")),
         ("F8 / Shift+F8", _tr("Next / previous problem in the file")), ("Ctrl+Shift+T", _tr("Reopen the last closed tab")),
         ("Ctrl++ / Ctrl+- / Ctrl+0", _tr("Bigger / smaller / default text"))]),
     (_tr("Editor"), [
@@ -789,16 +865,37 @@ class DatapackPage(QWidget):
                 a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
             return a
 
+        def menu_button(text, icon, tip):
+            """A button of the bar that opens a menu: several actions in the space of one."""
+            b = QToolButton()
+            b.setText(text)
+            icons.put(b, icon)
+            b.setIconSize(QSize(22, 22))
+            b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            b.setPopupMode(QToolButton.InstantPopup)
+            b.setToolTip(tip)
+            m = QMenu(self)
+            b.setMenu(m)
+            self.tb.addWidget(b)
+            return m
+
+        in_menu = menu_button(_tr('Datapack'), "braces", _tr('New datapack, or open one'))
         act(_tr('New Datapack'), "plus", self.new_pack, "Ctrl+Shift+D")
         act(_tr('Open Folder'), "folder-open", self.open_dialog)
         act(_tr('Open from World'), "globe", self.open_from_world, tip=_tr('Open a datapack folder from one of your worlds') + " (Ctrl+Shift+O)")
+        in_menu = None
         self.tb.addSeparator()
         act(_tr('Save'), "save", self.save, "Ctrl+S")
         act(_tr('New File'), "file-plus", lambda: self.new_file(), "Ctrl+N")
         act(_tr('New Folder'), "folder-plus", lambda: self.new_folder(), tip=_tr('New Folder') + " (Ctrl+Alt+N)")
         act(_tr('Validate'), "circle-check", self.validate, "F5")
-        act(_tr('Test'), "play", self.open_test, "F6", _tr('Run this datapack in a temporary Minecraft server and see the errors (F6)'))
+        in_menu = menu_button(_tr('Test'), "play", _tr('See what the real Minecraft says about this datapack'))
+        act(_tr('Test once'), "play", self.open_test, "F6", _tr('Run this datapack in a temporary Minecraft server and see the errors (F6)'))
+        self.act_live = act(_tr('Live test'), "activity", lambda: self.live_bar.toggle(), "Shift+F6", _tr('Every save goes to a test world and the errors show up here (Shift+F6)'))
+        in_menu = None
         from .ui_dpcreators import CREATORS
+        from .ui_dpmore import MORE
+        from .ui_look import HEADS
         make, menu = QToolButton(), QMenu(self)
         make.setText(_tr('Create'))
         icons.put(make, "wand-sparkles")
@@ -806,10 +903,10 @@ class DatapackPage(QWidget):
         make.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         make.setPopupMode(QToolButton.InstantPopup)
         make.setToolTip(_tr('Recipes, loot, advancements, items and bosses with forms, without writing JSON'))
-        for n, cls in enumerate(CREATORS, 1):
-            a = menu.addAction(cls.TITLE + "…")
+        for n, cls in enumerate(CREATORS + MORE, 1):
+            a = icons.put(menu.addAction(cls.TITLE + "…"), HEADS[cls.__name__][0])
             a.triggered.connect(lambda _=False, cls=cls: self.open_creator(cls))
-            a.setShortcut(QKeySequence(f"Alt+{n}"))
+            a.setShortcut(QKeySequence(f"Alt+{n % 10}"))
             a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
             self.addAction(a)
         make.setMenu(menu)
@@ -834,6 +931,8 @@ class DatapackPage(QWidget):
             _tr("Add load.json and tick.json using this datapack's namespace"))
         act(_tr('History'), "history", self.open_history, "Ctrl+Alt+H", _tr('Saved versions of this datapack: compare and go back (Ctrl+Alt+H)'))
         act(_tr('Datapack map'), "map", self.open_map, "Ctrl+Alt+M", _tr('Who calls whom, what nobody uses and what is missing (Ctrl+Alt+M)'))
+        act(_tr('Rename the namespace'), "pencil", self.rename_namespace, None, _tr('Change the namespace and everything that uses it'))
+        act(_tr('Convert to another version'), "arrow-right-left", self.open_convert, "Ctrl+Alt+V", _tr('Take this datapack to a newer Minecraft (Ctrl+Alt+V)'))
         act(_tr('Show Folder'), "folder", self.show_folder, "Ctrl+Shift+R")
         act(_tr('Help'), "circle-question-mark", self.show_help, "F1", _tr('Keyboard shortcuts and tips (F1)'))
         in_menu = None
@@ -853,7 +952,7 @@ class DatapackPage(QWidget):
                          ("Ctrl+F", lambda: self.findbar.show_bar()), ("Ctrl+H", lambda: self.findbar.show_bar(True)),
                          ("F3", lambda: self.findbar.search(False)), ("Shift+F3", lambda: self.findbar.search(True)),
                          ("Ctrl+G", self.goto_line), ("Ctrl+P", self.quick_open), ("Ctrl+Shift+T", self.reopen_closed),
-                         ("F12", self.go_to_definition), ("F8", lambda: self.step_problem(1)), ("Shift+F8", lambda: self.step_problem(-1)),
+                         ("F12", self.go_to_definition), ("Ctrl+I", self.explain), ("F8", lambda: self.step_problem(1)), ("Shift+F8", lambda: self.step_problem(-1)),
                          ("Ctrl++", lambda: self.zoom_text(1)), ("Ctrl+=", lambda: self.zoom_text(1)), ("Ctrl+-", lambda: self.zoom_text(-1)),
                          ("Ctrl+0", lambda: self.zoom_text(0))):
             shortcut(keys, fn)
@@ -881,7 +980,7 @@ class DatapackPage(QWidget):
         self.tree.itemDoubleClicked.connect(lambda it, _c: self.open_item(it))
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.tree_menu)
-        self.shortcut("F2", self.rename, self.tree)
+        self.shortcut("F2", lambda: self.rename(), self.tree)
         self.shortcut("Delete", self.delete, self.tree)
         ll.addWidget(self.pack_label)
         ll.addWidget(self.reg_label)
@@ -894,11 +993,17 @@ class DatapackPage(QWidget):
         self.tabs.setMovable(True)
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(lambda _i: self.check_current())
+        f2 = QShortcut(QKeySequence("F2"), self.tabs)
+        f2.setContext(Qt.WidgetWithChildrenShortcut)
+        f2.activated.connect(self.rename_here)
         self.problem = QLabel("")
         self.findbar = FindBar(self)
         rl.addWidget(self.tabs, 1)
         rl.addWidget(self.findbar)
         rl.addWidget(self.problem)
+        from .ui_dplive import LiveBar
+        self.live_bar = LiveBar(self)
+        rl.addWidget(self.live_bar)
         split.addWidget(left)
         split.addWidget(right)
         split.setSizes([280, 760])
@@ -946,6 +1051,7 @@ class DatapackPage(QWidget):
         if not self.confirm_close():
             return False
         self.history_auto(0)
+        self.live_bar.stop()
         while self.tabs.count():
             self.tabs.removeTab(0)
         self.open_tabs.clear()
@@ -1063,7 +1169,7 @@ class DatapackPage(QWidget):
         p = self.item_path(it)
         if p and p != self.root:
             m.addSeparator()
-            m.addAction(_tr('Rename…')).triggered.connect(self.rename)
+            m.addAction(_tr('Rename…')).triggered.connect(lambda: self.rename())
             m.addAction(_tr('Delete')).triggered.connect(self.delete)
         from .ui_look import popup
         popup(m, self.tree.mapToGlobal(pos))
@@ -1114,15 +1220,25 @@ class DatapackPage(QWidget):
     def save(self):
         tab = self.tabs.currentWidget()
         if tab and self.write_tab(tab):
-            self.history_auto()
+            self.after_save()
             self.say(_tr('Saved {}').format(tab.path.name))
 
     def save_all(self):
         ok = all(self.write_tab(t) for t in self.tabs_list() if t.modified)
         if ok:
-            self.history_auto()
+            self.after_save()
             self.say(_tr('Saved all files'))
         return ok
+
+    def after_save(self):
+        self.history_auto()
+        self.live_bar.saved()
+
+    def function_id(self, path):
+        """The id of a .mcfunction file of this datapack, or ""."""
+        from . import dprename
+        info = dprename.describe(self.root, path) if path and self.root else None
+        return f"{info[1]}:{info[2]}" if info and info[0] == "function" and not info[3] else ""
 
     def close_tab(self, i, ask=True):
         tab = self.tabs.widget(i)
@@ -1148,7 +1264,7 @@ class DatapackPage(QWidget):
         if not isinstance(tab, EditorTab):
             return self.problem.setText("")
         if EDITOR["autosave"] and tab.modified and self.write_tab(tab):
-            self.history_auto()
+            self.after_save()
         text = tab.edit.toPlainText()
         if tab.mode == "json":
             err = dp.json_error(text)
@@ -1159,6 +1275,7 @@ class DatapackPage(QWidget):
             tab.diags = self.engine.lint(text)
         else:
             tab.diags = []
+        tab.diags = tab.diags + self.live_bar.diags(tab.path, text.split("\n"))
         tab.edit.set_diagnostics(tab.diags)
         self.refresh_status(tab)
 
@@ -1264,6 +1381,15 @@ class DatapackPage(QWidget):
                 return self.focus_editor()
         self.say(_tr('There is no closed tab to reopen.'))
 
+    @staticmethod
+    def id_at(line, col):
+        return next((m for m in re.finditer(r"#?[a-z0-9_.\-]+:[a-z0-9_./\-]+", line) if m.start() <= col <= m.end()), None)
+
+    def files_at(self, line, col):
+        """Files of the datapack for the id at a column of a line."""
+        m = self.id_at(line, col)
+        return dp.find_id(self.root, m.group(0), line[:m.start()]) if m else []
+
     def go_to_definition(self):
         """Open the function, loot table, recipe… whose id is under the cursor."""
         tab = self.tabs.currentWidget()
@@ -1271,14 +1397,19 @@ class DatapackPage(QWidget):
             return
         c = tab.edit.textCursor()
         line, col = c.block().text(), c.positionInBlock()
-        m = next((m for m in re.finditer(r"#?[a-z0-9_.\-]+:[a-z0-9_./\-]+", line) if m.start() <= col <= m.end()), None)
+        m = self.id_at(line, col)
         if not m:
             return self.say(_tr('Put the cursor on an id like my_pack:my_function.'))
-        hits = dp.find_id(self.root, m.group(0), line[:m.start()])
+        hits = self.files_at(line, col)
         if not hits:
             return self.say(_tr('“{}” does not exist in this datapack.').format(m.group(0)))
         self.open_file(hits[0])
         self.focus_editor()
+
+    def explain(self):
+        tab = self.tabs.currentWidget()
+        if isinstance(tab, EditorTab) and not tab.edit.explain_here():
+            self.say(_tr("Nothing to explain here. Put the cursor on a command, a component or a function."))
 
     def step_problem(self, delta):
         tab = self.tabs.currentWidget()
@@ -1355,6 +1486,13 @@ class DatapackPage(QWidget):
             return self.say(_tr('Open or create a datapack first.'))
         self.creator = cls(self)
         self.creator.show()
+
+    def open_convert(self):
+        if not self.root:
+            return self.say(_tr('Open or create a datapack first.'))
+        from .ui_dpconvert import ConvertDialog
+        self.converter = ConvertDialog(self)
+        self.converter.show()
 
     def open_test(self):
         if not self.root:
@@ -1449,6 +1587,7 @@ class DatapackPage(QWidget):
         if d.exec() and d.created:
             self.reload_tree()
             self.open_file(d.created[0])
+            self.live_bar.saved()
 
     def new_function(self):
         self.new_file("function")
@@ -1465,9 +1604,16 @@ class DatapackPage(QWidget):
         (self.target_dir() / name).mkdir(parents=True, exist_ok=True)
         self.reload_tree()
 
-    def rename(self):
-        p = self.selected_path()
-        if not p or p == self.root:
+    def rename(self, path=None):
+        """A function or another datapack file: renames it and whatever mentions it. Other files: only the name."""
+        from . import dprename
+        p = Path(path) if path else self.selected_path()
+        if not p or not self.root or p == self.root or not p.exists():
+            return
+        if dprename.describe(self.root, p):
+            if self.save_all():
+                from .ui_dprename import RenameDialog
+                RenameDialog(self, p).exec()
             return
         name, ok = QInputDialog.getText(self, _tr('Rename'), _tr('New name:'), QLineEdit.Normal, p.name)
         name = name.strip()
@@ -1479,6 +1625,51 @@ class DatapackPage(QWidget):
             return
         p.rename(p.parent / name)
         self.reload_tree()
+
+    def rename_here(self):
+        """F2 in the text: the id under the cursor, or else the open file."""
+        tab = self.tabs.currentWidget()
+        if isinstance(tab, EditorTab) and self.root:
+            c = tab.edit.textCursor()
+            hits = self.files_at(c.block().text(), c.positionInBlock())
+            self.rename(hits[0] if hits else tab.path)
+
+    def rename_namespace(self):
+        if not self.root:
+            return self.say(_tr('Open a datapack first.'))
+        names = [n for n in dp.namespaces(self.root) if n != "minecraft"]
+        if not names:
+            return self.say(_tr('This datapack has no namespace of its own yet.'))
+        ns = names[0]
+        if len(names) > 1:
+            ns, ok = QInputDialog.getItem(self, _tr('Rename the namespace'), _tr('Which one?'), names, 0, False)
+            if not ok:
+                return
+        self.rename(self.root / "data" / ns)
+
+    def moved(self, moves):
+        """After files changed place: the open tabs follow them. moves: [(old relative path, new relative path)]"""
+        here = self.tabs.currentWidget()
+        current, again = getattr(here, "path", None), []
+        for t in self.tabs_list():
+            for old, new in moves:
+                o = self.root / old
+                if t.path == o or o in t.path.parents:
+                    dest = self.root / new / t.path.relative_to(o) if t.path != o else self.root / new
+                    again.append(dest)
+                    current = dest if t.path == current else current
+                    self.close_tab(self.tabs.indexOf(t), ask=False)
+                    break
+        self.closed_files = [p for p in self.closed_files if p.exists()]
+        self.engine.set_root(self.root)
+        self.reload_tree()
+        self.reload_open_tabs()
+        for p in again:
+            if p.is_file():
+                self.open_file(p)
+        if current in self.open_tabs:
+            self.tabs.setCurrentWidget(self.open_tabs[current])
+        self.check_current()
 
     def delete(self):
         p = self.selected_path()
@@ -1492,6 +1683,7 @@ class DatapackPage(QWidget):
             return
         shutil.rmtree(p) if p.is_dir() else p.unlink()
         self.reload_tree()
+        self.live_bar.saved()
 
     # --- pack tools
     def validate(self):

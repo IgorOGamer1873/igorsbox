@@ -20,7 +20,7 @@ from .core import NO_WINDOW, download
 
 BASE = paths.CACHE / "dptest"
 REC = re.compile(r"^\[[^\]]*\] \[([^\]]*)/(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\](?: \[[^\]]*\])?: (.*)$")
-NOISE = re.compile(r"OFFLINE/INSECURE|The server will make no attempt|While this makes the game possible|To change this, set|Ambiguity between arguments"
+NOISE = re.compile(r"OFFLINE/INSECURE|Display entityNot a string|The server will make no attempt|While this makes the game possible|To change this, set|Ambiguity between arguments"
                    r"|Can't keep up|Failed to (?:get|retrieve) .*(?:processor|system|graphics)|hardware info|advanced terminal|sun\.misc\.Unsafe|"
                    r"restricted method|native access|server\.properties|Failed to load properties|server icon|NVIDIA|spark|No key layers|Server overloaded", re.I)
 
@@ -239,8 +239,11 @@ def run(pack, mc, java, jar, prog, functions=(), eula=False, start_timeout=300, 
 
         res.started = wait(lambda l: re.search(r"\]: Done \(", l) is not None, start_timeout)
         if res.started:
-            for c in extra:
-                send(c)
+            for c in extra:  # a pair (command, regex) is asked again until the answer matches, for up to 30 seconds
+                cmd, want = c if isinstance(c, tuple) else (c, None)
+                end = time.time() + 30
+                while not re.search(want or "", "\n".join(send(cmd))) and time.time() < end:
+                    time.sleep(0.1)
             for f in functions:
                 prog.status(_tr("Running {}…").format(f))
                 res.outputs.append((f, send(f"function {f}")))

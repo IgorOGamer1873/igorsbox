@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .i18n import _tr
-from . import instances, java, paths, servers, worldbackups
+from . import dplive, instances, java, paths, servers, worldbackups
 
 STAMP = re.compile(r"^\d{8}-\d{6}")
 
@@ -196,6 +196,10 @@ def scan(settings):
         d = paths.CACHE / name
         if d.is_dir() and any(d.iterdir()):
             out.append(Item(f"cache:{name}", "cache", label, _tr("Temporary files"), sorted(d.iterdir())))
+    tests = paths.DATA / "test-worlds"  # of the live test; never the ones that are on
+    old = [d for d in sorted(tests.iterdir()) if d.is_dir() and d not in dplive.OPEN] if tests.is_dir() else []
+    if old:
+        out.append(Item("cache:test-worlds", "cache", _tr("Worlds of the live test"), _tr("Made again when needed"), old))
     out += _logs(insts, srvs) + _backups(settings, insts, srvs)
     for i in out:
         i.size = sum(size_of(p) for p in i.paths)

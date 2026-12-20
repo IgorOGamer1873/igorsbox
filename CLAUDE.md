@@ -47,7 +47,7 @@ Check each new component supports the preset's Minecraft version before adding i
 Never delete or overwrite the source; anything replaced at the destination is renamed aside (".before-transfer"). Untested with real Paper layouts.
 
 ## Not done yet
-Go-to-definition and hover docs in the editor, 3D skin preview, embedding apps on Windows (HWND reparenting, untestable here) and on native Wayland (impossible), AppImage/.exe packaging of Igor's Box itself.
+3D skin preview, embedding apps on Windows (HWND reparenting, untestable here) and on native Wayland (impossible), AppImage/.exe packaging of Igor's Box itself.
 
 ## Horizon runtime (1.8.0)
 `horizon_runtime.py` downloads the official launcher (sha256 vs SHA256SUMS) and drives its documented CLI only. Never fetch game builds directly or bypass its signing/account/registration checks. No compat layer. Tested only with a fake launcher.
@@ -187,3 +187,17 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - `ServerRunner.read_output` only handles whole lines. Regexes on server lines must start at the beginning of the line, or the chat can fake them.
 - Tests: `tests/test_v31.py` (`NET=1` asks the real Modrinth), `tests/test_ui_v31.py` (`REAL="vanilla:26.4 paper:1.21.8 vanilla:1.8.9" IGORSBOX_TEST_EULA=1 KEEP=folder` runs real servers).
 - Run for real: those 3 servers (start, TPS, backup while on, sleep, restart task, stop) and the codes against Modrinth. NOT tested: a real Discord webhook, players really joining through an invitation, real lag, Forge/NeoForge answers to `tick query`, Windows.
+
+## 3.2.0 - More for Datapacks!
+- Logic without Qt: `dpdocs` (what is under the mouse) with the texts in `dpdocdata`, `dprename`, `dplive`, `dpmore` (enchantment, trades, dialog, structure, biome), `dpconvert`, `snbt` (SNBT <-> Python, keeps the number types). Windows: `ui_dprename`, `ui_dplive`, `ui_dpmore`, `ui_dpconvert`.
+- **Explanations:** each entry of `dpdocdata` has several examples, and the first one that passes the checker of the datapack's version is shown. Run every new example in a real server.
+- **Rename:** `plan()` only looks, `apply()` writes (and saves a History version first). An edit is `sure` only when the place tells the kind (`function x`, the key of a JSON); the rest comes unticked. Never change what is uncertain without asking.
+- **Live test:** worlds in `DATA/test-worlds`, address 127.0.0.1 only, EULA asked, whoever joins gets op. `/reload` does not read enchantments, dialogs, trades, worldgen...: `needs_restart` opens the world again. Commands end with `help igorsbox-end`, whose answer marks the end. `dplive.OPEN` has the worlds in use, so the cleaning skips them.
+- **Output of commands inside a function is not shown to the player** (locate, for example): a function that has to tell something uses tellraw.
+- **Converter:** forward only, always to a new folder, written in a hidden `.name.converting` that is renamed in the end. `Conv.x(n)` = the conversion goes over format n. What it cannot do goes to `report.notes`; never guess. A line that is not understood stays as it was. Since 26.x one bad file stops the world from opening, and a function that spawns a loot table asking for killer/tool is refused as a whole.
+- Recipes `crafting_special_*` in a namespace of the datapack crash 26.3+ ("duplicate value"): the converter leaves them out.
+- The creators of registries (enchantment, dialog, biome...) need the world to be opened again; `usage()` says so. The villager of "every villager" trades only draws them when it opens its offers.
+- `dptest.run(extra=...)`: a pair (command, regex) is asked again until the answer matches. Use it instead of a fixed pause.
+- A dialog class cannot have methods called `fit` (EscDialog) or `done` (QDialog).
+- Tests: `tests/test_v32.py`, `tests/test_ui_v32.py` (with `tests/fake_mc.py` as the server). Real servers: `tests/test_minecraft_more.py VERSIONS` (creators) and `tests/test_minecraft_convert.py OLD NEW` (an old datapack and the 3,500 official files of the old version), both with `IGORSBOX_TEST_EULA=1`.
+- Run for real: creators in 1.20.1, 1.21.1, 1.21.8 and 26.4.1; converter in 13 pairs between 1.20.1 and 26.4.1; live test in 1.20.1, 1.21.1, 1.21.8 and 26.4.1. NOT tested: a player pressing the buttons of a dialog, trading or seeing the colours of a biome, "Enter the world" with the real game, Windows.

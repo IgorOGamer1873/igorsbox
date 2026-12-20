@@ -266,7 +266,8 @@ class Creator(EscDialog):
         self.show_file()
 
     def show_file(self):
-        self.preview.setPlainText(self.files.get(self.which.currentText(), ""))
+        t = self.files.get(self.which.currentText(), "")
+        self.preview.setPlainText(_tr("(a file of the game, {} KB)").format(max(1, len(t) // 1024)) if isinstance(t, bytes) else t)
 
     def save_files(self):
         self.rebuild()
@@ -282,7 +283,8 @@ class Creator(EscDialog):
         self.page.reload_open_tabs()
         self.page.reload_tree()
         self.page.engine.set_root(self.root)
-        self.page.open_file(self.root / next(iter(self.files)))
+        self.page.open_file(self.root / next(r for r, t in self.files.items() if not isinstance(t, bytes)))
+        self.page.after_save()
         self.msg.setText(_tr("Created {} file(s).").format(len(self.files)) + " " + self.usage())
 
     def usage(self):
