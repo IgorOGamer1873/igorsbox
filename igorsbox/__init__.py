@@ -1,2 +1,2 @@
-__version__ = "3.5.0"
+__version__ = "3.5.1"
 DATA_VERSION = 5  # bump when the on-disk layout changes and add a step to migrate.py

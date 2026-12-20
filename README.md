@@ -79,6 +79,15 @@ Newest first. Click to open.
 <summary><b>3.X.X</b></summary>
 
 <details>
+<summary><b>3.5.1</b></summary>
+
+- **Ultimate, faster than before:** Java now keeps its memory low (ZGC tries to stay under about 3/8 of the memory you give it, and still goes past when the game needs). Measured in one PC (RX 570, 1080p, Minecraft 26.4.1, same world and video settings): the peak of memory went from 3.8 GB to 1.5 GB with the same FPS (about 855).
+- **FPS above the monitor** (Optimize → This computer, Linux): the game could stop at the Hz of the monitor even with VSync off. Now it goes further, without tearing the picture. It is for every instance, and it turns on by itself with the Ultimate and with *Optimize everything*.
+- Fixed: writing something like `vblank_mode=0` in the Java arguments made the game not open. Now `NAME=value` is used as an environment variable, and the console says so.
+
+</details>
+
+<details>
 <summary><b>3.5.0 - The Ultimate</b></summary>
 
 Features focused on performance, and a few more.

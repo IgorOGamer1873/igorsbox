@@ -251,3 +251,9 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - "Window in the background" (Dynamic FPS) is off by default: without focus the game drops to 1 FPS even when visible, which is bad with tiling window managers.
 - NOT tested: Windows (registry, power plan, priority), GameMode and two graphics cards (simulated only), a real .minecraft of the official launcher.
 - **Quilt:** its version list comes out of order (it offered 0.24.0 of 2024 as the newest until 3.5.0): `sources.loader_versions` sorts it. Its jar says which Fabric Loader it stands for, and `boost.loader_version` reads that for `modcheck`. The pack opens in Quilt 0.30.2 with 1.21.1. On 2026-12-20 the site of Quilt had no 0.30.2 for 26.4.1 (404).
+
+## 3.5.1
+- `tune.soft_memory` + `java_args(..., max_mem)`: with ZGC (Mojang's default since 26.x) adds `-XX:SoftMaxHeapSize` = 3/8 of -Xmx (min 1024), unless the person wrote their own. Measured (26.4.1, Ultimate pack, 4096 MB, hidden screen): 3750 -> 1430-1548 MB peak, FPS the same (~855). 2048 MB soft gave ~1.9-2.3 GB.
+- `tune` choice `unlock` ("FPS above the monitor", Linux only): `MESA_VK_WSI_PRESENT_MODE=mailbox` (26.x draws with Vulkan, through XWayland on compositors without fifo-v1, and stops at the monitor Hz), plus `vblank_mode=0` and `__GL_SYNC_TO_VBLANK=0` for OpenGL. Variables the person already set win. Turned on by creating an Ultimate (`ui_versions`) and by "Optimize everything".
+- `installer.split_env`: `NAME=value` words in the Java fields go to `Plan.env` (Java took them as the main class and did not start); `ui.start_game` adds them to the environment and writes a line in the console.
+- Tests: `tests/test_v351.py`. Tested for real: the environment variable unlocks 200 -> 700+ FPS in the user's PC; the soft limit with the real game. NOT tested: the unlock option through the real window of Igor's Box, Windows.

@@ -4094,5 +4094,8 @@
  "Java settings for servers": "Java ajustado para servidores",
  "Fewer freezes. Needs at least 2048 MB of memory for the server.": "Menos travadas. Precisa de pelo menos 2048 MB de memória para o servidor.",
  "Paper turns off things that many machines depend on: TNT and carpet duplicators, big farms, breaking bedrock. This gives them back, and the server gets a little heavier. Your settings of Paper are copied first.": "O Paper desliga coisas de que muitas máquinas dependem: duplicadores de TNT e de tapete, farms grandes, quebrar bedrock. Isto devolve elas, e o servidor fica um pouco mais pesado. As suas configurações do Paper são copiadas antes.",
- "{} {} is not available for Minecraft {} yet. Use “Change version” in the instance and choose another one.": "O {} {} ainda não está disponível para o Minecraft {}. Use “Trocar versão” na instância e escolha outro."
+ "{} {} is not available for Minecraft {} yet. Use “Change version” in the instance and choose another one.": "O {} {} ainda não está disponível para o Minecraft {}. Use “Trocar versão” na instância e escolha outro.",
+ "FPS above the monitor": "FPS acima do monitor",
+ "On Linux the game can stop at the monitor's Hz (like 60 or 144) even with VSync off. This lets it go further, without tearing the picture. The card works more.": "No Linux o jogo pode parar nos Hz do monitor (tipo 60 ou 144) mesmo com o VSync desligado. Isso deixa ele passar disso, sem rasgar a imagem. A placa trabalha mais.",
+ "[Igor's Box] Not Java arguments, used as environment variables: {}": "[Igor's Box] Não são argumentos do Java, usados como variáveis de ambiente: {}"
 }

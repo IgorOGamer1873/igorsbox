@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import requests
@@ -23,6 +23,23 @@ VAR = re.compile(r"\$\{(\w+)\}")
 class Plan:
     cmd: list
     cwd: Path
+    env: dict = field(default_factory=dict)  # NAME=value written in the Java field: they are for the system, not for Java
+    moved: list = field(default_factory=list)
+
+
+ENV_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
+
+
+def split_env(text):
+    """'-Xss2M vblank_mode=0' -> (['-Xss2M'], {'vblank_mode': '0'}). Java would take NAME=value as the program to open and not start."""
+    args, env = [], {}
+    for a in shlex.split(text or ""):
+        if ENV_WORD.fullmatch(a):
+            k, v = a.split("=", 1)
+            env[k] = v
+        else:
+            args.append(a)
+    return args, env
 
 
 def maven_path(name):
@@ -371,9 +388,11 @@ def prepare(inst, acct, settings, prog):
     game += quick_args(inst, v, settings)
     mn = inst.min_mem or settings["min_mem"]
     mx = inst.max_mem or settings["max_mem"]
-    extra = shlex.split(settings["jvm_args"]) + shlex.split(inst.jvm_args)
+    a1, e1 = split_env(settings["jvm_args"])
+    a2, e2 = split_env(inst.jvm_args)
+    extra, env = a1 + a2, {**e1, **e2}
     if settings["java_tune"]:
         from . import tune
-        extra = tune.java_args(v, javamod.java_major(java), extra) + extra
+        extra = tune.java_args(v, javamod.java_major(java), extra, mx) + extra
     cmd = [java, f"-Xms{mn}M", f"-Xmx{mx}M", *old_forge_args(inst.loader, inst.mc), *extra, *jvm, *([logarg] if logarg else []), v["mainClass"], *game]
-    return Plan(cmd, game_dir)
+    return Plan(cmd, game_dir, env, [f"{k}={v}" for k, v in env.items()])

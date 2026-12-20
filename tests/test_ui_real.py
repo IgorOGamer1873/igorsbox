@@ -168,7 +168,7 @@ def game():
     ui.CrashDialog.show = lambda self: shown.append(self)
     i = instances.list_instances()[0]
     (i.game_dir/"crash-reports").mkdir(exist_ok=True)
-    plan = SimpleNamespace(cmd=[sys.executable, "-c", "import time,sys; print('[12:00:00] [main/ERROR]: kaboom', flush=True); time.sleep(0.3); sys.exit(3)"], cwd=i.game_dir)
+    plan = SimpleNamespace(cmd=[sys.executable, "-c", "import time,sys; print('[12:00:00] [main/ERROR]: kaboom', flush=True); time.sleep(0.3); sys.exit(3)"], cwd=i.game_dir, env={}, moved=[])
     w.start_game(i, plan)
     assert w.is_running(i.id)
     t0 = _t.time()

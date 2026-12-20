@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLin
                                QVBoxLayout)
 
 from .i18n import _tr
-from . import paths, versions
+from . import paths, tune, versions
 from .core import Cancelled, Progress
 from .ui import EscDialog, ProgressDialog, err_text, run_async, ui_call
 
@@ -100,6 +100,10 @@ class VersionsDialog(EscDialog):
             inst, installed, skipped = res
             self.created = inst
             msg = _tr('Created “{}” with {} component(s).').format(inst.name, len(installed))
+            if p.id == "ultimate" and any(k == "unlock" for k, *_r in tune.choices()) and not (self.win.settings["pc_tune"] or {}).get("unlock"):
+                self.win.settings["pc_tune"] = {**(self.win.settings["pc_tune"] or {}), "unlock": True}
+                self.win.settings.save()
+                msg += "\n\n" + _tr("Turned on: {}.").format(_tr("FPS above the monitor"))
             if skipped:
                 msg += _tr('\n\nNot installed:\n') + "\n".join(f"• {s}: {r}" for s, r in skipped)
             QMessageBox.information(self, _tr("Ready-made versions"), msg)

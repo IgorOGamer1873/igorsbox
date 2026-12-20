@@ -149,7 +149,7 @@ def java():
         (T / "drm" / n / "device").mkdir(parents=True); (T / "drm" / n / "device/vendor").write_text(v); (T / "drm" / n / "device/boot_vga").write_text("1" if n == "card0" else "0")
     assert tune.cards(str(T / "drm")) == [("intel", True), ("nvidia", False)]
     one = tune.cards; tune.cards = lambda: [("intel", True), ("amd", False)]; assert tune.wrap({"gpu": True, "glthread": True}, "java", {}) == ([], {"DRI_PRIME": "1", "mesa_glthread": "true"}) and tune.wrap({"gpu": True}, "java", {"DRI_PRIME": "0"}) == ([], {}) and tune.wrap({}, "java", {}) == ([], {}); tune.cards = one
-    assert len(tune.choices()) == 4
+    assert len(tune.choices()) == 5  # 3.5.1: FPS above the monitor
 
 
 def power():

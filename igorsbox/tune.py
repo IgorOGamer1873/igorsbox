@@ -21,7 +21,13 @@ POWER = paths.DATA / "power-before.json"
 
 
 # ---------- Java ----------
-def java_args(version, major, own=()):
+def soft_memory(max_mem):
+    """Where ZGC tries to stay below. Without it ZGC fills almost all of -Xmx before cleaning; measured with 26.4.1 and the
+    Ultimate pack (4096 MB): 1536 MB kept the same FPS and took the peak from 3.8 GB to 1.4 GB. ZGC still goes past it when the game needs."""
+    return max(1024, int(max_mem) * 3 // 8 // 256 * 256)
+
+
+def java_args(version, major, own=(), max_mem=0):
     """The arguments Mojang's own launcher uses for this version, without the ones about memory. `own`: what the person wrote, which wins."""
     from .installer import rule_ok
     out = []
@@ -42,6 +48,8 @@ def java_args(version, major, own=()):
         out = list(G1)
     if any(COLLECTOR.match(a) for a in own):
         out = [a for a in out if not COLLECTOR.match(a) and not a.startswith("-XX:G1")]
+    if max_mem and "-XX:+UseZGC" in out and not any(a.startswith("-XX:SoftMaxHeapSize") for a in own):
+        out.append(f"-XX:SoftMaxHeapSize={soft_memory(max_mem)}M")
     return out
 
 
@@ -129,7 +137,11 @@ def choices():
             ("glthread", _tr("Graphics in more than one core"), _tr("The driver of AMD and Intel cards divides its work. With Sodium the difference is small."),
              _tr("It is for AMD and Intel cards.") if nvidia and len(two) < 2 else ""),
             ("power", _tr("Full power while you play"), _tr("The power profile goes to performance when the game opens, and back to yours when it closes."),
-             "" if "performance" in prof else _tr("This computer has no performance profile to turn on."))]
+             "" if "performance" in prof else _tr("This computer has no performance profile to turn on.")),
+            ("unlock", _tr("FPS above the monitor"), _tr("On Linux the game can stop at the monitor's Hz (like 60 or 144) even with VSync off. This lets it go further, "
+             "without tearing the picture. The card works more."), "")]
+
+UNLOCK = {"MESA_VK_WSI_PRESENT_MODE": "mailbox", "vblank_mode": "0", "__GL_SYNC_TO_VBLANK": "0"}  # Vulkan (26.x) on Mesa; OpenGL on Mesa and NVIDIA
 
 
 def wrap(on, java, env=None):
@@ -147,6 +159,8 @@ def wrap(on, java, env=None):
             add["DRI_PRIME"] = "1"
     if on.get("glthread") and "__GLX_VENDOR_LIBRARY_NAME" not in add:
         add["mesa_glthread"] = "true"
+    if on.get("unlock"):
+        add.update(UNLOCK)
     env = os.environ if env is None else env
     return before, {k: v for k, v in add.items() if k not in env}  # what the person chose for the whole system wins
 

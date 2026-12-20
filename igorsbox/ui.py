@@ -2037,6 +2037,9 @@ class MainWindow(QMainWindow):
             tune.windows_apply(pc, plan.cmd[0])
         except Exception as e:  # noqa: BLE001  (a game that opens slower is better than one that does not open)
             con.add("[Igor's Box] " + err_text(e))
+        if plan.moved:
+            con.add(_tr("[Igor's Box] Not Java arguments, used as environment variables: {}").format(" ".join(plan.moved)))
+        add = {**add, **plan.env}
         if add:
             env = QProcessEnvironment.systemEnvironment()
             for k, v in add.items():
