@@ -222,7 +222,7 @@ class FusionPage(QWidget):
             if mods and not fc.fusion_ok():
                 raise RuntimeError(_tr("FC needs Fusion {} or newer, and the newest one available is {}.").format(fc.FUSION_NEEDED, fusion.installed() or "?"))
             fusion.prepare(settings, prog, lines.append)
-            java = fc.install(settings, prog) if mods else None
+            java = fc.install(settings, prog, boost=inst.boost) if mods else None
             if acct.kind == "msa":
                 prog.status(_tr("Checking your account…"))
                 accmod.ensure_fresh(acct, accmod.client_id(settings))
@@ -407,6 +407,8 @@ class FusionPanel(QScrollArea):
         self.pic.setPixmap(instance_icon("fusion").pixmap(64, 64))
         self.title.setText(inst.name)
         lines = [f"Fusion {fusion.MC}" + (" · " + _tr("with mods (FC)") if inst.fc else "")]
+        if inst.fc and inst.boost:
+            lines.append(_tr("FC server optimized"))
         if inst.last_played:
             lines.append(_tr("Played {}").format(worldfiles.ago(inst.last_played)))
         if inst.play_seconds >= 60:
@@ -443,10 +445,16 @@ class FusionInstanceDialog(EscDialog):
         self.mem.setToolTip(_tr("Memory of the hidden server that runs the mods"))
         form.addRow(_tr("Name"), self.name)
         form.addRow("", self.fc_box)
+        self.boost = QCheckBox(_tr("Optimize the FC server"))
+        self.boost.setChecked(inst.boost if inst else False)
+        self.boost.setToolTip(_tr("Lithium, FerriteCore and ScalableLux in the hidden server, apart from your mods: new land appears faster. "
+                                  "While you explore, Fusion has more to draw, so the FPS can drop a little."))
         form.addRow(_tr("Server memory (FC)"), self.mem)
+        form.addRow("", self.boost)
         lay.addLayout(form)
-        self.fc_box.toggled.connect(self.mem.setEnabled)
-        self.mem.setEnabled(self.fc_box.isChecked())
+        for w in (self.mem, self.boost):
+            self.fc_box.toggled.connect(w.setEnabled)
+            w.setEnabled(self.fc_box.isChecked())
         note = QLabel(_tr("Each instance has its own worlds, settings and mods. The program of Fusion is shared, so it is downloaded only once."))
         note.setWordWrap(True)
         note.setObjectName("muted")
@@ -460,9 +468,9 @@ class FusionInstanceDialog(EscDialog):
     def save_inst(self):
         try:
             if self.inst:
-                fusioninst.edit(self.inst, name=self.name.text(), fc=self.fc_box.isChecked(), server_mem=self.mem.value())
+                fusioninst.edit(self.inst, name=self.name.text(), fc=self.fc_box.isChecked(), server_mem=self.mem.value(), boost=self.boost.isChecked())
             else:
-                self.inst = fusioninst.create(self.name.text(), fc=self.fc_box.isChecked(), server_mem=self.mem.value())
+                self.inst = fusioninst.create(self.name.text(), fc=self.fc_box.isChecked(), server_mem=self.mem.value(), boost=self.boost.isChecked())
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, self.windowTitle(), err_text(e))
             return

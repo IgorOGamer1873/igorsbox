@@ -29,6 +29,7 @@ class FInst:
     name: str
     fc: bool = False  # play with Fabric mods through FC
     server_mem: int = 3072  # MB for the FC server
+    boost: bool = False  # the performance mods in the FC server (fc.BOOST)
     created: float = 0
     last_played: float = 0
     play_seconds: int = 0
@@ -57,7 +58,7 @@ class FInst:
         return fusion.home() / "fc" / "server" / "world" if self.legacy else None
 
 
-_KEYS = {"id", "name", "fc", "server_mem", "created", "last_played", "play_seconds", "legacy"}
+_KEYS = {"id", "name", "fc", "server_mem", "boost", "created", "last_played", "play_seconds", "legacy"}
 
 
 def _read(folder):
@@ -69,7 +70,7 @@ def _read(folder):
         return None
     inst = FInst(id=folder.name, name=str(data.get("name") or "Fusion")[:64], legacy=bool(data.get("legacy")),
                  extra={k: v for k, v in data.items() if k not in _KEYS})
-    for key, kind in (("fc", bool), ("server_mem", int), ("created", float), ("last_played", float), ("play_seconds", int)):
+    for key, kind in (("fc", bool), ("boost", bool), ("server_mem", int), ("created", float), ("last_played", float), ("play_seconds", int)):
         try:
             setattr(inst, key, kind(data.get(key, getattr(inst, key))))
         except (TypeError, ValueError):
@@ -112,11 +113,11 @@ def get(iid):
     return _read(folder) if re.fullmatch(r"[a-z0-9-]{1,40}", iid or "") and folder.is_dir() else None
 
 
-def create(name, fc=False, server_mem=3072):
+def create(name, fc=False, server_mem=3072, boost=False):
     name = " ".join(str(name).split())[:64]
     if not name:
         raise ValueError(_tr("Give the instance a name."))
-    inst = FInst(id=uuid.uuid4().hex[:12], name=name, fc=bool(fc), server_mem=int(server_mem), created=time.time())
+    inst = FInst(id=uuid.uuid4().hex[:12], name=name, fc=bool(fc), server_mem=int(server_mem), boost=bool(boost), created=time.time())
     save(inst)
     for d in (inst.game_dir, inst.fc_mods, inst.fc_worlds):
         d.mkdir(parents=True, exist_ok=True)
@@ -131,6 +132,8 @@ def edit(inst, **opts):
         inst.name = name
     if "fc" in opts:
         inst.fc = bool(opts["fc"])
+    if "boost" in opts:
+        inst.boost = bool(opts["boost"])
     if "server_mem" in opts:
         inst.server_mem = min(max(int(opts["server_mem"]), 1024), 32768)
     save(inst)

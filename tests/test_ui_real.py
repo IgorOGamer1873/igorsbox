@@ -540,6 +540,47 @@ def fusion_instances_test():
 step("fusion: instances (first one, new, edit, FC folders, delete)", fusion_instances_test)
 
 
+def fc_boost_test():
+    from igorsbox import fc, fusioninst as fi
+    from igorsbox.core import Progress
+    from igorsbox.ui_fusion import FusionInstanceDialog
+    import json as js
+    asked = []
+    class R:
+        def __init__(self, slug): self.slug = slug
+        def raise_for_status(self): pass
+        def json(self):
+            if self.slug == "scalablelux": return []  # no version for this Minecraft: left out
+            return [{"name": self.slug + " 2", "files": [{"primary": True, "filename": f"{self.slug}-2.jar", "url": "u/" + self.slug, "hashes": {"sha1": "x"}, "size": 1}]}]
+    real_get, real_dl = fc.S.get, fc.download
+    fc.S.get = lambda url, **k: asked.append(url) or R(url.split("/project/")[1].split("/")[0])
+    fc.download = lambda url, dest, *a, **k: dest.write_bytes(b"jar")
+    try:
+        jars = fc.boost_jars(Progress(), have_ids={"lithium"})  # the person has Lithium: theirs is used
+        assert [j.name for j in jars] == ["ferrite-core-2.jar"], jars
+        assert len(asked) == 2 and all("lithium" not in u for u in asked), asked
+        n = len(asked); fc.boost_jars(Progress()); assert len(asked) == n + 1  # lithium was never asked; the others are fresh
+        fc.S.get = lambda *a, **k: (_ for _ in ()).throw(OSError("offline"))
+        idx = fc.boost_dir() / "boost.json"; os.utime(idx, (0, 0))  # a day later, without network: what is there is used
+        assert sorted(j.name for j in fc.boost_jars(Progress())) == ["ferrite-core-2.jar", "lithium-2.jar"]
+        assert js.loads(idx.read_text()) == {"lithium": "lithium-2.jar", "ferrite-core": "ferrite-core-2.jar", "scalablelux": None}
+    finally:
+        fc.S.get, fc.download = real_get, real_dl
+    assert not any(fc.mods_dir().glob("*-2.jar"))  # never mixed with the person's mods
+    if __import__("igorsbox.fusion", fromlist=["x"]).why_not():
+        return
+    page = w.open_fusion(); app.processEvents()
+    d = FusionInstanceDialog(page); d.show(); app.processEvents()
+    assert not d.boost.isEnabled(); d.fc_box.setChecked(True); assert d.boost.isEnabled()
+    d.boost.setChecked(True); d.name.setText("Fast"); d.save_inst()
+    assert fi.get(d.inst.id).boost
+    page.refresh(select=d.inst.id); assert _tr("FC server optimized") in page.panel.sub.text()
+    from audit import audit
+    probs = audit(d); assert not probs, probs
+    fi.delete(d.inst); page.refresh(); w.game_tabs.setCurrentIndex(0)
+step("fc: optimize the FC server (performance mods apart)", fc_boost_test)
+
+
 def github_limit_test():
     """GitHub's API answers 403 (60 questions an hour): the newest versions come from github.com's pages."""
     import requests

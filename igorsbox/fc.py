@@ -141,8 +141,59 @@ def _fabric_api(prog):
         download(f["url"], dest, f["hashes"].get("sha1"), f.get("size"), prog)
 
 
-def install(settings, prog):
-    """The Fabric server, Fabric API and the person's mods in place. -> java"""
+# "Optimize the FC server": mods that make the server lighter, never mixed with the person's mods (Modrinth project, mod id)
+# Measured (hidden screen, a player flown over new land, 3 runs each): chunks reaching Fusion 3314 -> 5181, FPS 28.9 -> 26.3.
+# C2ME (alpha) added nothing over these three, so it is not in the list.
+BOOST = (("lithium", "lithium"), ("ferrite-core", "ferritecore"), ("scalablelux", "scalablelux"))
+
+
+def boost_dir():
+    """The performance mods, shared by every instance (DATA/fusion/fc/boost, with boost.json: project -> file)."""
+    return home() / "boost"
+
+
+def boost_jars(prog, have_ids=()):
+    """The newest version of each performance mod for 26.4.1 (sha1 checked), downloaded once and checked again once a day.
+    A mod the person already put in their own mods is left out. Without network, the ones already downloaded are used."""
+    d = boost_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    index = d / "boost.json"
+    try:
+        known = json.loads(index.read_text())
+    except (OSError, ValueError):
+        known = {}
+    fresh = index.exists() and time.time() - index.stat().st_mtime < 86400
+    out = []
+    for slug, mid in BOOST:
+        if mid in have_ids:
+            continue
+        name = known.get(slug)  # None = it had no version for this Minecraft when asked
+        if not (fresh and slug in known and (name is None or (d / name).exists())):
+            try:
+                r = S.get(f"https://api.modrinth.com/v2/project/{slug}/version", params={"game_versions": json.dumps([MC]), "loaders": json.dumps(["fabric"])}, timeout=20)
+                r.raise_for_status()
+                vers = r.json()
+                if vers:
+                    f = next((x for x in vers[0]["files"] if x.get("primary")), vers[0]["files"][0])
+                    name = Path(f["filename"]).name
+                    if not (d / name).exists():
+                        prog.status(_tr("Downloading {}…").format(vers[0].get("name") or slug))
+                        download(f["url"], d / name, f["hashes"].get("sha1"), f.get("size"), prog)
+                    if known.get(slug) and known[slug] != name:
+                        (d / known[slug]).unlink(missing_ok=True)
+                    known[slug] = name
+                else:
+                    name = known[slug] = None  # no version for this Minecraft: left out until the next check
+            except Exception:  # noqa: BLE001  (no network: keep what is there)
+                pass
+        if name and (d / name).exists():
+            out.append(d / name)
+    index.write_text(json.dumps(known, indent=1))
+    return out
+
+
+def install(settings, prog, boost=False):
+    """The Fabric server, Fabric API, the person's mods and, with boost, the performance mods in place. -> java"""
     d = server_dir()
     (d / "mods").mkdir(parents=True, exist_ok=True)
     mods_dir().mkdir(parents=True, exist_ok=True)
@@ -163,8 +214,13 @@ def install(settings, prog):
             old.unlink()
     shutil.copy2(BRIDGE, d / "mods" / BRIDGE.name)
     (d / "fc-content.json").unlink(missing_ok=True)
-    for jar, _mid, _name, _note, used in mods():
+    have = set()
+    for jar, mid, _name, _note, used in mods():
         if used:
+            shutil.copy2(jar, d / "mods" / jar.name)
+            have.add(mid)
+    if boost:
+        for jar in boost_jars(prog, have):
             shutil.copy2(jar, d / "mods" / jar.name)
     return java
 
