@@ -203,9 +203,9 @@ def session(acct):
     return json.dumps({"name": acct.name, "uuid": acct.uuid, "access_token": acct.access, "user_type": "msa"})
 
 
-def command(acct):
-    """(command, text for its stdin or None)."""
-    g = game()
+def command(acct, game_dir=None):
+    """(command, text for its stdin or None). game_dir: the folder of a Fusion instance (worlds, settings, mods)."""
+    g = Path(game_dir) if game_dir else game()
     g.mkdir(parents=True, exist_ok=True)
     cmd = [str(app() / "fusion"), "--resources", str(resources()), "--game-dir", str(g), "--home", str(g)]
     s = session(acct)

@@ -49,8 +49,22 @@ def server_dir():
     return home() / "server"
 
 
+_inst = None  # the Fusion instance being played (fusioninst.FInst); None = the folders of 4.0 and 4.1
+
+
+def select(inst):
+    """FC works with this Fusion instance's mods, worlds and game folder from now on."""
+    global _inst
+    _inst = inst
+
+
+def game_dir():
+    """Fusion's game folder of the instance: where the mods' jars are staged."""
+    return _inst.game_dir if _inst is not None else fusion.game()
+
+
 def mods_dir():
-    return home() / "mods"
+    return _inst.fc_mods if _inst is not None else home() / "mods"
 
 
 def eula_ok():
@@ -206,11 +220,13 @@ _DEFAULTS = {"name": "", "gamemode": "survival", "difficulty": "normal", "cheats
 
 
 def worlds_dir():
-    return home() / "worlds"
+    return _inst.fc_worlds if _inst is not None else home() / "worlds"
 
 
 def old_world():
-    """The world FC 0.1 and 0.2 made, before there was a list."""
+    """The world FC 0.1 and 0.2 made, before there was a list. Only the first instance has it."""
+    if _inst is not None and not _inst.legacy:
+        return None
     return server_dir() / "world"
 
 
@@ -241,7 +257,7 @@ def worlds():
     (what the server used for it: survival, easy, commands off)."""
     found = []
     old = old_world()
-    if old.is_dir():
+    if old is not None and old.is_dir():
         if not (old / META).exists():
             level = old / "level.dat"
             save_settings(old, {"name": _tr("FC world"), "difficulty": "easy", "created": old.stat().st_mtime,
@@ -284,7 +300,7 @@ def edit_world(world, **opts):
 def delete_world(world):
     """Only a folder of the FC world list, after the person confirmed."""
     world = Path(world)
-    if world != old_world() and world.parent != worlds_dir():
+    if (old_world() is None or world != old_world()) and world.parent != worlds_dir():
         raise ValueError(_tr("This folder is not an FC world."))
     shutil.rmtree(world)
 
@@ -367,7 +383,7 @@ def make_content(log=print):
     out = content_dir()
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
-    store = fusion.game() / "jars"
+    store = game_dir() / "jars"
     store.mkdir(parents=True, exist_ok=True)
     by_ns = {}
     for b in data["blocks"]:

@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame,
     QHBoxLayout, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QMenu,
     QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget,
-    QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QInputDialog, QScrollArea, QSystemTrayIcon,
+    QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QInputDialog, QScrollArea, QSystemTrayIcon, QTabWidget,
 )
 import dataclasses
 
@@ -30,7 +30,7 @@ from .instances import Instance, list_instances
 
 LOGO = Path(__file__).parent / "assets" / "igorsbox.svg"
 ACCENT = "#e5383b"  # default accent; the real one comes from Settings (see apply_theme)
-LOADER_COLORS = {"fabric": "#c2a36b", "forge": "#5a78b5", "neoforge": "#e07b39", "quilt": "#9b6bd1", "legacy-fabric": "#8a7a5c"}
+LOADER_COLORS = {"fusion": "#e0533a", "fabric": "#c2a36b", "forge": "#5a78b5", "neoforge": "#e07b39", "quilt": "#9b6bd1", "legacy-fabric": "#8a7a5c"}
 
 
 def apply_theme(app, settings=None):
@@ -1190,7 +1190,14 @@ class MainWindow(QMainWindow):
         self.list.customContextMenuRequested.connect(self.context_menu)
         self.stack.addWidget(empty)
         self.stack.addWidget(both)
-        cl.addWidget(self.stack, 1)
+        # sub-tabs: the Minecraft instances and Fusion (made when its tab is first opened)
+        self.game_tabs = QTabWidget()
+        self.game_tabs.setDocumentMode(True)
+        self.game_tabs.addTab(self.stack, icons.icon("pickaxe"), "Minecraft")
+        self.game_tabs.addTab(QWidget(), icons.icon("rocket"), "Fusion")
+        self.game_tabs.currentChanged.connect(self.game_tab_changed)
+        self.fusion_page = None
+        cl.addWidget(self.game_tabs, 1)
         self.pages = QStackedWidget()
         from .ui_home import HomePage
         self.home = HomePage(self)
@@ -1802,8 +1809,25 @@ class MainWindow(QMainWindow):
         return self.fc_proc is not None and self.fc_proc.state() != QProcess.NotRunning
 
     def open_fusion(self):
-        from .ui_fusion import FusionDialog
-        FusionDialog(self).exec()
+        self.show_page(1)
+        self.game_tabs.setCurrentIndex(1)
+        return self.fusion_page
+
+    def game_tab_changed(self, i):
+        if i != 1:
+            return
+        if self.fusion_page is None:
+            from .ui_fusion import FusionPage
+            from .ui_look import dress_buttons
+            self.fusion_page = FusionPage(self)
+            dress_buttons(self.fusion_page)
+            self.game_tabs.blockSignals(True)
+            self.game_tabs.removeTab(1)
+            self.game_tabs.insertTab(1, self.fusion_page, icons.icon("rocket"), "Fusion")
+            self.game_tabs.setCurrentIndex(1)
+            self.game_tabs.blockSignals(False)
+        else:
+            self.fusion_page.refresh()
 
     def open_versions(self):
         from .ui_versions import VersionsDialog

@@ -286,12 +286,14 @@ def fusion_test():
     cmd, stdin = fu.command(ac.offline_account("Igor"))
     assert cmd[-2:] == ["--name", "Igor"] and stdin is None and "--resources" in cmd
     (fu.game() / "saves").mkdir(parents=True, exist_ok=True)
-    from igorsbox.ui_fusion import FusionDialog
-    d = FusionDialog(w); d.show(); app.processEvents()
-    assert d.remove_btn.isEnabled() and d.play_btn.isEnabled() and "0.1.0" in d.state.text()
+    d = w.open_fusion(); app.processEvents()
+    assert w.pages.currentIndex() == 1 and w.game_tabs.currentWidget() is d
+    assert d.remove_btn.isEnabled() and "0.1.0" in d.state.text()
+    first = d.current(); assert first and first.legacy and first.game_dir == fu.game(), first  # the Fusion of 4.0 became the first instance
+    assert d.panel.b_play.isEnabled() and d.panel.b_play.text() == _tr("Play")
     fu.remove(); d.show_state()
     assert not fu.installed() and (fu.game() / "saves").is_dir() and not d.remove_btn.isEnabled()
-    d.close()
+    w.game_tabs.setCurrentIndex(0)
     from igorsbox.ui_versions import VersionsDialog
     v = VersionsDialog(w); v.show(); v.close()
 step("fusion: install, checksum, account, remove", fusion_test)
@@ -315,9 +317,15 @@ def fc_test():
     assert pr["server-ip"] == "127.0.0.1" and pr["server-port"] == "31234" and pr["online-mode"] == "false", pr
     assert fc.is_ready("[22:01:02] [Server thread/INFO]: Done (3.2s)! For help, type \"help\"") and not fc.is_ready("<Igor> Done (fake)")
     assert fc.server_command("java")[-3:] == ["-jar", "fabric-server-launch.jar", "nogui"]
-    from igorsbox.ui_fusion import FusionDialog
-    d = FusionDialog(w); d.show(); app.processEvents()
-    assert d.fc_btn.isVisible() and not w.fc_running(); d.close()
+    from igorsbox import fusioninst as fi, fusion as fu
+    (fi.root() / fi.LEGACY / fi.FILE).unlink(missing_ok=True)  # made by the step before, when there were no FC mods yet
+    d = w.open_fusion(); app.processEvents()
+    if fu.why_not():  # Windows: Fusion does not run there, the tab says so and lists nothing
+        assert d.current() is None and d.stack.currentIndex() == 0 and not d.new_btn.isEnabled() and fu.why_not() in d.state.text()
+    else:
+        assert not w.fc_running() and d.current().legacy and d.current().fc  # it had FC mods: the first instance plays with mods
+        assert not d.panel.links["worlds"].isHidden() and d.panel.b_play.text() == _tr("Play with mods")
+    w.game_tabs.setCurrentIndex(0)
     # 0.2: what FC Bridge exports becomes a Fusion content mod
     jar = md / "gem.jar"
     with zipfile.ZipFile(jar, "w") as z:
@@ -392,8 +400,7 @@ def fc_worlds_test():
         try: fc.delete_world(bad); raise AssertionError(bad)
         except ValueError: pass
     # the windows
-    from igorsbox.ui_fusion import FusionDialog
-    fd = FusionDialog(w); played = []
+    fd = w.open_fusion(); played = []
     d = ui_fcworlds.FCWorldsDialog(fd, played.append); d.show(); app.processEvents()
     names = [d.list.item(i).text().split("\n")[0] for i in range(d.list.count())]
     assert names[0] == "Renamed" and _tr("FC world") in names and len(names) == 3, names
@@ -418,7 +425,7 @@ def fc_worlds_test():
     finally: QMessageBox.warning = warn
     assert not made.exists() and old.exists()
     assert [d2.list.item(i).text().split("\n")[0] for i in range(d2.list.count())] == [_tr("FC world"), "My creative world"] or d2.list.count() == 2
-    d2.close(); fd.close()
+    d2.close(); w.game_tabs.setCurrentIndex(0)
     # FC needs Fusion 0.2.0 or newer: an older one is updated before playing
     from igorsbox import fusion as fu
     app_dir = fu.app(); app_dir.mkdir(parents=True, exist_ok=True)
@@ -436,9 +443,11 @@ step("fc: worlds (list, create, edit, op, delete)", fc_worlds_test)
 
 def fc_mods_download_test():
     from igorsbox import fc, modrinth, ui as uimod
-    from igorsbox.ui_fusion import FusionDialog, FCModsDialog
-    fd = FusionDialog(w); fd.show(); app.processEvents()
-    assert fd.fc_get_btn.isVisible() and fd.fc_get_btn.isEnabled()
+    from igorsbox.ui_fusion import FCModsDialog
+    fd = w.open_fusion(); app.processEvents()
+    if not __import__("igorsbox.fusion", fromlist=["x"]).why_not():
+        assert fd.current().fc and not fd.panel.links["get"].isHidden() and fd.panel.links["get"].isEnabled()
+        fc.select(fd.current())
     calls, hits = [], [{"project_id": "bop", "title": "Biomes", "author": "a", "description": "d", "downloads": 5, "icon_url": "", "server_side": "required"},
                         {"project_id": "sod", "title": "Sodium", "author": "b", "description": "d", "downloads": 9, "icon_url": "", "server_side": "unsupported"}]
     real_search, real_install, real_async = modrinth.search, modrinth.install_project, uimod.run_async
@@ -463,8 +472,72 @@ def fc_mods_download_test():
         d.close()
     finally:
         modrinth.search, modrinth.install_project, U.run_async = real_search, real_install, real_async
-    fd.close()
+    w.game_tabs.setCurrentIndex(0)
 step("fc: download mods from Modrinth", fc_mods_download_test)
+
+
+def fusion_instances_test():
+    from igorsbox import fc, fusion as fu, fusioninst as fi, accounts as ac
+    from igorsbox.ui_fusion import FusionInstanceDialog
+    if fu.why_not():
+        return  # Windows: no instances (the fc step checked the empty tab)
+    legacy = fi.get(fi.LEGACY)
+    assert legacy and legacy.legacy and legacy.game_dir == fu.game() and legacy.fc_mods == fu.home() / "fc" / "mods"
+    assert legacy.old_world == fu.home() / "fc" / "server" / "world"
+    before = sorted(str(p.relative_to(fu.home())) for p in fu.home().rglob("*") if "instances" not in p.parts)
+    # a new instance has folders of its own; FC follows the instance chosen
+    page = w.open_fusion(); app.processEvents()
+    n = page.list.count()
+    d = FusionInstanceDialog(page); d.show(); app.processEvents()
+    assert d.mem.isEnabled() is False
+    from audit import audit
+    probs = audit(d); assert not probs, probs
+    d.name.setText("  "); asked = []; warn = QMessageBox.warning
+    QMessageBox.warning = staticmethod(lambda *a, **k: asked.append(a[2]))
+    try: d.save_inst()
+    finally: QMessageBox.warning = warn
+    assert asked and d.inst is None  # no name: nothing made
+    d.name.setText("Modded  world"); d.fc_box.setChecked(True); assert d.mem.isEnabled(); d.mem.setValue(4096); d.save_inst()
+    new = d.inst; assert new.name == "Modded world" and new.fc and new.server_mem == 4096 and new.game_dir == new.path / "game" and new.game_dir.is_dir()
+    page.refresh(select=new.id); assert page.list.count() == n + 1 and page.current().id == new.id
+    assert not page.panel.links["get"].isHidden() and page.panel.title.text() == "Modded world"
+    probs = audit(page); assert not probs, probs
+    fc.select(new)
+    try:
+        assert fc.mods_dir() == new.fc_mods and fc.worlds_dir() == new.fc_worlds and fc.old_world() is None and fc.game_dir() == new.game_dir
+        assert [x.name for x in fc.worlds()] == []  # the worlds of the first instance are not here
+        made = fc.create_world("Mine"); assert made.parent == new.fc_worlds
+        cmd, _ = fu.command(ac.offline_account("Igor"), new.game_dir); assert cmd[cmd.index("--game-dir") + 1] == str(new.game_dir)
+    finally:
+        fc.select(None)
+    assert fc.mods_dir() == fu.home() / "fc" / "mods"  # nothing chosen: the folders of 4.0 and 4.1
+    # edit
+    ed = FusionInstanceDialog(page, new); ed.name.setText("Plain"); ed.fc_box.setChecked(False); ed.save_inst()
+    again = fi.get(new.id); assert again.name == "Plain" and not again.fc and again.server_mem == 4096
+    page.refresh(); assert page.current().id == new.id and page.panel.links["get"].isHidden() and page.panel.b_play.text() == _tr("Play")
+    # a newer Igor's Box's keys survive; broken files are skipped
+    import json as js
+    rec = new.path / fi.FILE; data = js.loads(rec.read_text()); data["future"] = 1; rec.write_text(js.dumps(data))
+    fi.played(fi.get(new.id), 125); assert js.loads(rec.read_text())["future"] == 1 and fi.get(new.id).play_seconds == 125
+    (fi.root() / "junk").mkdir(); (fi.root() / "junk" / fi.FILE).write_text("{oops")
+    assert all(i.id != "junk" for i in fi.all_instances())
+    # delete asks first; "No" keeps it
+    page.refresh(select=new.id)
+    QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.No)
+    try: page.delete_instance()
+    finally: QMessageBox.warning = warn
+    assert new.path.is_dir()
+    QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Yes)
+    try: page.delete_instance()
+    finally: QMessageBox.warning = warn
+    assert not new.path.exists() and page.list.count() == n
+    try: fi.delete(fi.FInst(id="..", name="x")); raise AssertionError("delete outside")
+    except ValueError: pass
+    # the data of the first instance never moved
+    after = sorted(str(p.relative_to(fu.home())) for p in fu.home().rglob("*") if "instances" not in p.parts)
+    assert before == after, set(before) ^ set(after)
+    w.game_tabs.setCurrentIndex(0)
+step("fusion: instances (first one, new, edit, FC folders, delete)", fusion_instances_test)
 
 
 def github_limit_test():

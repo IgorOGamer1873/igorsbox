@@ -144,7 +144,7 @@ def every_window():
     for k in range(sv.nav.count()): sv.nav.setCurrentRow(k); assert sv.tabs.currentIndex() == k; look(w, f"server {k}")
     srv = sv.current(); sv.f_mode.setCurrentIndex(sv.f_mode.findData("creative")); sv.f_diff.setCurrentIndex(sv.f_diff.findData("hard")); sv.save_settings(); assert (srv.props()["gamemode"], srv.props()["difficulty"]) == ("creative", "hard"), "Minecraft's words, not the translated ones"
     for make in (lambda: ui_settings.SettingsDialog(w, w.settings), lambda: ui.SkinsDialog(w, w.accounts, w.settings), lambda: ui_transfer.TransferDialog(w), lambda: ui_versions.VersionsDialog(w), lambda: ui_cleanup.CleanupDialog(w), lambda: ui_extras.GalleryDialog(w),
-                 lambda: ui_games.GameDialog(w), lambda: ui_fusion.FusionDialog(w), lambda: ui.EditInstanceDialog(w, i)):
+                 lambda: ui_games.GameDialog(w), lambda: ui_fusion.FusionInstanceDialog(w), lambda: ui.EditInstanceDialog(w, i)):
         d = make(); d.show(); look(d, type(d).__name__); n = type(d).__name__; assert n in ui_look.HEADS and d._dressed, n; d.close()
     for n in ui_look.HEADS.values(): icons.pixmap(n[0], "text", 16)
     for n in ui_look.ICON_OF: assert icons.pixmap(n, "text", 16).width(), n
