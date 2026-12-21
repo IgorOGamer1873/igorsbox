@@ -347,6 +347,10 @@ def fc_test():
         "fluids": [{"id": "gem:goo", "block": "gem:goo", "light": 0, "bucket": "gem:goo_bucket", "getTickDelay": 7, "getDropOff": 1, "getSlopeFindDistance": 9}],
         "jars": {"gem": {"version": "1.0", "name": "Gem", "path": str(jar)}, "minecraft": {"version": "26.4.1", "path": "/x"}}}
     (fc.server_dir() / "fc-content.json").write_text(js.dumps(export))
+    inv = [[8 + c * 18, 84 + r * 18, 9 + r * 9 + c] for r in range(3) for c in range(9)] + [[8 + c * 18, 142, c] for c in range(9)]
+    (fc.server_dir() / "fc-menus.json").write_text(js.dumps({"format": 1, "menus": [
+        {"id": "gem:press", "slots": [[44, 20], [116, 38]], "player": inv, "results": [1], "data_slots": 2},
+        {"id": "gem:odd_menu", "slots": [[8, 8]], "player": inv[:30]}]}))
     folders = fc.make_content(lambda t: None)
     assert [f.name for f in folders] == ["gem"], folders
     g = folders[0]; man = (g / "horizon-mod.toml").read_text()
@@ -371,6 +375,10 @@ def fc_test():
     assert goo == {"world": {"tick_delay": 7, "drop_off": 1}, "sprite": "gem:block/goo_still"}, goo
     assert not (g / "data/gem/horizon/block/goo.json").exists() and not (g / "data/gem/horizon/item/goo_bucket.json").exists()
     assert lamp["state_light"] == {"properties": ["lit"], "values": {"true": 15}, "default": 0}, lamp
+    # 0.5: a mod's menu is declared with the screen the server's menu describes; one Fusion can not lay out is left out
+    press = js.loads((g / "data/gem/horizon/menu/press.json").read_text())
+    assert press == {"slots": 2, "data_slots": 2, "screen": {"width": 176, "height": 166, "slots": [[44, 20], [116, 38]], "inventory": [8, 84]}, "results": [1]}, press
+    assert not (g / "data/gem/horizon/menu/odd_menu.json").exists()
 step("fc: mods, eula, server settings, content for Fusion", fc_test)
 
 

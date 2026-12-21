@@ -25,7 +25,7 @@ from . import fusion, java as javamod, servers, sources
 from .core import S, download, get_json
 
 VERSION = "0.4.0"
-BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.3.0.jar"
+BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.4.0.jar"
 MC = fusion.MC
 API = "fabric-api"  # Modrinth project; every mod of FC needs it
 FUSION_NEEDED = "0.2.0"  # the first Fusion that takes Fabric's registry sync
@@ -491,6 +491,45 @@ def fluid_declaration(f, jar=None):
     return decl
 
 
+def menu_declaration(m):
+    """Fusion's `menu/` declaration with a `screen` for a mod menu FC Bridge made on the server: its container slots
+    where the mod's menu puts them, then the player's 36 in vanilla's grid. None when Fusion can not lay it out that way
+    (the reason is returned instead, as a text)."""
+    slots, player = m.get("slots") or [], m.get("player") or []
+    if not 1 <= len(slots) <= 256:
+        return None, f"{len(slots)} container slots"
+    if len(player) != 36:
+        return None, f"{len(player)} player slots"
+    x0, y0 = player[0][0], player[0][1]
+    for n, (x, y, inv) in enumerate(player):
+        row, col = (n // 9, n % 9) if n < 27 else (3, n - 27)
+        want = (x0 + col * 18, y0 + row * 18 + (4 if n >= 27 else 0), n + 9 if n < 27 else n - 27)
+        if (x, y, inv) != want:
+            return None, "the player's slots are not in vanilla's grid"
+    right = max([x for x, _y in slots] + [x0 + 8 * 18]) + 16 + 8
+    decl = {"slots": len(slots), "data_slots": min(int(m.get("data_slots") or 0), 256),
+            "screen": {"width": max(176, right), "height": y0 + 82, "slots": [[x, y] for x, y in slots], "inventory": [x0, y0]}}
+    results = [r for r in m.get("results") or [] if 0 <= r < len(slots)]
+    if results:
+        decl["results"] = sorted(set(results))
+    return decl, None
+
+
+def wait_menus(seconds=15):
+    """fc-menus.json, which FC Bridge writes just after the server says it is ready (its menus need a level). None if
+    it did not come."""
+    f = server_dir() / "fc-menus.json"
+    end = time.time() + seconds
+    while time.time() < end:
+        if f.exists():
+            try:
+                return json.loads(f.read_text())
+            except ValueError:
+                pass
+        time.sleep(0.1)
+    return None
+
+
 def make_content(log=print):
     """fc-content.json (written by FC Bridge when the server starts) -> one Fusion content mod per namespace,
     in content_dir(); the mods' jars are staged in Fusion's jar store. -> list of content mod folders."""
@@ -527,6 +566,14 @@ def make_content(log=print):
         if decl["world"].get("bucket", True):
             fluid_items.add(decl.get("bucket_item", f["id"] + "_bucket"))
         by_ns.setdefault(f["id"].split(":")[0], {"blocks": [], "items": []})
+    menus = {}
+    for m in (wait_menus() or {}).get("menus", []):
+        decl, why = menu_declaration(m)
+        if decl is None:
+            log(f"[FC] {m['id']}: its screen can not be shown yet ({why})")
+            continue
+        menus[m["id"]] = decl
+        by_ns.setdefault(m["id"].split(":")[0], {"blocks": [], "items": []})
     folders = []
     for ns, entries in sorted(by_ns.items()):
         d = out / ns
@@ -535,6 +582,10 @@ def make_content(log=print):
         block_items = set()
         entries = {"blocks": [b for b in entries["blocks"] if b["id"] not in fluid_blocks],
                    "items": [i for i in entries["items"] if i["id"] not in fluid_items]}
+        for mid, decl in menus.items():
+            if mid.split(":")[0] == ns:
+                (d / "data" / ns / "horizon" / "menu").mkdir(parents=True, exist_ok=True)
+                (d / "data" / ns / "horizon" / "menu" / f"{mid.split(':', 1)[1]}.json").write_text(json.dumps(decl, indent=1))
         for fid, decl in fluids.items():
             if fid.split(":")[0] == ns:
                 (d / "data" / ns / "horizon" / "fluid").mkdir(parents=True, exist_ok=True)
@@ -574,5 +625,7 @@ def make_content(log=print):
         (d / "horizon-mod.toml").write_text("\n".join(lines) + "\n")
         folders.append(d)
         nf = sum(1 for fid in fluids if fid.split(":")[0] == ns)
-        log(f"[FC] {ns}: {len(entries['blocks'])} blocks, {len(entries['items'])} items" + (f", {nf} fluids" if nf else "") + " for Fusion")
+        nm = sum(1 for mid in menus if mid.split(":")[0] == ns)
+        log(f"[FC] {ns}: {len(entries['blocks'])} blocks, {len(entries['items'])} items" + (f", {nf} fluids" if nf else "")
+            + (f", {nm} menus" if nm else "") + " for Fusion")
     return folders

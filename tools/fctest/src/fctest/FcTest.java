@@ -34,9 +34,55 @@ import net.minecraft.world.level.material.MapColor;
 
 /** FC test mod. 0.1: a command, a recipe and a wand that sparks (server only).
  * 0.2: a gem, a glowing block and a pillar with an axis, registered on purpose out of alphabetical order.
- * 0.3: a lamp that gives light 9 only when lit (per-state light), a sound and a particle of its own (/fcfx). */
+ * 0.3: a lamp that gives light 9 only when lit (per-state light), a sound and a particle of its own (/fcfx).
+ * 0.4: a menu of its own (/fcmenu): five slots in a cross, a result slot and a data slot, then the player's. */
 public class FcTest implements ModInitializer {
     static final String NS = "fctest";
+
+    static net.minecraft.world.inventory.MenuType<BoxMenu> BOX;
+    static final net.minecraft.world.SimpleContainer BOX_ITEMS = new net.minecraft.world.SimpleContainer(6);
+
+    /** A result slot: players only take from it (the name ends like vanilla's result slots). */
+    static class FcResultSlot extends net.minecraft.world.inventory.Slot {
+        FcResultSlot(net.minecraft.world.Container c, int i, int x, int y) { super(c, i, x, y, net.minecraft.world.inventory.Slot.Section.RESULT); }
+        @Override public boolean mayPlace(ItemStack stack) { return false; }
+    }
+
+    public static class BoxMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
+        public BoxMenu(int id, net.minecraft.world.entity.player.Inventory inv) { this(id, inv, new net.minecraft.world.SimpleContainer(6)); }
+        BoxMenu(int id, net.minecraft.world.entity.player.Inventory inv, net.minecraft.world.Container c) {
+            super(BOX, id);
+            int[][] cross = {{44, 20}, {26, 38}, {44, 38}, {62, 38}, {44, 56}};
+            for (int i = 0; i < 5; i++) addSlot(new net.minecraft.world.inventory.Slot(c, i, cross[i][0], cross[i][1], net.minecraft.world.inventory.Slot.Section.CONTAINER));
+            addSlot(new FcResultSlot(c, 5, 116, 38));
+            addStandardInventorySlots(inv, 8, 84);
+            var data = new net.minecraft.world.inventory.SimpleContainerData(1);
+            data.set(0, 7);
+            addDataSlots(data);
+        }
+        @Override public ItemStack quickMoveStack(net.minecraft.world.entity.player.Player p, int i) { return ItemStack.EMPTY; }
+        @Override public boolean stillValid(net.minecraft.world.entity.player.Player p) { return true; }
+    }
+
+    /** MenuType's constructor and its MenuSupplier are private (mods widen them with Fabric's access widener). */
+    @SuppressWarnings("unchecked")
+    static net.minecraft.world.inventory.MenuType<BoxMenu> boxType() {
+        try {
+            Class<?> supplierType = Class.forName("net.minecraft.world.inventory.MenuType$MenuSupplier");
+            Object supplier = java.lang.reflect.Proxy.newProxyInstance(supplierType.getClassLoader(), new Class<?>[] {supplierType},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "create" -> new BoxMenu((Integer) args[0], (net.minecraft.world.entity.player.Inventory) args[1]);
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> "FcTest.BoxMenu::new";
+                });
+            var make = net.minecraft.world.inventory.MenuType.class.getDeclaredConstructor(supplierType, net.minecraft.world.flag.FeatureFlagSet.class);
+            make.setAccessible(true);
+            return (net.minecraft.world.inventory.MenuType<BoxMenu>) make.newInstance(supplier, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
 
     static ResourceKey<Item> itemKey(String path) {
         return ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(NS, path));
@@ -67,7 +113,13 @@ public class FcTest implements ModInitializer {
         Identifier pingId = Identifier.fromNamespaceAndPath(NS, "ping");
         SoundEvent ping = Registry.register(BuiltInRegistries.SOUND_EVENT, pingId, SoundEvent.createVariableRangeEvent(pingId));
         SimpleParticleType spark = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(NS, "spark"), FabricParticleTypes.simple());
+        BOX = Registry.register(BuiltInRegistries.MENU, Identifier.fromNamespaceAndPath(NS, "fc_box"), boxType());
         CommandRegistrationCallback.EVENT.register((dispatcher, ctx, selection) -> {
+            dispatcher.register(Commands.literal("fcmenu").executes(c -> {
+                c.getSource().getPlayerOrException().openMenu(new net.minecraft.world.SimpleMenuProvider(
+                    (id, inv, pl) -> new BoxMenu(id, inv, BOX_ITEMS), Component.literal("FC Box")));
+                return 1;
+            }));
             dispatcher.register(Commands.literal("fc").executes(c -> {
                 c.getSource().sendSuccess(() -> Component.literal("§aFC funcionando! §7Servidor Fabric + cliente Fusion."), false);
                 return 1;

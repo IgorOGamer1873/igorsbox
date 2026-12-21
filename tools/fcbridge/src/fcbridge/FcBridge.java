@@ -60,6 +60,74 @@ public class FcBridge implements ModInitializer {
                 throw new RuntimeException("FC Bridge could not prepare the server for Fusion", e);
             }
         });
+        // 0.4: the mods' menus need a level (a player to open them on), so they are written once the server started,
+        // to fc-menus.json; a menu that cannot be made this way (one that needs data from the server) is left out
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            try {
+                Files.deleteIfExists(FabricLoader.getInstance().getGameDir().resolve("fc-menus.json"));
+            } catch (Exception ignored) {
+            }
+        });
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            try {
+                JsonObject root = new JsonObject();
+                root.addProperty("format", FORMAT);
+                JsonArray menus = new JsonArray(), skipped = new JsonArray();
+                var player = net.fabricmc.fabric.api.entity.FakePlayer.get(server.overworld());
+                for (var type : BuiltInRegistries.MENU) {
+                    Identifier id = BuiltInRegistries.MENU.getKey(type);
+                    if (vanilla(id)) continue;
+                    try {
+                        JsonObject o = menu(type.create(0, player.getInventory()));
+                        o.addProperty("id", id.toString());
+                        menus.add(o);
+                    } catch (Throwable t) {
+                        JsonObject o = new JsonObject();
+                        o.addProperty("id", id.toString());
+                        o.addProperty("why", String.valueOf(t));
+                        skipped.add(o);
+                    }
+                }
+                root.add("menus", menus);
+                root.add("skipped", skipped);
+                Path out = FabricLoader.getInstance().getGameDir().resolve("fc-menus.json");
+                Path tmp = out.resolveSibling("fc-menus.json.tmp");
+                Files.writeString(tmp, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root));
+                Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                LOG.info("FC Bridge: {} mod menus for Fusion, {} left out; wrote {}", menus.size(), skipped.size(), out.getFileName());
+            } catch (Throwable e) {
+                LOG.error("FC Bridge could not write the mods' menus", e);
+            }
+        });
+    }
+
+    /** A menu's slots as the screen places them: the container's first, then the player's 36 (main rows, hotbar). */
+    static JsonObject menu(net.minecraft.world.inventory.AbstractContainerMenu m) throws Exception {
+        JsonObject o = new JsonObject();
+        JsonArray slots = new JsonArray(), results = new JsonArray(), player = new JsonArray();
+        int container = 0;
+        for (var slot : m.slots) {
+            JsonArray at = new JsonArray();
+            at.add(slot.x);
+            at.add(slot.y);
+            if (slot.container instanceof net.minecraft.world.entity.player.Inventory) {
+                at.add(slot.getContainerSlot());
+                player.add(at);
+                continue;
+            }
+            if (player.size() > 0) throw new IllegalStateException("container slots after the player's");
+            slots.add(at);
+            if (slot.getSection() == net.minecraft.world.inventory.Slot.Section.RESULT) results.add(container);
+            container++;
+        }
+        Field data = net.minecraft.world.inventory.AbstractContainerMenu.class.getDeclaredField("dataSlots");
+        data.setAccessible(true);
+        o.add("slots", slots);
+        o.add("player", player);
+        o.add("results", results);
+        o.addProperty("data_slots", ((List<?>) data.get(m)).size());
+        o.addProperty("class", m.getClass().getName());
+        return o;
     }
 
     static boolean vanilla(Identifier id) {
