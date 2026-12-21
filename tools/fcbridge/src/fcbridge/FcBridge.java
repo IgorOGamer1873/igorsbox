@@ -30,6 +30,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.slf4j.Logger;
@@ -172,6 +174,22 @@ public class FcBridge implements ModInitializer {
         return best;
     }
 
+    /** A fluid's number asked with no level (null), through its class's own method; null when it needs one. */
+    static Integer ask(FlowingFluid f, String method, Class<?> arg) {
+        for (Class<?> c = f.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                var m = c.getDeclaredMethod(method, arg);
+                m.setAccessible(true);
+                return (Integer) m.invoke(f, new Object[] {null});
+            } catch (NoSuchMethodException e) {
+                continue;
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     static JsonObject export() {
         JsonObject root = new JsonObject();
         root.addProperty("format", FORMAT);
@@ -254,8 +272,35 @@ public class FcBridge implements ModInitializer {
                 jars.add(mod.getMetadata().getId(), j);
             }
         }
+        // a mod's fluids (source form only): their block and bucket, and how they flow when the mod's code says it
+        // without a level (most return a constant); what throws is left out and Fusion's defaults (water's) stand
+        JsonArray fluids = new JsonArray();
+        for (Fluid f : BuiltInRegistries.FLUID) {
+            Identifier id = BuiltInRegistries.FLUID.getKey(f);
+            if (vanilla(id) || !(f instanceof FlowingFluid ff) || ff.getSource().getType() != f) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("id", id.toString());
+            // the flowing form: the other fluid whose source is this one
+            for (Fluid g : BuiltInRegistries.FLUID) {
+                if (g != f && g instanceof FlowingFluid gf && gf.getSource().getType() == f) {
+                    o.addProperty("flowing", BuiltInRegistries.FLUID.getKey(g).toString());
+                    break;
+                }
+            }
+            BlockState legacy = f.defaultFluidState().createLegacyBlock();
+            o.addProperty("block", BuiltInRegistries.BLOCK.getKey(legacy.getBlock()).toString());
+            o.addProperty("light", legacy.getLightEmission());
+            var bucket = f.getBucket();
+            if (bucket != null) o.addProperty("bucket", bucket.identifier().toString());
+            for (String m : new String[] {"getTickDelay", "getDropOff", "getSlopeFindDistance"}) {
+                Integer v = ask(ff, m, net.minecraft.world.level.LevelReader.class);
+                if (v != null) o.addProperty(m, v);
+            }
+            fluids.add(o);
+        }
         root.add("blocks", blocks);
         root.add("items", items);
+        root.add("fluids", fluids);
         root.add("jars", jars);
         return root;
     }

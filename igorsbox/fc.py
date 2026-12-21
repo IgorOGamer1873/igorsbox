@@ -25,7 +25,7 @@ from . import fusion, java as javamod, servers, sources
 from .core import S, download, get_json
 
 VERSION = "0.4.0"
-BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.2.1.jar"
+BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.3.0.jar"
 MC = fusion.MC
 API = "fabric-api"  # Modrinth project; every mod of FC needs it
 FUSION_NEEDED = "0.2.0"  # the first Fusion that takes Fabric's registry sync
@@ -447,6 +447,50 @@ def block_declaration(b):
     return decl
 
 
+def _fluid_sprite(jar, fluid_id):
+    """The block texture a mod's fluid most likely draws (its client code names it, not its files): <path>_still,
+    then <path>, in the mod's assets. None = Fusion draws water's."""
+    ns, path = fluid_id.split(":", 1)
+    try:
+        with zipfile.ZipFile(jar) as z:
+            names = set(z.namelist())
+    except (OSError, zipfile.BadZipFile):
+        return None
+    for folder in ("block", "fluid", "block/fluid"):
+        for name in (f"{path}_still", path):
+            if f"assets/{ns}/textures/{folder}/{name}.png" in names:
+                return f"{ns}:{folder}/{name}"
+    return None
+
+
+def fluid_declaration(f, jar=None):
+    """Fusion's `fluid/` declaration (a fluid in the world, its block and bucket) for a mod fluid FC Bridge exported,
+    or None when Fusion's names for them would not be the mod's (then the block stays a declared block)."""
+    if f.get("block") != f["id"]:
+        return None
+    world = {}
+    flowing = f.get("flowing")
+    ns, path = f["id"].split(":", 1)
+    if flowing and flowing != f["id"] and flowing != f"{ns}:flowing_{path}":
+        world["flowing"] = flowing
+    for key, java, low, high in (("tick_delay", "getTickDelay", 1, 1000), ("drop_off", "getDropOff", 1, 7),
+                                 ("slope_find_distance", "getSlopeFindDistance", 1, 4)):
+        if isinstance(f.get(java), int) and low <= f[java] <= high:
+            world[key] = f[java]
+    decl = {"world": world}
+    bucket = f.get("bucket")
+    if not bucket or bucket == "minecraft:air":
+        world["bucket"] = False
+    elif bucket != f["id"] + "_bucket":
+        decl["bucket_item"] = bucket
+    if f.get("light"):
+        decl["light_level"] = int(f["light"])
+    sprite = _fluid_sprite(jar, f["id"]) if jar else None
+    if sprite:
+        decl["sprite"] = sprite
+    return decl
+
+
 def make_content(log=print):
     """fc-content.json (written by FC Bridge when the server starts) -> one Fusion content mod per namespace,
     in content_dir(); the mods' jars are staged in Fusion's jar store. -> list of content mod folders."""
@@ -467,12 +511,34 @@ def make_content(log=print):
     for i in data["items"]:
         by_ns.setdefault(i["id"].split(":")[0], {"blocks": [], "items": []})["items"].append(i)
     jars = {mid: Path(j["path"]) for mid, j in data["jars"].items() if mid not in ("minecraft", "fabricloader", "java", "fcbridge")}
+
+    def jar_of(ns):  # the jar with this namespace's assets: the Fabric mod with that id, else the first that has assets/<ns>
+        return jars.get(ns) or next((p for p in jars.values() if p.is_file() and ns in _asset_namespaces(p)), None)
+    # a mod's fluid becomes a Fusion fluid, which brings its own block and bucket: those are not declared again
+    fluids, fluid_blocks, fluid_items = {}, set(), set()
+    for f in data.get("fluids", []):
+        jar = jar_of(f["id"].split(":")[0])
+        decl = fluid_declaration(f, jar if jar and jar.is_file() else None)
+        if decl is None:
+            log(f"[FC] {f['id']}: its block has another name, so it stays a block that looks like water")
+            continue
+        fluids[f["id"]] = decl
+        fluid_blocks.add(f["block"])
+        if decl["world"].get("bucket", True):
+            fluid_items.add(decl.get("bucket_item", f["id"] + "_bucket"))
+        by_ns.setdefault(f["id"].split(":")[0], {"blocks": [], "items": []})
     folders = []
     for ns, entries in sorted(by_ns.items()):
         d = out / ns
         (d / "data" / ns / "horizon" / "block").mkdir(parents=True)
         (d / "data" / ns / "horizon" / "item").mkdir(parents=True)
         block_items = set()
+        entries = {"blocks": [b for b in entries["blocks"] if b["id"] not in fluid_blocks],
+                   "items": [i for i in entries["items"] if i["id"] not in fluid_items]}
+        for fid, decl in fluids.items():
+            if fid.split(":")[0] == ns:
+                (d / "data" / ns / "horizon" / "fluid").mkdir(parents=True, exist_ok=True)
+                (d / "data" / ns / "horizon" / "fluid" / f"{fid.split(':', 1)[1]}.json").write_text(json.dumps(decl, indent=1))
         for b in entries["blocks"]:
             decl = block_declaration(b)
             path = b["id"].split(":", 1)[1]
@@ -492,8 +558,7 @@ def make_content(log=print):
             if b["id"] in block_items:
                 f = d / "data" / ns / "horizon" / "block" / f"{b['id'].split(':', 1)[1]}.json"
                 decl = json.loads(f.read_text()); decl["item"] = True; f.write_text(json.dumps(decl, indent=1))
-        # the jar with this namespace's assets: the Fabric mod with that id, else the first that has assets/<ns>
-        jar = jars.get(ns) or next((p for p in jars.values() if p.is_file() and ns in _asset_namespaces(p)), None)
+        jar = jar_of(ns)
         lines = [f'id = "{ns}"', f'name = "{ns} (FC)"', 'version = "0.0.0"', 'api = "0.2"', 'side = "both"', 'capabilities = ["registries"]']
         if jar and jar.is_file():
             sha = _sha512(jar)
@@ -508,5 +573,6 @@ def make_content(log=print):
             log(f"[FC] {ns}: no jar with its textures was found; its blocks will have no model")
         (d / "horizon-mod.toml").write_text("\n".join(lines) + "\n")
         folders.append(d)
-        log(f"[FC] {ns}: {len(entries['blocks'])} blocks, {len(entries['items'])} items for Fusion")
+        nf = sum(1 for fid in fluids if fid.split(":")[0] == ns)
+        log(f"[FC] {ns}: {len(entries['blocks'])} blocks, {len(entries['items'])} items" + (f", {nf} fluids" if nf else "") + " for Fusion")
     return folders

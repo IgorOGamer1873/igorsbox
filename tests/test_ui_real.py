@@ -329,7 +329,7 @@ def fc_test():
     # 0.2: what FC Bridge exports becomes a Fusion content mod
     jar = md / "gem.jar"
     with zipfile.ZipFile(jar, "w") as z:
-        z.writestr("fabric.mod.json", js.dumps({"id": "gem"})); z.writestr("assets/gem/lang/en_us.json", "{}"); z.writestr("assets/minecraft/atlases/blocks.json", "{}")
+        z.writestr("fabric.mod.json", js.dumps({"id": "gem"})); z.writestr("assets/gem/lang/en_us.json", "{}"); z.writestr("assets/minecraft/atlases/blocks.json", "{}"); z.writestr("assets/gem/textures/block/goo_still.png", b"png")
     boxes = [[[0, 0, 0, 1, 1, 1]]]
     export = {"format": 1, "blocks": [
         {"id": "gem:lamp", "properties": [["lit", "true", "false"]], "default_state": {"lit": "false"}, "template": "minecraft:redstone_lamp", "hardness": 0.3,
@@ -342,7 +342,9 @@ def fc_test():
          "light": 0, "requires_tool": False, "friction": 0.6, "map_color": 12, "occludes": False, "states": [{}], "outline": [[]], "collision": [[]], "state_light": [0],
          "same_outline_as_template": True, "same_collision_as_template": True}],
         "items": [{"id": "gem:lamp", "max_stack_size": 64, "rarity": "common", "block": "gem:lamp"}, {"id": "gem:ruby", "max_stack_size": 16, "rarity": "rare"},
-                  {"id": "gem:odd_seed", "max_stack_size": 64, "block": "gem:odd"}, {"id": "gem:goo", "max_stack_size": 64, "block": "gem:goo"}],
+                  {"id": "gem:odd_seed", "max_stack_size": 64, "block": "gem:odd"}, {"id": "gem:goo", "max_stack_size": 64, "block": "gem:goo"},
+                  {"id": "gem:goo_bucket", "max_stack_size": 1}],
+        "fluids": [{"id": "gem:goo", "block": "gem:goo", "light": 0, "bucket": "gem:goo_bucket", "getTickDelay": 7, "getDropOff": 1, "getSlopeFindDistance": 9}],
         "jars": {"gem": {"version": "1.0", "name": "Gem", "path": str(jar)}, "minecraft": {"version": "26.4.1", "path": "/x"}}}
     (fc.server_dir() / "fc-content.json").write_text(js.dumps(export))
     folders = fc.make_content(lambda t: None)
@@ -361,8 +363,14 @@ def fc_test():
     assert ruby == {"template": "minecraft:stick", "max_stack_size": 16, "rarity": "rare"} and seed["block"] == "gem:odd", (ruby, seed)
     assert not (g / "data/gem/horizon/item/lamp.json").exists()
     # water has no item, so the mod's goo item is its own (no block) and the goo block has none
-    goo_item = js.loads((g / "data/gem/horizon/item/goo.json").read_text()); goo = js.loads((g / "data/gem/horizon/block/goo.json").read_text())
-    assert goo_item == {"template": "minecraft:stick", "max_stack_size": 64} and goo["item"] is False, (goo_item, goo)
+    goo_item = js.loads((g / "data/gem/horizon/item/goo.json").read_text())
+    assert goo_item == {"template": "minecraft:stick", "max_stack_size": 64}, goo_item
+    # 0.5: the mod's fluid is a Fusion fluid in the world, which brings its block and bucket (not declared again);
+    # a value out of Fusion's range (slope 9) is left to Fusion's default, the texture is the mod's <path>_still
+    goo = js.loads((g / "data/gem/horizon/fluid/goo.json").read_text())
+    assert goo == {"world": {"tick_delay": 7, "drop_off": 1}, "sprite": "gem:block/goo_still"}, goo
+    assert not (g / "data/gem/horizon/block/goo.json").exists() and not (g / "data/gem/horizon/item/goo_bucket.json").exists()
+    assert lamp["state_light"] == {"properties": ["lit"], "values": {"true": 15}, "default": 0}, lamp
 step("fc: mods, eula, server settings, content for Fusion", fc_test)
 
 
