@@ -432,6 +432,39 @@ def fc_worlds_test():
             (app_dir / n).unlink(missing_ok=True)
             if n in had: (app_dir / n).write_bytes(had[n])
 step("fc: worlds (list, create, edit, op, delete)", fc_worlds_test)
+
+
+def fc_mods_download_test():
+    from igorsbox import fc, modrinth, ui as uimod
+    from igorsbox.ui_fusion import FusionDialog, FCModsDialog
+    fd = FusionDialog(w); fd.show(); app.processEvents()
+    assert fd.fc_get_btn.isVisible() and fd.fc_get_btn.isEnabled()
+    calls, hits = [], [{"project_id": "bop", "title": "Biomes", "author": "a", "description": "d", "downloads": 5, "icon_url": "", "server_side": "required"},
+                        {"project_id": "sod", "title": "Sodium", "author": "b", "description": "d", "downloads": 9, "icon_url": "", "server_side": "unsupported"}]
+    real_search, real_install, real_async = modrinth.search, modrinth.install_project, uimod.run_async
+    import igorsbox.ui as U
+    modrinth.search = lambda *a, **k: calls.append(("search", a)) or hits
+    modrinth.install_project = lambda *a, **k: calls.append(("install", a)) or ["bop.jar"]
+    U.run_async = lambda fn, ok, fail, *a, **k: ok(fn(*a, **k))
+    try:
+        d = FCModsDialog(fd); d.show(); app.processEvents()
+        assert d.site.count() == 1 and d.site.currentData() == "modrinth" and not d.site.isVisible(), d.site.count()
+        assert d.type.count() == 1 and d.type.currentData() == "mod"
+        assert calls and calls[0] == ("search", ("", fc.MC, "fabric", "mod")), calls  # opens with the most downloaded
+        d.q.setText("biomes"); d.do_search(); app.processEvents()
+        assert calls[-1] == ("search", ("biomes", fc.MC, "fabric", "mod")), calls[-1]
+        d.list.setCurrentRow(1); app.processEvents(); assert "⚠" in d.detail.text()
+        d.list.setCurrentRow(0); app.processEvents(); assert "⚠" not in d.detail.text()
+        d.do_install(); app.processEvents()
+        kind, args = calls[-1]
+        assert kind == "install" and args[0] == "bop" and args[1] == fc.MC and args[2] == "fabric" and args[4] == fc.mods_dir() and args[5] == {"P7dR8mSH"} and args[-1] == ".", args
+        from audit import audit
+        probs = audit(d) + audit(fd); assert not probs, probs
+        d.close()
+    finally:
+        modrinth.search, modrinth.install_project, U.run_async = real_search, real_install, real_async
+    fd.close()
+step("fc: download mods from Modrinth", fc_mods_download_test)
 def games_test():
     import shutil, stat
     from igorsbox import games as gm

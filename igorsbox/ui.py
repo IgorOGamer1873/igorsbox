@@ -900,6 +900,7 @@ class ModsDialog(EscDialog):
     def __init__(self, parent, inst, ptype=None, folder=None):
         super().__init__(parent)
         self.inst, self.hits, self.folder, self.turn = inst, [], folder, 0
+        self.skip = ()  # Modrinth projects never installed as a dependency here
         self.main = getattr(parent, "win", parent)
         self.setWindowTitle(_tr('Download content — {}').format(inst.name))
         self.resize(860, 580)
@@ -1092,7 +1093,7 @@ class ModsDialog(EscDialog):
             run_async(curseforge.install, ok, fail, self.cf_key(), h["project_id"], self.inst.mc, self.inst.loader, ptype, self.inst.game_dir, self.folder)
         else:
             run_async(modrinth.install_project, ok, fail, h["project_id"], self.inst.mc, self.inst.loader, ptype,
-                      self.inst.game_dir, None, None, True, self.folder)
+                      self.inst.game_dir, set(self.skip), None, True, self.folder)
 
     def by_hand(self, manual):
         names = "\n".join("• " + t for t, _url in manual)

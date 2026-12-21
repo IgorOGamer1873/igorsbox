@@ -6,8 +6,9 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVB
 from .i18n import _tr
 from . import accounts as accmod, dplive, fc, fusion, servers, tune
 from .core import Cancelled
-from .ui import ConsoleWindow, EscDialog, err_text, hide_console, run_async
+from .ui import ConsoleWindow, EscDialog, ModsDialog, err_text, hide_console, run_async
 from .ui_extras import run_job
+from .ui_look import more
 
 
 class FusionDialog(EscDialog):
@@ -42,11 +43,14 @@ class FusionDialog(EscDialog):
         self.fc_mods_btn = QPushButton(_tr("FC mods folder"))
         self.fc_mods_btn.setToolTip(_tr("Put Fabric mods for Minecraft {} here").format(fusion.MC))
         self.fc_mods_btn.clicked.connect(self.open_fc_mods)
+        self.fc_get_btn = QPushButton(_tr("Download mods"))
+        self.fc_get_btn.setToolTip(_tr("Fabric mods for Minecraft {} from Modrinth, into the FC mods folder").format(fusion.MC))
+        self.fc_get_btn.clicked.connect(lambda: FCModsDialog(self).exec())
         row = QHBoxLayout()
-        for b in (self.play_btn, self.fc_btn, self.update_btn, self.folder_btn, self.fc_mods_btn):
+        for b in (self.play_btn, self.fc_btn, self.fc_get_btn, self.update_btn):
             row.addWidget(b)
         row.addStretch(1)
-        row.addWidget(self.remove_btn)
+        row.addWidget(more(self.folder_btn, self.fc_mods_btn, None, self.remove_btn, parent=self))
         lay.addWidget(self.state)
         lay.addWidget(note)
         lay.addLayout(row)
@@ -245,3 +249,27 @@ class FusionDialog(EscDialog):
             con.show()
         self.win.statusBar().showMessage(_tr('Launched {}').format("Fusion"), 5000)
 
+
+
+class FCModsDialog(ModsDialog):
+    """The download window of the instances, for FC: Fabric mods of 26.4.1 from Modrinth into the FC mods folder.
+    Fabric API is left out of the dependencies: Igor's Box puts its own in the server."""
+    FABRIC_API = "P7dR8mSH"
+
+    def __init__(self, parent):
+        from types import SimpleNamespace
+        fc.mods_dir().mkdir(parents=True, exist_ok=True)
+        place = SimpleNamespace(name="FC", mc=fusion.MC, loader="fabric", game_dir=fc.mods_dir())
+        super().__init__(parent, place, "mod", ".")
+        self.skip = (self.FABRIC_API,)
+        self.setWindowTitle(_tr("Download mods for FC"))
+        for combo, keep in ((self.site, "modrinth"), (self.type, "mod")):
+            for i in reversed(range(combo.count())):
+                if combo.itemData(i) != keep:
+                    combo.removeItem(i)
+            combo.hide()
+
+    def show_hit(self, row):
+        super().show_hit(row)
+        if 0 <= row < len(self.hits) and self.hits[row].get("server_side") == "unsupported":
+            self.detail.setText(self.detail.text() + "<p>⚠ " + _tr("This mod only runs in the game (the client), and FC does not run client mods: it would be left out.") + "</p>")
