@@ -222,15 +222,17 @@ class FusionPage(QWidget):
         settings, lines = self.win.settings, []
         fc.select(inst)
 
+        jmods = inst.java_mods != "off" and any(ok for *_x, ok in javabridge.mods(inst))
+
         def work(prog):
-            if not fusion.installed() or (mods and not fc.fusion_ok()):
-                fusion.install(prog)  # FC needs a newer Fusion: the update comes first
+            if not fusion.installed() or (mods and not fc.fusion_ok()) or (jmods and not javabridge.fusion_ok()):
+                fusion.install(prog)  # FC or the Java mods need a newer Fusion: the update comes first
             if mods and not fc.fusion_ok():
                 raise RuntimeError(_tr("FC needs Fusion {} or newer, and the newest one available is {}.").format(fc.FUSION_NEEDED, fusion.installed() or "?"))
             fusion.prepare(settings, prog, lines.append)
             java = fc.install(settings, prog, boost=inst.boost) if mods else None
             java_env = {}
-            if inst.java_mods != "off" and any(ok for *_x, ok in javabridge.mods(inst)):
+            if jmods:
                 jvm = java or javamod.ensure_java(settings["java_path"], 25, prog, auto=bool(settings["auto_java"]))
                 java_env = javabridge.env(inst, jvm, prog)
             if acct.kind == "msa":

@@ -43,6 +43,7 @@ nav a{color:var(--ink);text-decoration:none;padding:10px 0}nav a:hover{text-deco
 .row:nth-child(even) img{order:-1}
 .row img{width:100%;height:auto;display:block;border-radius:8px;box-shadow:14px 14px 0 var(--deep)}
 .two{background:var(--deep)}
+.fus{background:var(--red)}.fus a{color:inherit}.fus .cols{margin-top:28px}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px)}
 .cols p:last-child{margin:0}
 pre{background:#2b1418;padding:18px;border-radius:8px;overflow-x:auto;font:15px/1.7 ui-monospace,"DejaVu Sans Mono",monospace;margin:0 0 14px}
@@ -57,7 +58,7 @@ footer{padding:36px max(5vw,18px);font-size:15px}
 </head>
 <body>
 <header class="top">
-<nav aria-label="Principal"><b>Igor's Box</b><a href="#ferramentas">Ferramentas</a><a href="#instalar">Linux</a><a href="#windows">Windows</a><a href="https://github.com/IgorOGamer1873/igorsbox">GitHub</a></nav>
+<nav aria-label="Principal"><b>Igor's Box</b><a href="#ferramentas">Ferramentas</a><a href="#fusion">Fusion</a><a href="#instalar">Linux</a><a href="#windows">Windows</a><a href="https://github.com/IgorOGamer1873/igorsbox">GitHub</a></nav>
 <div class="hero">
 <div>
 <h1>Teu Minecraft inteiro numa caixa só</h1>
@@ -90,8 +91,18 @@ footer{padding:36px max(5vw,18px);font-size:15px}
 <div class="row"><div><h2>Servidor no teu PC</h2><p>Vanilla, Paper, Fabric, Forge ou NeoForge, com console ao vivo, jogadores, plugins e backups. Na aba playit, o servidor ganha um endereço que funciona na internet, sem mexer no roteador.</p><p>Convide os amigos com um código: eles colam no Launcher, e a versão, os mods e o endereço ficam prontos. Agende reinícios e backups, e veja se o servidor está com lag.</p></div><img src="img/servidor.webp?7" width="1100" height="640" loading="lazy" alt="Aba playit de um servidor Paper, com o endereço para os amigos"></div>
 <div class="row"><div><h2>Ache o diamante que você perdeu</h2><p>Digite o nome de um item e veja em qual baú, shulker ou jogador ele está, no mundo inteiro. O mapa mostra o mundo de cima, sem abrir o jogo.</p><p>Mude regras, hora, clima e inventário, ou apague chunks para nascerem de novo. Antes de cada mudança é feita uma cópia, e dá para desfazer.</p><p>Veja também o que falta em cada conquista, o ranking do servidor e uma imagem com o resumo do mundo para mandar aos amigos.</p></div><img src="img/mundos.webp?7" width="1100" height="640" loading="lazy" alt="Mapa de um mundo de Minecraft visto de cima, com o spawn marcado"></div>
 </div></section>
+<section class="band fus" id="fusion"><div class="in">
+<h2>Fusion e FC</h2>
+<p>O Fusion é o Minecraft Java 26.4.1 reescrito em Rust: abre rápido e trava menos. É um projeto à parte (<a href="https://github.com/IgorOGamer1873/fusion">IgorOGamer1873/fusion</a>, GPL 3.0, baseado no Horizon), e o Igor's Box é o launcher dele: um clique baixa, prepara os arquivos a partir do teu próprio Minecraft e abre o jogo com a tua conta. Por enquanto só no Linux.</p>
+<div class="cols">
+<div><h3>Instâncias do Fusion</h3><p>Na aba Fusion do Launcher, cada instância tem os seus mundos, configurações e mods. O programa do Fusion é baixado uma vez só e fica compartilhado.</p></div>
+<div><h3>FC: mods de Fabric</h3><p>O FC (Fusion Compatibility) roda os mods de Fabric num servidor escondido no teu PC, e o Fusion entra nele. Blocos e itens de mods já aparecem (testado com o Biomes O' Plenty), e cada mundo tem o seu modo de jogo, dificuldade e comandos. Mods se baixam direto do Modrinth. Uma opção ainda coloca Lithium, FerriteCore e ScalableLux no servidor: no nosso teste, terreno novo chegou 56% mais rápido.</p></div>
+<div><h3>Mods Java de cliente (experimental)</h3><p>Mods de Fabric que só rodam no cliente (HUD, tooltips) funcionam junto com o Fusion, de dois jeitos: em tempo real, com uma máquina Java do lado do jogo (uns 110 MB de memória a mais), ou traduzidos antes para WebAssembly, que o próprio Fusion roda (precisa do clang). Por enquanto pouquíssimos mods funcionam: testado com o Durability Tooltip.</p></div>
+<div><h3>O que ainda falta</h3><p>Mobs novos, baús e máquinas que desenham coisas, telas de mods, partículas, sons e líquidos de mods. Mods que mexem no desenho do mundo, como o Sodium, não rodam no Fusion. O FC ainda está em teste (versão 0.4.0) e vai chegar na 1.0.0 quando estiver pronto.</p></div>
+</div>
+</div></section>
 <section class="band two"><div class="in cols">
-<div><h2>Fusion</h2><p>O Minecraft 26.4.1 reescrito em Rust: abre rápido e trava menos. O botão Fusion, do lado de Nova instância, baixa, prepara e abre o jogo com a tua conta do Igor's Box. Com o FC, mods de Fabric rodam num servidor escondido no teu PC e o Fusion entra nele: blocos e itens de mods já aparecem (testado com o Biomes O' Plenty), cada mundo com o seu modo de jogo, dificuldade e comandos. Mobs novos, telas e máquinas de mods ainda não. Por enquanto só no Linux.</p></div>
+
 <div><h2>Jogos e apps</h2><p>Abra teus programas e jogos da Steam, e instale AppImage ou Flatpak. No X11 dá para rodar um app dentro da própria Igor's Box.</p></div>
 <div><h2>Resource packs</h2><p>Troque texturas (dá para pintar ali mesmo), sons e textos do jogo, ou dê um visual novo a um item. Depois instale na instância ou exporte em .zip.</p></div>
 <div><h2>Calculadoras</h2><p>Coordenadas do Nether, ordem mais barata na bigorna, experiência, círculos e esferas, packs e baús.</p></div>

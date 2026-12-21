@@ -24,7 +24,7 @@ from .i18n import _tr
 from . import fusion, java as javamod, servers, sources
 from .core import S, download, get_json
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.2.1.jar"
 MC = fusion.MC
 API = "fabric-api"  # Modrinth project; every mod of FC needs it

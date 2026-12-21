@@ -280,7 +280,8 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - Worlds tested for real: new world creative + flat + commands (op on join, the player's own `/time set` works), edited to survival without commands (deop, survival, the command refused), old world untouched.
 - Tested for real (hidden screen): test mod 0.2 (gem, glow block, pillar registered out of order): no kick, Fusion says the 5 ids match, blocks and pillar axes drawn right, items with textures. Needs a Fusion with `fusion_fc.rs` (not in the 0.1.0 release). NOT tested: per-state light, blocks with no vanilla template, mod sounds/entities/block entities/screens, mods from other people.
 
-## Next version (branch `noite`, not released; the user picks the number and name)
+## 4.2.0 - Rust & Coffee
+- Released with Fusion 0.3.0 (the Java bridge) and FC 0.4.0. FC's version goes up only in Y until the user tests it and calls it 1.0.0.
 - **Fusion instances** (`fusioninst.py`, no Qt): `DATA/fusion/instances/<id>/fusion-instance.json` + `game/`, `fc-mods/`, `fc-worlds/`. The program, resources and the FC server program stay shared.
   The first instance (`id "first"`, `legacy: true`) is a record only: it points at the folders of 4.0/4.1 (`fusion/game`, `fc/mods`, `fc/worlds`, `fc/server/world`), which never move. It is made the first time the list is read, if any of them exists; `fc` is on when there were FC mods or worlds.
   Unknown keys of the record are kept (`extra`). `delete` takes the old folders along for the first instance (after the person confirmed).

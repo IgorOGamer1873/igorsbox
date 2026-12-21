@@ -56,6 +56,13 @@ Fusion content mods (textures, models and animations come from the mods' own jar
 Works: mods that only the server needs, and blocks and items (tested with Biomes O' Plenty). Not yet: new mobs, chests and machines that draw things, mod screens,
 particles, mod sounds and liquids. Needs Fusion 0.2.0 or newer (updated by itself).
 
+**Fusion instances:** the launcher has a *Fusion* tab next to *Minecraft*. Each Fusion instance has its own worlds, settings and FC mods; the program of Fusion is downloaded once and shared.
+*Optimize the FC server* (an option of the instance) puts Lithium, FerriteCore and ScalableLux in the hidden server, apart from your mods: new land reached Fusion 56% faster in our test.
+
+**Java mods (client, experimental):** Fabric mods that only run in the client (HUD, tooltips) in the instance's *Java mods folder*, run together with Fusion. Two ways, chosen in the instance:
+*In real time* (a Java machine runs the real Fabric Loader and Mixin next to the game, about 110 MB of memory more) or *Translate them ahead* (the mods are translated once into WebAssembly that Fusion runs itself; needs `clang`, downloads about 80 MB of tools the first time).
+The translated mod is made in your computer and stays there. For now very few mods work: what the mods see is a small copy of Minecraft's classes that grows over time. Tested with Durability Tooltip. Needs Fusion 0.3.0.
+
 ## Datapack Editor
 New datapacks get load/tick automatically (Ctrl+Shift+L adds them to any pack, using its namespace). Right-click a folder in the
 file tree > New file here to create files inside it (or type `utils/my_function`). Press F1 for all keyboard shortcuts.
@@ -90,6 +97,16 @@ Newest first. Click to open.
 
 <details>
 <summary><b>4.X.X</b></summary>
+
+<details>
+<summary><b>4.2.0 - Rust & Coffee</b></summary>
+
+- **Fusion tab with instances:** the launcher now has the tabs *Minecraft* and *Fusion*. Create as many Fusion instances as you want, each with its own worlds, settings and FC mods, like normal instances. What you had before 4.2.0 becomes the first instance, without moving any file.
+- **Optimize the FC server:** an option of the instance that puts Lithium, FerriteCore and ScalableLux in the hidden server, never in your mods folder. Measured (a player flying over new land): chunks reaching Fusion 3314 → 5181 (more is better), FPS while flying 28.9 → 26.3 (more is better: Fusion has more to draw).
+- **Java mods (experimental):** Fabric client mods run with Fusion, *in real time* (a Java machine next to the game) or *translated ahead* (into WebAssembly, needs `clang`). Only a few mods work for now; tested with Durability Tooltip, the same in both ways. Needs Fusion 0.3.0, which Igor's Box downloads by itself.
+- **FC 0.4.0.**
+
+</details>
 
 <details>
 <summary><b>4.1.1</b></summary>
