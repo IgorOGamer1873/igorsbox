@@ -581,6 +581,30 @@ def fc_boost_test():
 step("fc: optimize the FC server (performance mods apart)", fc_boost_test)
 
 
+def java_mods_test():
+    """Java mods of a Fusion instance: the choice in the dialog, its folder link and the line of the panel."""
+    from igorsbox import fusioninst as fi, javabridge as jb
+    from igorsbox.ui_fusion import FusionInstanceDialog
+    if __import__("igorsbox.fusion", fromlist=["x"]).why_not():
+        return
+    page = w.open_fusion(); app.processEvents()
+    d = FusionInstanceDialog(page); d.show(); app.processEvents()
+    assert d.java.currentData() == "off" and [d.java.itemData(i) for i in range(d.java.count())] == list(jb.MODES)
+    d.java.setCurrentIndex(d.java.findData("live")); d.name.setText("Java"); d.save_inst()
+    inst = fi.get(d.inst.id); assert inst.java_mods == "live" and inst.java_dir.is_dir()
+    from audit import audit
+    probs = audit(d); assert not probs, probs
+    page.refresh(select=inst.id); app.processEvents()
+    assert page.panel.links["java"].isVisibleTo(page.panel) and _tr("Java mods in real time: {}").format(0) in page.panel.sub.text()
+    d2 = FusionInstanceDialog(page, inst); assert d2.java.currentData() == "live"
+    d2.java.setCurrentIndex(d2.java.findData("ahead")); d2.save_inst(); page.refresh(select=inst.id)
+    assert fi.get(inst.id).java_mods == "ahead" and _tr("Java mods translated ahead: {}").format(0) in page.panel.sub.text()
+    d2.java.setCurrentIndex(d2.java.findData("off")); d2.save_inst(); page.refresh(select=inst.id)
+    assert not page.panel.links["java"].isVisibleTo(page.panel)
+    fi.delete(inst); page.refresh(); w.game_tabs.setCurrentIndex(0)
+step("fusion: Java mods (translated ahead or in real time)", java_mods_test)
+
+
 def github_limit_test():
     """GitHub's API answers 403 (60 questions an hour): the newest versions come from github.com's pages."""
     import requests

@@ -4,11 +4,11 @@ import time
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QCheckBox, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListView, QListWidget,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListView, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 from .i18n import _tr
-from . import accounts as accmod, dplive, fc, fusion, fusioninst, icons, servers, tune, worldfiles
+from . import accounts as accmod, dplive, fc, fusion, fusioninst, icons, javabridge, java as javamod, servers, tune, worldfiles
 from .core import Cancelled
 from .ui import ConsoleWindow, EscDialog, ModsDialog, err_text, hide_console, instance_icon, run_async
 from .ui_extras import run_job
@@ -138,6 +138,12 @@ class FusionPage(QWidget):
             inst.fc_mods.mkdir(parents=True, exist_ok=True)
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(inst.fc_mods)))
 
+    def open_java_mods(self):
+        inst = self.current()
+        if inst:
+            inst.java_dir.mkdir(parents=True, exist_ok=True)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(inst.java_dir)))
+
     def get_mods(self):
         inst = self.current()
         if inst:
@@ -223,20 +229,24 @@ class FusionPage(QWidget):
                 raise RuntimeError(_tr("FC needs Fusion {} or newer, and the newest one available is {}.").format(fc.FUSION_NEEDED, fusion.installed() or "?"))
             fusion.prepare(settings, prog, lines.append)
             java = fc.install(settings, prog, boost=inst.boost) if mods else None
+            java_env = {}
+            if inst.java_mods != "off" and any(ok for *_x, ok in javabridge.mods(inst)):
+                jvm = java or javamod.ensure_java(settings["java_path"], 25, prog, auto=bool(settings["auto_java"]))
+                java_env = javabridge.env(inst, jvm, prog)
             if acct.kind == "msa":
                 prog.status(_tr("Checking your account…"))
                 accmod.ensure_fresh(acct, accmod.client_id(settings))
-            return fusion.command(acct, inst.game_dir), java
+            return fusion.command(acct, inst.game_dir), java, java_env
 
         def ok(res):
             self.win.accounts.save()
-            (cmd, stdin), java = res
+            (cmd, stdin), java, java_env = res
             fusioninst.played(inst)
             self.started = (inst, time.time())
             if java:
-                self.start_server(java, cmd, stdin, lines, world, inst)
+                self.start_server(java, cmd, stdin, lines, world, inst, java_env)
             else:
-                self.start(cmd, stdin, lines)
+                self.start(cmd, stdin, lines, env_add=java_env)
             self.show_state()
 
         def fail(e):
@@ -246,7 +256,7 @@ class FusionPage(QWidget):
 
         run_job(self, _tr("Preparing Fusion"), work, ok, fail)
 
-    def start_server(self, java, cmd, stdin, lines, world=None, inst=None):
+    def start_server(self, java, cmd, stdin, lines, world=None, inst=None, java_env=None):
         """The FC server first, with the chosen world; Fusion joins when it is ready; the server stops when Fusion closes."""
         port = fc.pick_port()
         fc.setup(port, world)
@@ -282,7 +292,7 @@ class FusionPage(QWidget):
                             extra += ["--dev-mod", str(folder)]
                     except Exception as e:  # noqa: BLE001  (without them the mods' blocks are missing; the game says so when it joins)
                         con.add("[FC] " + err_text(e) + "\n")
-                    self.start(cmd + extra + ["--server", f"127.0.0.1:{port}"], stdin, lines, on_end=stop, env_add={"FUSION_FC": "1"}, game_dir=inst.game_dir if inst else None)
+                    self.start(cmd + extra + ["--server", f"127.0.0.1:{port}"], stdin, lines, on_end=stop, env_add={"FUSION_FC": "1", **(java_env or {})}, game_dir=inst.game_dir if inst else None)
 
         def stop():
             if proc.state() != QProcess.NotRunning:
@@ -388,6 +398,7 @@ class FusionPanel(QScrollArea):
                 ("worlds", _tr("Worlds (FC)"), "globe", page.choose_world, _tr("Choose, create or change the worlds played with mods")),
                 ("get", _tr("Download mods"), "download", page.get_mods, _tr("Fabric mods for Minecraft {} from Modrinth, into the FC mods folder").format(fusion.MC)),
                 ("mods", _tr("FC mods folder"), "puzzle", page.open_fc_mods, _tr("Put Fabric mods for Minecraft {} here").format(fusion.MC)),
+                ("java", _tr("Java mods folder"), "braces", page.open_java_mods, _tr("Put Fabric client mods for Minecraft {} here (HUD, tooltips)").format(fusion.MC)),
                 ("folder", _tr("Open folder"), "folder-open", page.open_folder, _tr("Worlds, screenshots and settings of Fusion")),
                 ("edit", _tr("Edit"), "pencil", page.edit_instance, _tr("Name, mods (FC) and the memory of the FC server")),
                 ("delete", _tr("Delete"), "trash-2", page.delete_instance, "")):
@@ -409,6 +420,9 @@ class FusionPanel(QScrollArea):
         lines = [f"Fusion {fusion.MC}" + (" · " + _tr("with mods (FC)") if inst.fc else "")]
         if inst.fc and inst.boost:
             lines.append(_tr("FC server optimized"))
+        if inst.java_mods != "off":
+            n = sum(1 for *_x, ok in javabridge.mods(inst) if ok)
+            lines.append((_tr("Java mods translated ahead: {}") if inst.java_mods == "ahead" else _tr("Java mods in real time: {}")).format(n))
         if inst.last_played:
             lines.append(_tr("Played {}").format(worldfiles.ago(inst.last_played)))
         if inst.play_seconds >= 60:
@@ -416,6 +430,7 @@ class FusionPanel(QScrollArea):
         self.sub.setText("\n".join(lines))
         for key in ("worlds", "get", "mods"):
             self.links[key].setVisible(inst.fc)
+        self.links["java"].setVisible(inst.java_mods != "off")
         busy, why = self.page.busy(), fusion.why_not()
         self.b_play.setEnabled(not busy and not why)
         self.b_play.setText(_tr("Fusion is open") if busy else _tr("Play with mods") if inst.fc else _tr("Play"))
@@ -451,7 +466,24 @@ class FusionInstanceDialog(EscDialog):
                                   "While you explore, Fusion has more to draw, so the FPS can drop a little."))
         form.addRow(_tr("Server memory (FC)"), self.mem)
         form.addRow("", self.boost)
+        self.java = QComboBox()
+        for mode, text, tip in (
+                ("off", _tr("Off"), ""),
+                ("ahead", _tr("Translate them ahead"),
+                 _tr("Before the game starts the mods are translated into a module Fusion runs itself: less memory, a wait the first time. Needs clang.")),
+                ("live", _tr("In real time (Java)"),
+                 _tr("A Java machine runs the mods while you play: nothing to translate and full Java, about 110 MB more memory."))):
+            self.java.addItem(text, mode)
+            self.java.setItemData(self.java.count() - 1, tip, Qt.ToolTipRole)
+        self.java.setCurrentIndex(max(0, self.java.findData(getattr(inst, "java_mods", "off"))))
+        self.java.setToolTip(_tr("Fabric client mods (HUD, tooltips) in this instance's Java mods folder, run with Fusion. For now only a few kinds of mod work."))
+        form.addRow(_tr("Java mods (client)"), self.java)
         lay.addLayout(form)
+        if not javabridge.fusion_ok():
+            need = QLabel(_tr("Java mods need Fusion {} or newer.").format(javabridge.JAVA_NEEDED))
+            need.setWordWrap(True)
+            need.setObjectName("muted")
+            lay.addWidget(need)
         for w in (self.mem, self.boost):
             self.fc_box.toggled.connect(w.setEnabled)
             w.setEnabled(self.fc_box.isChecked())
@@ -468,9 +500,11 @@ class FusionInstanceDialog(EscDialog):
     def save_inst(self):
         try:
             if self.inst:
-                fusioninst.edit(self.inst, name=self.name.text(), fc=self.fc_box.isChecked(), server_mem=self.mem.value(), boost=self.boost.isChecked())
+                fusioninst.edit(self.inst, name=self.name.text(), fc=self.fc_box.isChecked(), server_mem=self.mem.value(), boost=self.boost.isChecked(),
+                                java_mods=self.java.currentData())
             else:
                 self.inst = fusioninst.create(self.name.text(), fc=self.fc_box.isChecked(), server_mem=self.mem.value(), boost=self.boost.isChecked())
+                fusioninst.edit(self.inst, java_mods=self.java.currentData())
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, self.windowTitle(), err_text(e))
             return

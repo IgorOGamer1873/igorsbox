@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"fabric-api","version":"0.170.0+26.4.1","name":"Fabric API (Fusion facade)","provides":["fabric"],"environment":"*"}
