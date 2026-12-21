@@ -23,7 +23,7 @@ from pathlib import Path
 
 from .i18n import _tr
 from . import fusion
-from .core import download
+from .core import Cancelled, download
 
 MODES = ("off", "ahead", "live")
 JAVA_NEEDED = "0.3.0"  # the first Fusion with the java_bridge built-in mod (not released yet)
@@ -112,14 +112,44 @@ def read_mod(jar):
     return meta.get("id"), meta.get("name") or meta.get("id") or jar.stem, meta.get("environment", "*"), None
 
 
-def mods(inst):
-    """[(jar, id, name, note, used)] of the instance's Java mods."""
+def _fc_ids(inst):
+    """The ids of the mods in the instance's FC mods folder (they run on FC's server, not on the bridge)."""
+    d = getattr(inst, "fc_mods", None)
+    if not getattr(inst, "fc", False) or d is None or not d.is_dir():
+        return set()
+    return {mid for mid, *_x in map(read_mod, d.glob("*.jar")) if mid}
+
+
+def _check_file(inst):
+    return out_dir(inst) / "check.json"
+
+
+def _failed(inst, jars):
+    """{jar name: why} of the mods the last load check (see check()) left out, if it checked these same jars."""
+    try:
+        data = json.loads(_check_file(inst).read_text())
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict) or data.get("stamp") != _stamp(jars, "check"):
+        return {}
+    return {k: v for k, v in (data.get("failed") or {}).items() if isinstance(k, str) and isinstance(v, str)}
+
+
+def mods(inst, checked=True):
+    """[(jar, id, name, note, used)] of the instance's Java mods. With `checked`, the mods the last load check left out
+    are marked too."""
     out = []
     d = mods_dir(inst)
+    fc_ids = _fc_ids(inst)
     for jar in sorted(d.glob("*.jar")) if d.is_dir() else ():
         mid, name, env, err = read_mod(jar)
-        note = err or (_tr("server only") if env == "server" else "")
+        note = err or (_tr("server only") if env == "server" else "") \
+            or (_tr("in the FC mods: it runs on FC's server") if mid and mid in fc_ids else "")
         out.append((jar, mid, name, note, not note))
+    if checked:
+        failed = _failed(inst, [j for j, *_x, ok in out if ok])
+        out = [(j, m, n, _tr("didn't load: {}").format(failed[j.name]) if ok and j.name in failed else note, ok and j.name not in failed)
+               for j, m, n, note, ok in out]
     return out
 
 
@@ -199,15 +229,119 @@ def _run_dir(folder, mod_jars):
 
 def _knot_command(java, game, libs, folder, extra=()):
     cp = os.pathsep.join([str(game), *map(str, libs)])
-    return [java, "-XX:+UseSerialGC", "-Xmx256m", *extra, f"-Dfabric.gameJarPath={game}", "-cp", cp,
+    return [java, "-XX:+UseSerialGC", "-Xmx256m", "-Djava.awt.headless=true", *extra, f"-Dfabric.gameJarPath={game}", "-cp", cp,
             "net.fabricmc.loader.impl.launch.knot.KnotClient", "--gameDir", str(folder)]
+
+
+def _ids_of(jar):
+    """Every mod id a jar brings: its own, what it provides, and the mods inside it (jar-in-jar), one level down."""
+    ids = set()
+    try:
+        with zipfile.ZipFile(jar) as z:
+            def add(meta):
+                ids.add(meta.get("id"))
+                ids.update(p if isinstance(p, str) else (p or {}).get("id") for p in meta.get("provides", []))
+            meta = json.loads(z.read("fabric.mod.json").decode("utf-8", "replace"), strict=False)
+            add(meta)
+            for inner in meta.get("jars", []):
+                f = inner.get("file") if isinstance(inner, dict) else None
+                if not f or f not in z.namelist():
+                    continue
+                try:
+                    import io
+                    with zipfile.ZipFile(io.BytesIO(z.read(f))) as zz:
+                        add(json.loads(zz.read("fabric.mod.json").decode("utf-8", "replace"), strict=False))
+                except (KeyError, ValueError, zipfile.BadZipFile):
+                    pass
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile, AttributeError):
+        pass
+    ids.discard(None)
+    return ids
+
+
+# What names the mod behind a failure in the Fabric Loader's output, most precise first
+_CULPRIT = (
+    (re.compile(r"from mod ([\w.-]+)"), "mixin"),
+    (re.compile(r"provided by '([\w.-]+)'"), "start"),
+    (re.compile(r"Mod '[^']*' \(([\w.-]+)\)"), "needs"),
+)
+_WHY = {
+    "mixin": "it changes a part of Minecraft that Fusion's facade doesn't have yet",
+    "start": "it stopped while starting (it uses a part of Minecraft that Fusion's facade doesn't have yet)",
+    "needs": "a mod it needs is missing or was left out",
+}
+
+
+def _culprit(lines, jars):
+    """(jar, why) of the mod an error names, or (None, first error line)."""
+    owners = {}
+    for j in jars:
+        for i in _ids_of(j):
+            owners.setdefault(i, j)
+    for rx, kind in _CULPRIT:
+        for line in lines:
+            for m in rx.finditer(line):
+                if m.lastindex and m.group(1) in owners:
+                    return owners[m.group(1)], _tr(_WHY[kind])
+    first = next((l.strip() for l in lines if re.search(r"\bERROR\b|Exception|Error:", l)), "")
+    return None, first[:200]
+
+
+def _knot(cmd, prog, cwd, timeout=600):
+    """(ok, every line) of a Fabric Loader run on the facade: a mod that fails makes it say ERROR or stop."""
+    p = subprocess.Popen([str(c) for c in cmd], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    lines = []
+    for line in p.stdout:
+        lines.append(line.rstrip())
+        if prog.cancel.is_set():
+            p.kill()
+    p.wait(timeout)
+    bad = p.returncode != 0 or any(re.search(r"\bERROR\b|Mixin apply .* failed|has crashed", l) for l in lines)
+    return not bad, lines
+
+
+def check(inst, java, libs, prog, folder, extra=()):
+    """Loads the instance's Java mods with the Fabric Loader on the facade (in `folder`) and leaves out, one at a time,
+    each mod that makes it fail, so one mod that needs what the facade doesn't have yet doesn't stop the others.
+    -> the jars that load. What was left out and why is kept for the panel (check.json). The last run in `folder` is
+    the one with the jars that load (ahead mode reads the mixins it exported there)."""
+    cands = [j for j, _m, _n, _note, ok in mods(inst, checked=False) if ok]
+    failed = {}
+    good = list(cands)
+    prog.status(_tr("Checking the Java mods (Fabric Loader)…"))
+    while good:
+        game = _run_dir(folder, good)
+        ok, lines = _knot(_knot_command(java, game, libs, folder, extra), prog, folder)
+        if prog.cancel.is_set():
+            raise Cancelled()
+        if ok:
+            break
+        jar, why = _culprit(lines, good)
+        if jar is None:  # an error no mod is named in: none of them can be trusted
+            for j in good:
+                failed[j.name] = _tr("the Fabric Loader stopped: {}").format(why) if why else _tr("the Fabric Loader stopped")
+            good = []
+            break
+        failed[jar.name] = why
+        good.remove(jar)
+    out_dir(inst).mkdir(parents=True, exist_ok=True)
+    _check_file(inst).write_text(json.dumps({"stamp": _stamp(cands, "check"), "failed": failed}, indent=1) + "\n")
+    return good
 
 
 def prepare_live(inst, java, prog):
     """-> the file with the Java machine's command for Fusion's real-time mode."""
-    used = [j for j, _m, _n, _note, ok in mods(inst) if ok]
     libs = loader_libs(prog)
     folder = out_dir(inst) / "live"
+    cands = [j for j, _m, _n, _note, ok in mods(inst, checked=False) if ok]
+    try:
+        fresh = json.loads(_check_file(inst).read_text()).get("stamp") == _stamp(cands, "check")
+    except (OSError, ValueError, AttributeError):
+        fresh = False
+    used = [j for j, _m, _n, _note, ok in mods(inst) if ok] if fresh else check(inst, java, libs, prog, out_dir(inst) / "check")
+    shutil.rmtree(out_dir(inst) / "check", ignore_errors=True)
+    if not used:
+        raise RuntimeError(_tr("None of the Java mods loaded: {}").format("; ".join(f"{n}: {note}" for _j, _m, n, note, _ok in mods(inst) if note)))
     game = _run_dir(folder, used)
     args = out_dir(inst) / "jvm.args"
     args.write_text("\n".join(_knot_command(java, game, libs, folder)) + "\n")
@@ -413,13 +547,14 @@ def prepare_ahead(inst, java, lang, prog):
     b = out / "build"
     shutil.rmtree(b, ignore_errors=True)
     b.mkdir(parents=True)
-    prog.status(_tr("Applying the Java mods' mixins (Fabric Loader)…"))
     folder = b / "run"
-    game = _run_dir(folder, used)
-    log = _run(_knot_command(java, game, libs, folder, ["-Dmixin.debug.export=true"]), _tr("The Fabric Loader stopped"), prog, cwd=folder, timeout=600)
-    bad = [line for line in log if re.search(r"\bERROR\b|Exception|Mixin apply .* failed", line)]
-    if bad:
-        raise RuntimeError(_tr("The Fabric Loader stopped") + ":\n" + "\n".join(bad[:10]))
+    used = check(inst, java, libs, prog, folder, ["-Dmixin.debug.export=true"])
+    if not used:
+        raise RuntimeError(_tr("None of the Java mods loaded: {}").format("; ".join(f"{n}: {note}" for _j, _m, n, note, _ok in mods(inst) if note)))
+    want = _stamp(used, lang)
+    if wasm.exists() and stamp.exists() and stamp.read_text().strip() == want:
+        shutil.rmtree(b, ignore_errors=True)
+        return wasm
     classes = b / "classes"
     classes.mkdir()
     for part in FACADE:

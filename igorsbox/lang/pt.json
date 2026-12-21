@@ -4189,7 +4189,6 @@
  "Downloading {}…": "Baixando {}…",
  "Lithium, FerriteCore and ScalableLux in the hidden server, apart from your mods: new land appears faster. While you explore, Fusion has more to draw, so the FPS can drop a little.": "Lithium, FerriteCore e ScalableLux no servidor escondido, separados dos teus mods: terreno novo aparece mais rápido. Enquanto você explora, o Fusion tem mais para desenhar, então o FPS pode cair um pouco.",
  "A Java machine runs the mods while you play: nothing to translate and full Java, about 110 MB more memory.": "Uma máquina Java roda os mods enquanto você joga: nada para traduzir e Java completo, uns 110 MB a mais de memória.",
- "Applying the Java mods' mixins (Fabric Loader)…": "Aplicando os mixins dos mods Java (Fabric Loader)…",
  "Before the game starts the mods are translated into a module Fusion runs itself: less memory, a wait the first time. Needs clang.": "Antes de o jogo abrir, os mods são traduzidos para um módulo que o próprio Fusion roda: menos memória, uma espera na primeira vez. Precisa do clang.",
  "Downloading WASI's C library for the translator…": "Baixando a biblioteca C do WASI para o tradutor…",
  "Downloading the translator (TeaVM)…": "Baixando o tradutor (TeaVM)…",
@@ -4213,5 +4212,15 @@
  "not a Fabric mod": "não é um mod do Fabric",
  "server only": "só de servidor",
  "{}: an entrypoint that is a method or a field ({}) can't be translated yet.": "{}: um ponto de entrada que é um método ou campo ({}) ainda não pode ser traduzido.",
- "{}: entrypoints in another language ({}) can't be translated yet.": "{}: pontos de entrada em outra linguagem ({}) ainda não podem ser traduzidos."
+ "{}: entrypoints in another language ({}) can't be translated yet.": "{}: pontos de entrada em outra linguagem ({}) ainda não podem ser traduzidos.",
+ "in the FC mods: it runs on FC's server": "está nos mods do FC: roda no servidor do FC",
+ "didn't load: {}": "não carregou: {}",
+ "it changes a part of Minecraft that Fusion's facade doesn't have yet": "ele mexe numa parte do Minecraft que a fachada do Fusion ainda não tem",
+ "it stopped while starting (it uses a part of Minecraft that Fusion's facade doesn't have yet)": "ele parou ao iniciar (usa uma parte do Minecraft que a fachada do Fusion ainda não tem)",
+ "a mod it needs is missing or was left out": "falta um mod que ele precisa, ou esse mod ficou de fora",
+ "the Fabric Loader stopped: {}": "o Fabric Loader parou: {}",
+ "the Fabric Loader stopped": "o Fabric Loader parou",
+ "Checking the Java mods (Fabric Loader)…": "Conferindo os mods Java (Fabric Loader)…",
+ "None of the Java mods loaded: {}": "Nenhum mod Java carregou: {}",
+ "Java mods left out: {}": "Mods Java deixados de fora: {}"
 }

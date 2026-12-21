@@ -115,6 +115,31 @@ check("mods: a client mod is used", got.get("HUD") == ("", True), got)
 check("mods: a server-only mod is left out", got.get("srv", ("", True))[1] is False, got)
 check("mods: a jar that is no Fabric mod is left out", got.get("nope", ("", True))[1] is False, got)
 
+# a mod in the instance's FC folder runs on FC's server, not on the bridge
+fusioninst.edit(inst, fc=True)
+inst = fusioninst.get(inst.id)
+inst.fc_mods.mkdir(parents=True, exist_ok=True)
+jar(inst.java_dir / "bop.jar", {"id": "biomesoplenty", "name": "BOP"})
+jar(inst.fc_mods / "bop.jar", {"id": "biomesoplenty", "name": "BOP"})
+got = {name: (note, ok) for _j, _m, name, note, ok in jb.mods(inst)}
+check("mods: a mod that is in the FC folder too is left out", got.get("BOP", ("", True))[1] is False and got["BOP"][0], got)
+check("mods: the other mods stay", got.get("HUD") == ("", True), got)
+
+# the load check: the mod an error names is the one left out
+lib = jar(TMP / "lib.jar", {"id": "glitchcore", "jars": [{"file": "META-INF/jars/inner.jar"}]},
+          {"META-INF/jars/inner.jar": (lambda b: (zipfile.ZipFile(b, "w").writestr("fabric.mod.json", json.dumps({"id": "inner_lib"})), b)[1])(__import__("io").BytesIO()).getvalue()})
+hud = TMP / "hud2.jar"
+jar(hud, {"id": "hud2"})
+log = ["[ERROR] [FabricLoader/Mixin]: Mixin apply for mod glitchcore failed glitchcore.mixins.json:client.MixinMinecraft from mod glitchcore -> x"]
+check("check: a Mixin error names its mod", jb._culprit(log, [hud, lib])[0] == lib)
+check("check: a mod inside a jar is its jar's", jb._culprit(["Could not execute entrypoint stage 'client' due to errors, provided by 'inner_lib'"], [hud, lib])[0] == lib)
+check("check: a missing dependency names the mod that needs it",
+      jb._culprit(["- Mod 'HUD 2' (hud2) 1.0 requires any version of mod somelib, which is missing!"], [hud, lib])[0] == hud)
+check("check: an error naming no mod names none", jb._culprit(["java.lang.Error: something"], [hud, lib]) == (None, "java.lang.Error: something"))
+fusioninst.edit(inst, fc=False)
+inst = fusioninst.get(inst.id)
+(inst.java_dir / "bop.jar").unlink()
+
 (inst.game_dir).mkdir(parents=True, exist_ok=True)
 (inst.game_dir / "options.txt").write_text("version:1\nlang:pt_br\n")
 check("language: the instance's game language", jb.game_lang(inst) == "pt_br")

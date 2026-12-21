@@ -422,14 +422,21 @@ class FusionPanel(QScrollArea):
         lines = [f"Fusion {fusion.MC}" + (" · " + _tr("with mods (FC)") if inst.fc else "")]
         if inst.fc and inst.boost:
             lines.append(_tr("FC server optimized"))
+        why = []
         if inst.java_mods != "off":
-            n = sum(1 for *_x, ok in javabridge.mods(inst) if ok)
+            jm = javabridge.mods(inst)
+            n = sum(1 for *_x, ok in jm if ok)
             lines.append((_tr("Java mods translated ahead: {}") if inst.java_mods == "ahead" else _tr("Java mods in real time: {}")).format(n))
+            left = [(name, note) for _j, _m, name, note, ok in jm if not ok]
+            if left:
+                lines.append(_tr("Java mods left out: {}").format(", ".join(name for name, _n in left)))
+                why = [f"{name}: {note}" for name, note in left]
         if inst.last_played:
             lines.append(_tr("Played {}").format(worldfiles.ago(inst.last_played)))
         if inst.play_seconds >= 60:
             lines.append(_tr("{}h {}m in total").format(inst.play_seconds // 3600, inst.play_seconds // 60 % 60))
         self.sub.setText("\n".join(lines))
+        self.sub.setToolTip("\n".join(why))
         for key in ("worlds", "get", "mods"):
             self.links[key].setVisible(inst.fc)
         self.links["java"].setVisible(inst.java_mods != "off")
