@@ -8,11 +8,11 @@ from . import icons
 from .i18n import T, _tr
 
 ICON_OF = {
-    "trash-2": "Delete|Remove|Delete from library|Remove selected|Uninstall|Delete file|Delete downloaded test servers|Remove what is ticked|Remove from library|Delete profile|Remove row|Clear|Clear finished|Remove Igor's Box's launcher|Remove launcher from Igor's Box|Remove the Igor's Box launcher|Remove selected build",
+    "trash-2": "Delete|Remove|Remove Fusion|Delete from library|Remove selected|Uninstall|Delete file|Delete downloaded test servers|Remove what is ticked|Remove from library|Delete profile|Remove row|Clear|Clear finished|Remove Igor's Box's launcher|Remove launcher from Igor's Box|Remove the Igor's Box launcher|Remove selected build",
     "folder-open": "Open folder|Show in folder|Open logs folder|Open settings folder|Open Igor's Box data folder|Browse|Steam folder|Open|Add files|Use existing|Choose .json|Choose|Add from file|Add .zip|Show folder",
     "refresh-cw": "Reload|Refresh|Refresh Steam|Scan again|Look again|Check for updates|Run /reload|Update|Update all|Update now|Restart",
     "copy": "Copy|Copy image|Copy command|Copy code|Copy summary|Duplicate|Copy file name|Copy address for this computer|Copy address for my network|Copy selected →",
-    "play": "Do it now|Play|Launch|Launch the test|Play this world|Start|Resume|Run the test|Run command with output|Listen|Continue the search|Run .exe|Play Horizon",
+    "play": "Do it now|Play|Launch|Launch the test|Play this world|Start|Resume|Run the test|Run command with output|Listen|Continue the search|Run .exe|Play Fusion",
     "square": "Stop|Kill game|Force stop|End process|Force end|End selected", "pause": "Pause",
     "download": "Install what is ticked|Bring|Download|Install|Install AppImage|Install .flatpak / .flatpakref|Download launcher|Download the original textures, sounds and texts|Import world|Install latest build|Save the original as|Import from username|Install from Datapack Editor",
     "upload": "Export .zip|Upload", "save": "Save|Save settings|Save profile|Save a version now|Save my current skin|Keep the mods as they are now",
@@ -24,7 +24,7 @@ ICON_OF = {
     "crown": "Make operator", "user-minus": "Remove operator|Remove from whitelist", "user-plus": "Add account|Add to whitelist", "door-open": "Kick", "ban": "Ban", "shield-check": "Unban", "monitor": "Run in Igor's Box",
     "list-checks": "All|Select all", "circle-dashed": "None|Select none", "arrow-up": "Go to top", "check": "Apply to my account|It worked|Leave it off and finish|Create it|OK", "text-cursor-input": "Insert into editor|Insert|Use the colour above", "log-in": "Sign in",
     "undo-2": "Undo|Undo last answer", "redo-2": "Redo", "eraser": "Eraser", "paint-bucket": "Fill", "pipette": "Pick colour|Pick", "clock": "Later", "file-plus": "New file|New function", "folder-plus": "New folder",
-    "rocket": "Horizon", "key-round": "Trouble? Use a pasted address instead", "settings-2": "Manage", "map-pinned": "Items, map and editing"}
+    "rocket": "Fusion", "key-round": "Trouble? Use a pasted address instead", "settings-2": "Manage", "map-pinned": "Items, map and editing"}
 _names = {}
 
 
@@ -192,7 +192,7 @@ HEADS = {
     "OfficialDialog": ("box", _tr("Bring from the official launcher"), _tr("Your profiles, worlds and mods, as new instances. The originals stay where they are.")),
     "AddDialog": ("plus", _tr("Add a value"), ""),
     "LongDialog": ("pencil", "", ""),
-    "HorizonDialog": ("rocket", "Horizon", ""),
+    "FusionDialog": ("rocket", "Fusion", _tr("Minecraft {} in Rust, opened by Igor's Box").format("26.4.1")),
     "GameDialog": ("gamepad-2", "", _tr("Any game or program of yours. Only the name and the program are needed.")),
     "EditInstanceDialog": ("settings-2", "", ""),
     "LegacyLoginDialog": ("log-in", _tr("Sign in with Microsoft"), _tr("The sign-in happens on Microsoft's own page. Igor's Box never sees your password.")),

@@ -239,74 +239,62 @@ def transfer_test():
         d.cat.setCurrentIndex(i)
     d.close()
 step("transfer between instances/servers", transfer_test)
-def horizon_test():
-    import hashlib, io, tarfile, zipfile
-    from igorsbox import horizon_runtime as hr, paths as pp, core as cc
-    name = hr.asset_name()
-    # release picking
-    rels = [{"tag_name": "v2026.1.1", "assets": []},
-            {"tag_name": "launcher@0.2.9", "assets": [{"name": "SHA256SUMS", "browser_download_url": "u/s"}, {"name": name, "browser_download_url": "u/a"}]}]
-    assert hr.pick_release(rels)[0] == "launcher@0.2.9"
-    # fake launcher archive
-    buf = io.BytesIO()
-    script = b"#!/bin/sh\necho \"$@\" >> \"$(dirname \"$0\")/calls.txt\"\necho ok-$1\n"
-    if name.endswith(".zip"):
-        with zipfile.ZipFile(buf, "w") as z: z.writestr("horizon-launcher.exe", script)
-    else:
+def fusion_test():
+    import hashlib, io, json as js, tarfile
+    from igorsbox import fusion as fu, accounts as ac
+    from igorsbox.core import Progress
+    def archive(members):
+        buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w:gz") as t:
-            ti = tarfile.TarInfo("horizon-launcher/horizon-launcher"); ti.size = len(script); ti.mode = 0o755; t.addfile(ti, io.BytesIO(script))
-    data = buf.getvalue()
-    good = hashlib.sha256(data).hexdigest()
+            for name, data, mode in members:
+                ti = tarfile.TarInfo(name); ti.size = len(data); ti.mode = mode; t.addfile(ti, io.BytesIO(data))
+        return buf.getvalue()
+    good = archive([("fusion/fusion", b"#!/bin/sh\n", 0o755), ("fusion/fusion-prepare", b"#!/bin/sh\nexit 1\n", 0o755), ("fusion/LICENSE", b"GPL", 0o644)])
     class R:
-        def __init__(s, js=None, text="", ): s.js, s.text = js, text
+        def __init__(s, js=None, text=""): s.js, s.text = js, text
         def raise_for_status(s): pass
         def json(s): return s.js
-    for sums, ok in ((f"{good}  {name}\n", True), (f"{'0'*64}  {name}\n", False)):
-        class S:
-            def get(s, url, timeout=0):
-                return R(rels, "") if "api.github" in url else R(None, sums)
-        def fake_dl(url, dest, sha1=None, size=None, prog=None):
-            open(dest, "wb").write(data)
-        real = cc.download; cc.download = fake_dl
-        try:
-            if ok:
-                tag, exe = hr.install_launcher(session=S()); assert tag == "launcher@0.2.9" and exe.exists()
-            else:
-                try: hr.install_launcher(session=S()); raise AssertionError("bad checksum accepted")
-                except RuntimeError as e: assert _tr("Checksum mismatch for the Horizon launcher download; it was discarded.") == str(e)
-        finally: cc.download = real
-    if not pp.IS_WIN:
-        assert hr.install_version("latest").startswith("ok-install")
-        hr.apply_profile()
-        assert "settings keep-versions 2" in (hr.find_launcher().parent / "calls.txt").read_text()
-        assert hr.play_command(server="a.b:25565")[-2:] == ["--server", "a.b:25565"]
-        try: hr.install_version("x; rm -rf /"); raise AssertionError
-        except ValueError: pass
-    # path traversal archive
-    bad = io.BytesIO()
-    with zipfile.ZipFile(bad, "w") as z: z.writestr("../evil.txt", "x")
-    pth = pp.CACHE / "bad.zip"; pth.write_bytes(bad.getvalue())
-    try: hr.safe_extract(pth, pp.CACHE / "bx"); raise AssertionError("traversal")
-    except RuntimeError: pass
+    rel = {"tag_name": "v0.1.0", "assets": [{"name": "fusion-0.1.0-linux-x86_64.tar.gz", "browser_download_url": "u/fusion-0.1.0-linux-x86_64.tar.gz"},
+                                           {"name": "SHA256SUMS", "browser_download_url": "u/SHA256SUMS"}]}
+    real_get, real_dl = fu.S.get, fu.download
+    def run(data, sums):
+        fu.S.get = lambda url, timeout=0: R(rel) if "api.github" in url else R(None, sums)
+        fu.download = lambda url, dest, sha1=None, size=None, prog=None: open(dest, "wb").write(data)
+        return fu.install(Progress())
+    try:
+        if fu.why_not():
+            return
+        assert run(good, f"{'0' * 64}  fusion-0.1.0-linux-x86_64.tar.gz\n") is None
+    except RuntimeError:
+        assert not fu.installed()  # wrong checksum: nothing installed
+    finally:
+        fu.S.get, fu.download = real_get, real_dl
+    try:
+        assert run(good, hashlib.sha256(good).hexdigest() + "  fusion-0.1.0-linux-x86_64.tar.gz\n") == "0.1.0"
+        assert fu.installed() == "0.1.0" and (fu.app() / "LICENSE").read_text() == "GPL" and os.access(fu.app() / "fusion", os.X_OK)
+        bad = archive([("fusion/../../evil", b"x", 0o644)])
+        rel["tag_name"] = "v0.1.1"
+        try: run(bad, hashlib.sha256(bad).hexdigest() + "  fusion-0.1.0-linux-x86_64.tar.gz\n"); raise AssertionError("traversal")
+        except RuntimeError: pass
+        assert fu.installed() == "0.1.0"  # the bad one changed nothing
+    finally:
+        fu.S.get, fu.download = real_get, real_dl
+    assert fu.installed() == "0.1.0" and not fu.prepared()  # the fake tool says no
+    msa = ac.Account("msa", "Igor", "0123456789abcdef0123456789abcdef", access="tok")
+    cmd, stdin = fu.command(msa)
+    assert cmd[-1] == "--session-stdin" and js.loads(stdin) == {"name": "Igor", "uuid": msa.uuid, "access_token": "tok", "user_type": "msa"}
+    cmd, stdin = fu.command(ac.offline_account("Igor"))
+    assert cmd[-2:] == ["--name", "Igor"] and stdin is None and "--resources" in cmd
+    (fu.game() / "saves").mkdir(parents=True, exist_ok=True)
+    from igorsbox.ui_fusion import FusionDialog
+    d = FusionDialog(w); d.show(); app.processEvents()
+    assert d.remove_btn.isEnabled() and d.play_btn.isEnabled() and "0.1.0" in d.state.text()
+    fu.remove(); d.show_state()
+    assert not fu.installed() and (fu.game() / "saves").is_dir() and not d.remove_btn.isEnabled()
+    d.close()
     from igorsbox.ui_versions import VersionsDialog
-    d = VersionsDialog(w); d.show(); d.close()
-    from igorsbox.ui_horizon import HorizonDialog
-    hd = HorizonDialog(w); hd.show()
-    assert hd.btn["uninstall"].isEnabled() and hr.is_managed()
-    if not pp.IS_WIN:
-        assert hr.create_instance("My Inst").startswith("ok-instance")
-        try: hr.create_instance("../x"); raise AssertionError
-        except ValueError: pass
-        assert hr.remove_version("v1.2").startswith("ok-remove")
-        assert hr.play_command(instance="A", version="v1")[-4:] == ["--instance", "A", "--version", "v1"]
-        # external launcher is detected but never deleted
-        ext = pp.CACHE / "extbin" / "horizon-launcher"; ext.parent.mkdir(exist_ok=True); ext.write_text("#!/bin/sh\n"); ext.chmod(0o755)
-        assert hr.detect_external(str(ext)) == ext
-    hr.remove_managed_launcher(); assert not hr.is_managed() and not hr.home().exists()
-    try: hr.remove_managed_launcher(); raise AssertionError
-    except RuntimeError: pass
-    hd.refresh(); assert not hd.btn["uninstall"].isEnabled(); hd.close()
-step("horizon launcher runtime", horizon_test)
+    v = VersionsDialog(w); v.show(); v.close()
+step("fusion: install, checksum, account, remove", fusion_test)
 def games_test():
     import shutil, stat
     from igorsbox import games as gm

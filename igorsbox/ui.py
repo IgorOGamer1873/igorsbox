@@ -1113,6 +1113,7 @@ class MainWindow(QMainWindow):
         self.settings, self.accounts = Settings(), accmod.Accounts()
         self.instances, self.consoles, self.servers, self.instance_windows = [], [], [], []
         self.tray, self.quitting, self.running = None, False, {}
+        self.fusion_proc = None
         self.hunts = {}  # instance id -> window that is looking for the guilty mod
         self.before_play = {}  # instance id -> world totals when the game started (for the diary)
         apply_proxy(self.settings)
@@ -1140,6 +1141,7 @@ class MainWindow(QMainWindow):
             return a
 
         act(_tr("New instance"), "plus", self.add_instance, _tr("A separate Minecraft, with its own version, worlds and mods") + " (Ctrl+N)")
+        act("Fusion", "rocket", self.open_fusion, _tr("Minecraft {} rewritten in Rust: faster, with your account").format("26.4.1"))
         self.tb.addWidget(tool(_tr("Import"), "download", ((_tr("From a code…"), "link", self.import_code), (_tr("Modpack (.mrpack)…"), "package", self.import_mrpack), (_tr("Official launcher (.minecraft)…"), "box", self.import_official), (_tr("Prism / MultiMC instance folder…"), "folder-open", self.import_prism)), self))
         act(_tr("Transfer"), "arrow-left-right", self.open_transfer, _tr("Copy worlds, mods and settings between instances and other launchers"))
         act(_tr("Versions"), "layers", self.open_versions, _tr("Ready-made versions with mods chosen for you"))
@@ -1442,7 +1444,7 @@ class MainWindow(QMainWindow):
             self.run_updater(f)
 
     def busy_with_games(self):
-        return any(p.state() != QProcess.NotRunning for p in self.running.values()) or any(r.running() for r in self.sv.runners.values())
+        return any(p.state() != QProcess.NotRunning for p in self.running.values()) or self.fusion_running() or any(r.running() for r in self.sv.runners.values())
 
     def look_for_update(self, quiet=False):
         """Ask GitHub for the newest release. quiet = at startup: only speak when there is something new."""
@@ -1786,6 +1788,13 @@ class MainWindow(QMainWindow):
         from .ui_transfer import TransferDialog
         TransferDialog(self).exec()
         self.refresh()
+
+    def fusion_running(self):
+        return self.fusion_proc is not None and self.fusion_proc.state() != QProcess.NotRunning
+
+    def open_fusion(self):
+        from .ui_fusion import FusionDialog
+        FusionDialog(self).exec()
 
     def open_versions(self):
         from .ui_versions import VersionsDialog

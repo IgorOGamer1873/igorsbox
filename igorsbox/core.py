@@ -114,7 +114,7 @@ DEFAULTS = {
     "editor_font_size": 11, "editor_tab_size": 2, "editor_suggest": True, "editor_lint": True,
     "editor_autosave": False, "editor_hover": True,
     "server_ram": 2048, "server_port": 25565, "server_auto_restart": False, "server_backup_keep": 5,
-    "server_backup_on_stop": False, "view": "grid", "horizon_path": "",
+    "server_backup_on_stop": False, "view": "grid",
     "auto_check_updates": True, "skipped_version": "",
     "world_backup": False, "world_backup_keep": 5, "world_backup_max_mb": 2048, "world_backup_dir": "", "test_eula": False, "live_mc": {},
     "dp_history_auto": False, "dp_history_minutes": 5, "last_respack": "", "feats": True, "java_tune": True, "check_mods": True, "pc_tune": {}, "menu_asked": False,

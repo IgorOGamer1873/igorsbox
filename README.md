@@ -43,6 +43,12 @@ One button makes a Minecraft lighter: performance mods in the right version, bal
 It says what it will do before, what it did after, and *Undo everything* takes it back. Each part can also be used by itself. Before a game opens,
 Igor's Box checks whether the mods work together, says what is wrong in plain words and offers to fix it.
 
+## Fusion
+**Fusion** is Minecraft Java Edition 26.4.1 rewritten in Rust ([IgorOGamer1873/fusion](https://github.com/IgorOGamer1873/fusion), GPL 3.0, a fork of Horizon).
+It has no launcher of its own: the **Fusion** button next to *New instance* downloads it (checked against the release's `SHA256SUMS`), downloads Minecraft 26.4.1
+from Mojang the usual way, lets Fusion's own tool turn those files into its resources (a few minutes, once per version), and starts it with the account chosen in Igor's Box.
+No Minecraft file ever comes from Fusion's release. Linux x86_64 only for now. Fabric mods do not run on it (yet).
+
 ## Datapack Editor
 New datapacks get load/tick automatically (Ctrl+Shift+L adds them to any pack, using its namespace). Right-click a folder in the
 file tree > New file here to create files inside it (or type `utils/my_function`). Press F1 for all keyboard shortcuts.
@@ -74,6 +80,22 @@ UPnP.
 
 ## Updates
 Newest first. Click to open.
+
+<details>
+<summary><b>4.X.X</b></summary>
+
+<details>
+<summary><b>4.0.0 - A New Era</b></summary>
+
+- **Fusion:** a new button next to *New instance*. Fusion is Minecraft 26.4.1 rewritten in Rust (its own project, GPL 3.0). Igor's Box is its launcher: one click downloads it, prepares the game files and opens it.
+- **Your account goes along:** Fusion plays with the account chosen in Igor's Box. A Microsoft account is passed to the game directly (no second sign-in inside Fusion); offline accounts also work.
+- Measured in one PC (RX 570, 1080p, same world), Fusion against the official Horizon build: average FPS the same (748 vs 749, higher is better), 1% low 348 vs 311 (higher is better), world load 9.5 s vs 11.1 s (lower is better), memory 1023 MB vs 1084 MB (lower is better).
+- **Horizon left Igor's Box:** the *Horizon…* window in Ready-made versions is gone. A Horizon launcher you installed stays where it is; Igor's Box only stopped opening it.
+- Fusion keeps its worlds in its own folder. *Remove Fusion* takes away the program and its prepared files, never the worlds.
+
+</details>
+
+</details>
 
 <details>
 <summary><b>3.X.X</b></summary>

@@ -39,7 +39,7 @@ Sections: Launcher, Datapack Editor, Resource Pack Editor, Server Manager, World
 
 ## Ready-made versions
 `versions.py` + `ui_versions.py`. Presets are plain Fabric instances plus Modrinth mods resolved live. Fabric mods can NOT run on
-Horizon (Rust rewrite): it has its own `.hmod` system. The user played the official Horizon through Igor's Box (December 2026). Do not write a version of Minecraft for it: it follows the newest ones.
+Fusion (see `## 4.0.0`).
 Check each new component supports the preset's Minecraft version before adding it. "Fabric + Rust boost" is 26.3 because its Rust mods stop there; "Ultimate" (3.5.0) finds the newest version by itself.
 
 ## Transfer
@@ -48,10 +48,6 @@ Never delete or overwrite the source; anything replaced at the destination is re
 
 ## Not done yet
 3D skin preview, embedding apps on Windows (HWND reparenting, untestable here) and on native Wayland (impossible), AppImage/.exe packaging of Igor's Box itself.
-
-## Horizon runtime (1.8.0)
-`horizon_runtime.py` downloads the official launcher (sha256 vs SHA256SUMS) and drives its documented CLI only. Never fetch game builds directly or bypass its signing/account/registration checks. No compat layer. Tested only with a fake launcher.
-1.9.0: `ui_horizon.py` (HorizonDialog). Detect external launcher, never delete it; delete only `horizon_runtime.home()` after confirmation.
 
 ## Igor's Box 2.0.0
 - Brand colour is red (`theme.ACCENTS["red"]`); `migrate._v4` turns an old saved green accent into red. Logo is `assets/igorsbox.svg` (png/ico generated from it).
@@ -257,3 +253,13 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - `tune` choice `unlock` ("FPS above the monitor", Linux only): `MESA_VK_WSI_PRESENT_MODE=mailbox` (26.x draws with Vulkan, through XWayland on compositors without fifo-v1, and stops at the monitor Hz), plus `vblank_mode=0` and `__GL_SYNC_TO_VBLANK=0` for OpenGL. Variables the person already set win. Turned on by creating an Ultimate (`ui_versions`) and by "Optimize everything".
 - `installer.split_env`: `NAME=value` words in the Java fields go to `Plan.env` (Java took them as the main class and did not start); `ui.start_game` adds them to the environment and writes a line in the console.
 - Tests: `tests/test_v351.py`. Tested for real: the environment variable unlocks 200 -> 700+ FPS in the user's PC; the soft limit with the real game. NOT tested: the unlock option through the real window of Igor's Box, Windows.
+
+## 4.0.0 - A New Era
+- Horizon left Igor's Box (`horizon_runtime.py`, `ui_horizon.py`, the button in Versions and the `horizon_path` setting are gone). Never delete a Horizon the person installed.
+- **Fusion** = the user's fork of Horizon (`~/Projetos/fusion`, github.com/IgorOGamer1873/fusion, GPL 3.0). It has no launcher: Igor's Box is it. `fusion.py` (no Qt) + `ui_fusion.py` (FusionDialog), toolbar button "Fusion" right after "New instance", Ctrl+K entry.
+- Flow: `install` (latest release, `*linux-x86_64.tar.gz` checked against `SHA256SUMS`, unpacked without links/absolute/`..`, swapped in whole), `prepare` (version json, client jar, libraries and assets of 26.4.1 the normal way + the server jar from Mojang, then `fusion-prepare --prepare --complete` with `JAVA_HOME` of Java 25; server.jar and `app/.local` removed after), `command`.
+- **Account:** a Microsoft account is refreshed (`ensure_fresh` with Igor's Box's own client id) and sent as JSON on stdin (`--session-stdin`: name, uuid, access_token, user_type). Offline = `--name`. NEVER use, ship or ask for Horizon's Microsoft client id.
+- Folders: `DATA/fusion/app`, `resources`, `game` (worlds, settings). `remove()` keeps `game`.
+- Linux x86_64 only (`why_not`). The process is `win.fusion_proc`, separate from instances; `busy_with_games` counts it.
+- Tests: the `fusion` step of `tests/test_ui_real.py` (fake release). Run for real: install from the real v0.1.0 release, prepare with the system JDK 25 (57 s) and with the JRE Igor's Box downloads (19 s), title screen offline and with a session on stdin (hidden screen). NOT tested: a real Microsoft account joining a server, Windows.
+- Known old failure (also in 3.5.1): `test_ui_v30.py` step "search" (the anvil search).

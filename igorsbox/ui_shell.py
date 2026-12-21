@@ -273,6 +273,7 @@ def entries(win):
         (_tr("Import from Prism or MultiMC"), L, "download", on(1, win.import_prism)),
         (_tr("Transfer worlds and instances"), L, "arrow-left-right", on(1, win.open_transfer), _tr("copy move another launcher")),
         (_tr("Ready-made versions"), L, "layers", on(1, win.open_versions), "presets"),
+        ("Fusion", L, "rocket", on(1, win.open_fusion), _tr("rust faster minecraft play")),
         (_tr("Screenshot gallery"), L, "images", win.open_gallery, "prints screenshots"),
         (_tr("Change skin"), L, "shirt", win.open_skins, "skin cape"),
         (_tr("Cleanup: free disk space"), L, "brush-cleaning", win.open_cleanup, _tr("delete space old")),

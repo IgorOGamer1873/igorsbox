@@ -35,12 +35,6 @@ class VersionsDialog(EscDialog):
         self.go = QPushButton(_tr('Create instance'))
         self.go.setDefault(True)
         self.go.clicked.connect(self.create)
-        self.hz_btn = QPushButton("Horizon…")
-        self.hz_btn.setToolTip(_tr('Download or detect the Horizon launcher, manage builds and instances, or remove it.'))
-        self.hz_btn.clicked.connect(self.open_horizon)
-        note = QLabel(_tr("Horizon (Minecraft rewritten in Rust) is a separate program that follows the newest versions and uses its own .hmod mods, not Fabric. Igor's Box downloads the official Horizon launcher and uses its documented commands; Horizon itself needs your own Minecraft and Microsoft account (set up in its window once)."))
-        note.setWordWrap(True)
-        note.setObjectName("muted")
         lay.addWidget(QLabel("<b>" + _tr("Presets") + "</b>"))
         lay.addWidget(self.preset_list)
         lay.addWidget(self.summary)
@@ -52,8 +46,6 @@ class VersionsDialog(EscDialog):
         row.addWidget(self.go)
         lay.addLayout(row)
         lay.addSpacing(10)
-        lay.addWidget(note)
-        lay.addWidget(self.hz_btn, 0, Qt.AlignLeft)
         self.preset_list.currentRowChanged.connect(self.pick)
         self.preset_list.setCurrentRow(0)
 
@@ -117,7 +109,3 @@ class VersionsDialog(EscDialog):
 
         run_async(work, ok, fail)
         dlg.exec()
-
-    def open_horizon(self):
-        from .ui_horizon import HorizonDialog
-        HorizonDialog(self.win).exec()
