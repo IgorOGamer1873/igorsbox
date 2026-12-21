@@ -47,7 +47,14 @@ Igor's Box checks whether the mods work together, says what is wrong in plain wo
 **Fusion** is Minecraft Java Edition 26.4.1 rewritten in Rust ([IgorOGamer1873/fusion](https://github.com/IgorOGamer1873/fusion), GPL 3.0, a fork of Horizon).
 It has no launcher of its own: the **Fusion** button next to *New instance* downloads it (checked against the release's `SHA256SUMS`), downloads Minecraft 26.4.1
 from Mojang the usual way, lets Fusion's own tool turn those files into its resources (a few minutes, once per version), and starts it with the account chosen in Igor's Box.
-No Minecraft file ever comes from Fusion's release. Linux x86_64 only for now. Fabric mods do not run on it (yet).
+No Minecraft file ever comes from Fusion's release. Linux x86_64 only for now.
+
+**FC (Fusion Compatibility)** plays Fabric mods with Fusion: *Play with mods (FC)* runs a hidden Fabric server of 26.4.1 in your computer (127.0.0.1 only,
+offline mode, the Minecraft EULA asked first) with Fabric API and the mods of the *FC mods folder*, and Fusion joins it. The mods run in Java on the server;
+FC Bridge, a small server mod that comes with Igor's Box, puts their blocks and items in Fusion's order and describes them, and Igor's Box turns that into
+Fusion content mods (textures, models and animations come from the mods' own jars). Worlds are chosen in a list, each with its own game mode, difficulty and commands.
+Works: mods that only the server needs, and blocks and items (tested with Biomes O' Plenty). Not yet: new mobs, chests and machines that draw things, mod screens,
+particles, mod sounds and liquids. Needs Fusion 0.2.0 or newer (updated by itself).
 
 ## Datapack Editor
 New datapacks get load/tick automatically (Ctrl+Shift+L adds them to any pack, using its namespace). Right-click a folder in the
@@ -83,6 +90,17 @@ Newest first. Click to open.
 
 <details>
 <summary><b>4.X.X</b></summary>
+
+<details>
+<summary><b>4.1.0 - W Compatibility</b></summary>
+
+- **FC (Fusion Compatibility):** *Play with mods (FC)* in the Fusion window plays Fabric mods with Fusion. A hidden Fabric server runs the mods in this computer and Fusion joins it.
+- **Blocks and items of mods:** textures, models, animated textures, states and light come over. Tested for real with Biomes O' Plenty (493 blocks and 498 items, its flowers and a freshly generated lavender field).
+- **FC worlds:** a list to create, edit, play and delete worlds, each with its own game mode, difficulty, commands (you become an operator), and for a new world hardcore, seed, world type and structures. The FC world from before is kept and listed.
+- FC needs Fusion 0.2.0, which Igor's Box downloads by itself before the first game with mods.
+- Not yet: new mobs, chests and machines that draw things, mod screens, particles, sounds and liquids. Land generated before a mod was added keeps its old look.
+
+</details>
 
 <details>
 <summary><b>4.0.0 - A New Era</b></summary>

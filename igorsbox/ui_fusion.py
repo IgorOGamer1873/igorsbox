@@ -22,7 +22,7 @@ class FusionDialog(EscDialog):
         self.state.setWordWrap(True)
         note = QLabel(_tr("Fusion is Minecraft {} rewritten in Rust: it opens fast, and has fewer freezes. Zoom, an FPS counter, coordinates and keystrokes come with it. "
                           "The first time, Igor's Box downloads it and Minecraft {}, and prepares the game files (a few minutes, once). "
-                          "It plays with the account chosen in Igor's Box. Fabric mods do not run on it yet.").format(fusion.MC, fusion.MC))
+                          "It plays with the account chosen in Igor's Box. “Play with mods (FC)” plays Fabric mods with it.").format(fusion.MC, fusion.MC))
         note.setWordWrap(True)
         note.setObjectName("muted")
         self.play_btn = QPushButton(_tr("Play Fusion"))

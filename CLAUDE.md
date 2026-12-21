@@ -264,7 +264,8 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - Tests: the `fusion` step of `tests/test_ui_real.py` (fake release). Run for real: install from the real v0.1.0 release, prepare with the system JDK 25 (57 s) and with the JRE Igor's Box downloads (19 s), title screen offline and with a session on stdin (hidden screen). NOT tested: a real Microsoft account joining a server, Windows.
 - Known old failure (also in 3.5.1): `test_ui_v30.py` step "search" (the anvil search).
 
-## FC (Fusion Compatibility), branch `fc`, not released
+## 4.1.0 - W Compatibility: FC (Fusion Compatibility)
+- Released with Fusion 0.2.0. `fc.FUSION_NEEDED`: playing with mods updates an older Fusion first. Sources of FC Bridge in `tools/fcbridge`, of the test mod in `tools/fctest` (compiled against the 26.4.1 server, Fabric API and loader jars).
 - 0.1: `fc.py` runs a hidden Fabric 26.4.1 server (127.0.0.1, offline mode, EULA asked first) with Fabric API and the person's mods; Fusion joins with `--server`; the server stops when Fusion closes and is saved when Igor's Box quits.
 - 0.2: `assets/fc/fcbridge-0.2.0.jar` (source `tools/fcbridge`) reorders the mods' blocks (namespace, path) and items (full id) after vanilla with Fabric's `RemappableRegistry.remap(AUTHORITATIVE)` at SERVER_STARTING, and writes `fc-content.json`. `fc.make_content` makes one Fusion content mod per namespace (template = vanilla block with the same properties, nearest class; none -> stone + `state_properties` in Java order), jars staged in `game/jars/<sha512>.jar`, passed as `--dev-mod FOLDER`, with `FUSION_FC=1`.
 - Fusion side (Fusion branch `fc`, `fusion_fc.rs`): `minecraft:register` lists the channels each side RECEIVES (the server lists `fabric:registry/sync/complete`); the answer must arrive before the pong of Fabric's ping. `fabric:registry/sync`: runs start at `last + delta`, last starting at 0 per registry; "" = minecraft.

@@ -4097,7 +4097,6 @@
  "Update Fusion": "Atualizar o Fusion",
  "Preparing Fusion": "Preparando o Fusion",
  "Take away the program of Fusion and its prepared files? Your worlds and settings stay in its folder.": "Tirar o programa do Fusion e os arquivos preparados dele? Seus mundos e configurações ficam na pasta dele.",
- "Fusion is Minecraft {} rewritten in Rust: it opens fast, and has fewer freezes. Zoom, an FPS counter, coordinates and keystrokes come with it. The first time, Igor's Box downloads it and Minecraft {}, and prepares the game files (a few minutes, once). It plays with the account chosen in Igor's Box. Fabric mods do not run on it yet.": "O Fusion é o Minecraft {} reescrito em Rust: abre rápido e trava menos. Zoom, contador de FPS, coordenadas e teclas na tela já vêm com ele. Na primeira vez, o Igor's Box baixa ele e o Minecraft {}, e prepara os arquivos do jogo (alguns minutos, uma vez só). Ele joga com a conta escolhida no Igor's Box. Mods de Fabric ainda não rodam nele.",
  "Fusion is not installed yet. “Play Fusion” downloads it.": "O Fusion ainda não está instalado. “Jogar Fusion” baixa ele.",
  "Checking your account…": "Conferindo a sua conta…",
  "Fusion {} is open.": "O Fusion {} está aberto.",
@@ -4152,5 +4151,6 @@
  "played {}": "jogado em {}",
  "Delete the world “{}” for good? Everything built in it is lost.": "Apagar o mundo “{}” de vez? Tudo o que foi construído nele se perde.",
  "Choose the world to play with your Fabric mods.": "Escolha o mundo para jogar com os teus mods de Fabric.",
- "FC needs Fusion {} or newer, and the newest one available is {}.": "O FC precisa do Fusion {} ou mais novo, e o mais novo disponível é o {}."
+ "FC needs Fusion {} or newer, and the newest one available is {}.": "O FC precisa do Fusion {} ou mais novo, e o mais novo disponível é o {}.",
+ "Fusion is Minecraft {} rewritten in Rust: it opens fast, and has fewer freezes. Zoom, an FPS counter, coordinates and keystrokes come with it. The first time, Igor's Box downloads it and Minecraft {}, and prepares the game files (a few minutes, once). It plays with the account chosen in Igor's Box. “Play with mods (FC)” plays Fabric mods with it.": "O Fusion é o Minecraft {} reescrito em Rust: abre rápido e trava menos. Zoom, contador de FPS, coordenadas e teclas na tela já vêm com ele. Na primeira vez, o Igor's Box baixa ele e o Minecraft {}, e prepara os arquivos do jogo (alguns minutos, uma vez só). Ele joga com a conta escolhida no Igor's Box. “Jogar com mods (FC)” joga com mods de Fabric nele."
 }
