@@ -175,7 +175,9 @@ def setup(port, world=None):
         w = settings(world)
         keys.update({"level-name": world.name, "gamemode": w["gamemode"], "force-gamemode": "false", "difficulty": w["difficulty"],
                      "hardcore": str(bool(w["hardcore"])).lower(), "level-seed": w["seed"], "level-type": w["level_type"].replace(":", "\\:"),
-                     "generate-structures": str(bool(w["structures"])).lower()})
+                     "generate-structures": str(bool(w["structures"])).lower(),
+                     # a flat world needs its layers ("{}" makes the server log "No key layers"): vanilla's classic flat
+                     "generator-settings": FLAT if w["level_type"] == "minecraft:flat" else "{}"})
     servers.write_props(props, keys)
 
 
@@ -197,6 +199,8 @@ META = "igorsbox-fc.json"
 MODES = ("survival", "creative", "adventure", "spectator")
 DIFFICULTIES = ("peaceful", "easy", "normal", "hard")
 TYPES = ("minecraft:normal", "minecraft:flat", "minecraft:large_biomes", "minecraft:amplified")
+FLAT = json.dumps({"biome": "minecraft:plains", "layers": [{"block": "minecraft:bedrock", "height": 1}, {"block": "minecraft:dirt", "height": 2},
+                                                         {"block": "minecraft:grass_block", "height": 1}]}, separators=(",", ":"))
 _DEFAULTS = {"name": "", "gamemode": "survival", "difficulty": "normal", "cheats": False, "hardcore": False, "seed": "",
              "level_type": "minecraft:normal", "structures": True, "created": 0, "last_played": 0}
 

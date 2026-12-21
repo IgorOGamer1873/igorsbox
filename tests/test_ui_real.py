@@ -377,6 +377,8 @@ def fc_worlds_test():
     fc.setup(31235, made); pr = sv.read_props(fc.server_dir() / "server.properties")
     assert (pr["gamemode"], pr["difficulty"], pr["level-seed"], pr["generate-structures"], pr["level-name"], pr["hardcore"]) == ("creative", "peaceful", "123", "false", made.name, "false"), pr
     assert pr["level-type"] in ("minecraft:flat", "minecraft\\:flat"), pr["level-type"]
+    assert json.loads(pr["generator-settings"])["layers"][-1]["block"] == "minecraft:grass_block", pr  # a flat world gets its layers
+    fc.setup(31236, old); assert sv.read_props(fc.server_dir() / "server.properties")["generator-settings"] == "{}"
     assert fc.server_command("java", world=made)[-4:] == ["--universe", str(fc.worlds_dir()), "--world", made.name]
     assert fc.server_command("java", world=old)[-4:] == ["--universe", str(fc.server_dir()), "--world", "world"]
     # commands and a new game mode reach the player when they join; the mode only once
