@@ -28,6 +28,17 @@ VERSION = "0.3.0"
 BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.2.1.jar"
 MC = fusion.MC
 API = "fabric-api"  # Modrinth project; every mod of FC needs it
+FUSION_NEEDED = "0.2.0"  # the first Fusion that takes Fabric's registry sync
+
+
+def fusion_ok():
+    """Whether the Fusion installed can join an FC server."""
+    def nums(v):
+        try:
+            return tuple(int(x) for x in v.split("-")[0].split("."))
+        except ValueError:
+            return ()
+    return nums(fusion.installed()) >= nums(FUSION_NEEDED)
 
 
 def home():

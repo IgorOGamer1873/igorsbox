@@ -4151,5 +4151,6 @@
  "Seed, world type and structures are chosen when a world is made.": "A seed, o tipo de mundo e as estruturas são escolhidos quando o mundo é criado.",
  "played {}": "jogado em {}",
  "Delete the world “{}” for good? Everything built in it is lost.": "Apagar o mundo “{}” de vez? Tudo o que foi construído nele se perde.",
- "Choose the world to play with your Fabric mods.": "Escolha o mundo para jogar com os teus mods de Fabric."
+ "Choose the world to play with your Fabric mods.": "Escolha o mundo para jogar com os teus mods de Fabric.",
+ "FC needs Fusion {} or newer, and the newest one available is {}.": "O FC precisa do Fusion {} ou mais novo, e o mais novo disponível é o {}."
 }

@@ -417,6 +417,18 @@ def fc_worlds_test():
     assert not made.exists() and old.exists()
     assert [d2.list.item(i).text().split("\n")[0] for i in range(d2.list.count())] == [_tr("FC world"), "My creative world"] or d2.list.count() == 2
     d2.close(); fd.close()
+    # FC needs Fusion 0.2.0 or newer: an older one is updated before playing
+    from igorsbox import fusion as fu
+    app_dir = fu.app(); app_dir.mkdir(parents=True, exist_ok=True)
+    had = {n: (app_dir / n).read_bytes() for n in ("fusion", "version.txt") if (app_dir / n).exists()}
+    try:
+        (app_dir / "fusion").write_bytes(b"x")
+        for v, good in (("0.1.0", False), ("0.2.0", True), ("0.10.0", True), ("1.0.0", True), ("oops", False)):
+            (app_dir / "version.txt").write_text(v + "\n"); assert fc.fusion_ok() == good, v
+    finally:
+        for n in ("fusion", "version.txt"):
+            (app_dir / n).unlink(missing_ok=True)
+            if n in had: (app_dir / n).write_bytes(had[n])
 step("fc: worlds (list, create, edit, op, delete)", fc_worlds_test)
 def games_test():
     import shutil, stat

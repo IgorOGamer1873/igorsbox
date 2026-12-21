@@ -116,8 +116,10 @@ class FusionDialog(EscDialog):
         settings, lines = self.win.settings, []
 
         def work(prog):
-            if not fusion.installed():
-                fusion.install(prog)
+            if not fusion.installed() or (mods and not fc.fusion_ok()):
+                fusion.install(prog)  # FC needs a newer Fusion: the update comes first
+            if mods and not fc.fusion_ok():
+                raise RuntimeError(_tr("FC needs Fusion {} or newer, and the newest one available is {}.").format(fc.FUSION_NEEDED, fusion.installed() or "?"))
             fusion.prepare(settings, prog, lines.append)
             java = fc.install(settings, prog) if mods else None
             if acct.kind == "msa":
