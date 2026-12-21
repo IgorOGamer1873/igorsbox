@@ -235,10 +235,12 @@ class FusionPage(QWidget):
             if jmods:
                 jvm = java or javamod.ensure_java(settings["java_path"], 25, prog, auto=bool(settings["auto_java"]))
                 java_env = javabridge.env(inst, jvm, prog)
+            dev = [a for folder in (javabridge.asset_mods(inst) if java_env else []) for a in ("--dev-mod", str(folder))]
             if acct.kind == "msa":
                 prog.status(_tr("Checking your account…"))
                 accmod.ensure_fresh(acct, accmod.client_id(settings))
-            return fusion.command(acct, inst.game_dir), java, java_env
+            cmd, stdin = fusion.command(acct, inst.game_dir)
+            return (cmd + dev, stdin), java, java_env
 
         def ok(res):
             self.win.accounts.save()

@@ -2,8 +2,14 @@
 
 package net.minecraft.client.gui;
 
-/** The HUD: Fusion asks for it once per frame; mods draw on it with mixins. */
+import net.minecraft.client.Minecraft;
+
+/** The game's GUI: since 26.4 its HUD is `hud`. `render` is kept for the facade's own older test mods. */
 public class Gui {
+    public final Hud hud;
+
+    public Gui(Minecraft minecraft) { this.hud = new Hud(minecraft); }
+
     public void render(GuiGraphics graphics, float partialTick) {
     }
 }

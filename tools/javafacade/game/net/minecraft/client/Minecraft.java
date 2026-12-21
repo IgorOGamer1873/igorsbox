@@ -3,20 +3,27 @@
 package net.minecraft.client;
 
 import java.io.File;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.fusion.Bridge;
+import net.minecraft.world.entity.Entity;
 
-/** The game object: keeps the game folder (Fabric starts the mods right after it is made) and answers Fusion's events. */
+/** The game object: keeps the game folder (Fabric starts the mods right after it is made) and answers Fusion's events.
+ *  `player` and `crosshairPickEntity` are set by the bridge from what Fusion says before each HUD frame. */
 public class Minecraft {
     private static Minecraft instance;
     public final File gameDirectory;
     public final Gui gui;
+    public final Font font = new Font();
+    public LocalPlayer player;
+    public Entity crosshairPickEntity;
 
     public Minecraft(File gameDirectory) {
         this.gameDirectory = gameDirectory;
-        this.gui = new Gui();
         instance = this;
+        this.gui = new Gui(this);
     }
 
     public static Minecraft getInstance() { return instance; }

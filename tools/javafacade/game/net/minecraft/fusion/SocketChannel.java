@@ -13,7 +13,8 @@ import java.nio.charset.StandardCharsets;
 
 /** The real Java machine's channel: a Unix socket to Fusion. Fusion sends an event
  *  (kind u8, text u16+UTF-8, four i32); the answer is messages: 'D' draw (x, y, colour, text), 'P' tooltip piece
- *  (colour, text), 'L' end of a tooltip line, 'E' event done. Only made on a real Java machine (never translated). */
+ *  (colour, text), 'L' end of a tooltip line, 'E' event done; 'T' text with a shadow flag, 'S' sprite, 'F' fill, 'I' item,
+ *  'Q' a question (Fusion answers u16+UTF-8 at once). Only made on a real Java machine (never translated). */
 public final class SocketChannel implements Host.Channel {
     private final DataInputStream in;
     private final DataOutputStream out;
@@ -49,6 +50,28 @@ public final class SocketChannel implements Host.Channel {
     public void drawString(String t, int x, int y, int color) { send(() -> { out.writeByte('D'); out.writeInt(x); out.writeInt(y); out.writeInt(color); str(t); }); }
     public void tooltipPiece(String t, int color) { send(() -> { out.writeByte('P'); out.writeInt(color); str(t); }); }
     public void tooltipLineEnd() { send(() -> out.writeByte('L')); }
+    public void drawText(String t, int x, int y, int color, boolean shadow) {
+        send(() -> { out.writeByte('T'); out.writeInt(x); out.writeInt(y); out.writeInt(color); out.writeInt(shadow ? 1 : 0); str(t); });
+    }
+    public void drawSprite(String name, int x, int y, int w, int h, float u, float v, float uw, float vh, int color) {
+        send(() -> { out.writeByte('S'); out.writeInt(x); out.writeInt(y); out.writeInt(w); out.writeInt(h);
+                     out.writeFloat(u); out.writeFloat(v); out.writeFloat(uw); out.writeFloat(vh); out.writeInt(color); str(name); });
+    }
+    public void fill(int x0, int y0, int x1, int y1, int color) {
+        send(() -> { out.writeByte('F'); out.writeInt(x0); out.writeInt(y0); out.writeInt(x1); out.writeInt(y1); out.writeInt(color); });
+    }
+    public void drawItem(String id, int x, int y, int size) { send(() -> { out.writeByte('I'); out.writeInt(x); out.writeInt(y); out.writeInt(size); str(id); }); }
+    /** Asks Fusion and waits for the answer (it comes back before anything else on the socket). */
+    public String query(String key) {
+        try {
+            out.writeByte('Q'); str(key); out.flush();
+            byte[] b = new byte[in.readUnsignedShort()];
+            in.readFully(b);
+            return new String(b, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return "";
+        }
+    }
 
     private void str(String t) throws IOException {
         byte[] b = t.getBytes(StandardCharsets.UTF_8);

@@ -5,7 +5,13 @@ package net.minecraft.fusion;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.Item;
@@ -19,15 +25,34 @@ public final class Bridge {
     public static Tooltips tooltips;
 
     public static void loop(Minecraft mc, GuiGraphics g) {
+        GuiGraphicsExtractor gx = new GuiGraphicsExtractor(mc);
+        java.util.Set<String> told = new java.util.HashSet<>();
         for (int e; (e = Host.nextEvent()) != Host.STOP; Host.eventDone()) {
             try {
-                if (e == Host.FRAME) mc.gui.render(g, 0.5f);
+                if (e == Host.FRAME) frame(mc, g, gx);
                 else if (e == Host.TOOLTIP) tooltip();
-            } catch (RuntimeException ex) {
-                System.err.println("[fusion] " + ex);
+            } catch (Throwable ex) {  // a mod that needs what the facade has not: say it once, keep the others going
+                String what = ex.toString();
+                if (told.size() < 64 && told.add(what)) System.err.println("[fusion] " + what);
             }
         }
     }
+
+    /** One HUD frame: what Fusion says about the game, then the HUD in vanilla's order (mods draw in their mixins). */
+    private static void frame(Minecraft mc, GuiGraphics g, GuiGraphicsExtractor gx) {
+        gx.fusionSize(Host.queryInt("gui.width", 0), Host.queryInt("gui.height", 0));
+        Font.widths(Host.query("font.ascii"));
+        String on = Host.query("crosshair.entity");
+        mc.crosshairPickEntity = on.equals("player") ? PLAYER : on.equals("living") ? LIVING : on.equals("entity") ? ENTITY : null;
+        if (mc.player == null) mc.player = new LocalPlayer();
+        mc.gui.render(g, 0.5f);
+        mc.gui.hud.extractRenderState(gx);
+    }
+
+    // what the crosshair is on: one object of each kind (the facade knows no more about it yet)
+    private static final Entity ENTITY = new Entity();
+    private static final LivingEntity LIVING = new LivingEntity();
+    private static final RemotePlayer PLAYER = new RemotePlayer();
 
     private static void tooltip() {
         if (tooltips == null) return;

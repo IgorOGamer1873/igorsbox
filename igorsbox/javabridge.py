@@ -588,6 +588,44 @@ def prepare_ahead(inst, java, lang, prog):
     return wasm
 
 
+def _sha512(path):
+    h = hashlib.sha512()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def asset_mods(inst):
+    """Fusion mods (folders, for --dev-mod) that bring the used Java mods' own files (sprites, textures, language
+    files) into the game: each takes the `assets/` of its jar from Fusion's jar store (game/jars), as FC does."""
+    out = out_dir(inst) / "assets"
+    shutil.rmtree(out, ignore_errors=True)
+    store = inst.game_dir / "jars"
+    folders = []
+    for jar, mid, _name, _note, ok in mods(inst):
+        if not ok or not mid:
+            continue
+        with zipfile.ZipFile(jar) as z:
+            spaces = sorted({n.split("/")[1] for n in z.namelist() if n.startswith("assets/") and n.count("/") >= 2 and n.split("/")[1]})
+            version = str(json.loads(z.read("fabric.mod.json").decode("utf-8", "replace"), strict=False).get("version", "0"))
+        if not spaces:
+            continue
+        sha = _sha512(jar)
+        store.mkdir(parents=True, exist_ok=True)
+        if not (store / f"{sha}.jar").exists():
+            shutil.copy2(jar, store / f"{sha}.jar")
+        safe = re.sub(r"[^a-z0-9_]", "_", mid.lower())
+        d = out / safe
+        d.mkdir(parents=True)
+        (d / "horizon-mod.toml").write_text("\n".join([
+            f'id = "{safe}_java"', f'name = {json.dumps(mid + " (Java)")}', 'version = "0.0.0"', 'api = "0.2"', 'side = "client"', 'capabilities = ["registries"]',
+            "", "[[jar]]", f"id = {json.dumps(mid)}", f"version = {json.dumps(version)}", f'sha512 = "{sha}"',
+            "take = [" + ", ".join(json.dumps(f"assets/{n}") for n in spaces) + "]"]) + "\n")
+        folders.append(d)
+    return folders
+
+
 def game_lang(inst):
     """The language the instance's game uses (options.txt), for the mods' own lines."""
     try:
