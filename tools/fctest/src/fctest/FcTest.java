@@ -52,6 +52,10 @@ public class FcTest implements ModInitializer {
             .sound(BlockSoundSets.AMETHYST_BLOCK).mapColor(MapColor.COLOR_PURPLE).requiresCorrectToolForDrops());
         block("aa_pillar", RotatedPillarBlock::new, BlockBehaviour.Properties.of().strength(2f, 6f).mapColor(MapColor.COLOR_PURPLE)
             .requiresCorrectToolForDrops());
+        // 0.2.1: animated textures (assets only: a tall PNG of frames and a .mcmeta)
+        block("anim_block", Block::new, BlockBehaviour.Properties.of().strength(1f, 3f).lightLevel(s -> 8)
+            .sound(BlockSoundSets.AMETHYST_BLOCK).mapColor(MapColor.COLOR_PURPLE));
+        Registry.register(BuiltInRegistries.ITEM, itemKey("anim_item"), new Item(new Item.Properties().setId(itemKey("anim_item")).rarity(Rarity.RARE)));
         CommandRegistrationCallback.EVENT.register((dispatcher, ctx, selection) ->
             dispatcher.register(Commands.literal("fc").executes(c -> {
                 c.getSource().sendSuccess(() -> Component.literal("§aFC funcionando! §7Servidor Fabric + cliente Fusion."), false);

@@ -1,6 +1,1 @@
-{
- "values": [
-  "fctest:zz_glow_block",
-  "fctest:aa_pillar"
- ]
-}
+{"values": ["fctest:zz_glow_block", "fctest:aa_pillar", "fctest:anim_block"]}

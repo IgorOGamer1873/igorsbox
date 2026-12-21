@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "fctest",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "name": "FC Test",
   "description": "Test mod for FC (Fusion Compatibility): a command, a recipe, a wand that sparks, a gem, a glowing block and a pillar.",
   "license": "GPL-3.0-or-later",

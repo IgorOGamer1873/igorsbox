@@ -1,0 +1,7 @@
+{
+ "variants": {
+  "": {
+   "model": "fctest:block/anim_block"
+  }
+ }
+}

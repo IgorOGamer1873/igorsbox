@@ -1,5 +1,7 @@
 {
  "block.fctest.zz_glow_block": "FC Glow Block",
  "block.fctest.aa_pillar": "FC Pillar",
- "item.fctest.fc_gem": "FC Gem"
+ "item.fctest.fc_gem": "FC Gem",
+ "block.fctest.anim_block": "FC Animated Block",
+ "item.fctest.anim_item": "FC Animated Star"
 }
