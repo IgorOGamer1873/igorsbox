@@ -327,11 +327,14 @@ def fc_test():
         {"id": "gem:lamp", "properties": [["lit", "true", "false"]], "default_state": {"lit": "false"}, "template": "minecraft:redstone_lamp", "hardness": 0.3,
          "explosion_resistance": 0.3, "light": 0, "requires_tool": False, "friction": 0.6, "map_color": 1, "occludes": True, "sounds": "minecraft:glass",
          "states": [{"lit": "true"}, {"lit": "false"}], "outline": boxes * 2, "collision": boxes * 2, "state_light": [15, 0], "same_outline_as_template": True, "same_collision_as_template": True},
-        {"id": "gem:odd", "properties": [["size", "tiny", "big"]], "default_state": {"size": "big"}, "template": None, "hardness": 1, "explosion_resistance": 1,
-         "light": 0, "requires_tool": False, "friction": 0.6, "map_color": 1, "occludes": False, "states": [{"size": "tiny"}, {"size": "big"}],
-         "outline": [[[0, 0, 0, 1, 0.5, 1]], [[0, 0, 0, 1, 1, 1]]], "collision": [[], []], "state_light": [0, 0]}],
+        {"id": "gem:odd", "properties": [["size", "tiny", "big"], ["wet", "true", "false"]], "default_state": {"size": "big", "wet": "false"}, "template": None, "hardness": 1, "explosion_resistance": 1,
+         "light": 0, "requires_tool": False, "friction": 0.6, "map_color": 1, "occludes": False, "states": [{"size": "tiny", "wet": "true"}, {"size": "tiny", "wet": "false"}, {"size": "big", "wet": "true"}, {"size": "big", "wet": "false"}],
+         "outline": [[[0, 0, 0, 1, 0.5, 1]]] * 2 + [[[0, 0, 0, 1, 1, 1]]] * 2, "collision": [[]] * 4, "state_light": [0] * 4},
+        {"id": "gem:goo", "properties": [], "default_state": {}, "template": "minecraft:water", "template_item": "minecraft:air", "hardness": 100, "explosion_resistance": 100,
+         "light": 0, "requires_tool": False, "friction": 0.6, "map_color": 12, "occludes": False, "states": [{}], "outline": [[]], "collision": [[]], "state_light": [0],
+         "same_outline_as_template": True, "same_collision_as_template": True}],
         "items": [{"id": "gem:lamp", "max_stack_size": 64, "rarity": "common", "block": "gem:lamp"}, {"id": "gem:ruby", "max_stack_size": 16, "rarity": "rare"},
-                  {"id": "gem:odd_seed", "max_stack_size": 64, "block": "gem:odd"}],
+                  {"id": "gem:odd_seed", "max_stack_size": 64, "block": "gem:odd"}, {"id": "gem:goo", "max_stack_size": 64, "block": "gem:goo"}],
         "jars": {"gem": {"version": "1.0", "name": "Gem", "path": str(jar)}, "minecraft": {"version": "26.4.1", "path": "/x"}}}
     (fc.server_dir() / "fc-content.json").write_text(js.dumps(export))
     folders = fc.make_content(lambda t: None)
@@ -342,11 +345,16 @@ def fc_test():
     lamp = js.loads((g / "data/gem/horizon/block/lamp.json").read_text())
     assert lamp["template"] == "minecraft:redstone_lamp" and lamp["item"] is True and "shapes" not in lamp and lamp["properties"]["sounds"] == "minecraft:glass", lamp
     odd = js.loads((g / "data/gem/horizon/block/odd.json").read_text())
-    assert odd["template"] == "minecraft:stone" and odd["state_properties"] == {"size": {"type": "enum", "values": ["tiny", "big"]}} and odd["item"] is False, odd
-    assert odd["shapes"] == {"properties": ["size"], "values": {"tiny": [[0, 0, 0, 1, 0.5, 1]], "big": [[0, 0, 0, 1, 1, 1]]}} and odd["collision_shapes"] == {"default": []}, odd
+    assert odd["template"] == "minecraft:stone" and odd["state_properties"] == {"size": {"type": "enum", "values": ["tiny", "big"]}, "wet": {"type": "boolean"}} and odd["item"] is False, odd
+    assert odd["default_state"] == {"size": "tiny", "wet": "true"}, odd  # Java's first values: both sides number the states alike
+    half, full = [[0, 0, 0, 1, 0.5, 1]], [[0, 0, 0, 1, 1, 1]]
+    assert odd["shapes"] == {"properties": ["size", "wet"], "values": {"tiny,true": half, "tiny,false": half, "big,true": full, "big,false": full}} and odd["collision_shapes"] == {"default": []}, odd
     ruby = js.loads((g / "data/gem/horizon/item/ruby.json").read_text()); seed = js.loads((g / "data/gem/horizon/item/odd_seed.json").read_text())
     assert ruby == {"template": "minecraft:stick", "max_stack_size": 16, "rarity": "rare"} and seed["block"] == "gem:odd", (ruby, seed)
     assert not (g / "data/gem/horizon/item/lamp.json").exists()
+    # water has no item, so the mod's goo item is its own (no block) and the goo block has none
+    goo_item = js.loads((g / "data/gem/horizon/item/goo.json").read_text()); goo = js.loads((g / "data/gem/horizon/block/goo.json").read_text())
+    assert goo_item == {"template": "minecraft:stick", "max_stack_size": 64} and goo["item"] is False, (goo_item, goo)
 step("fc: mods, eula, server settings, content for Fusion", fc_test)
 def games_test():
     import shutil, stat

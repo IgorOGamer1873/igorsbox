@@ -21,7 +21,7 @@ from . import fusion, java as javamod, servers, sources
 from .core import S, download, get_json
 
 VERSION = "0.2.0"
-BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.2.0.jar"
+BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.2.1.jar"
 MC = fusion.MC
 API = "fabric-api"  # Modrinth project; every mod of FC needs it
 
@@ -202,10 +202,14 @@ def block_declaration(b):
     else:
         # no vanilla block has these states: stone (no properties) and the block's own, in Java's order
         decl["template"] = "minecraft:stone"
-        decl["state_properties"] = {p[0]: {"type": "enum", "values": p[1:]} for p in props}
-        decl["default_state"] = b["default_state"]
+        decl["state_properties"] = {p[0]: {"type": "boolean"} if sorted(p[1:]) == ["false", "true"] else {"type": "enum", "values": p[1:]}
+                                    for p in props}
+        # Fusion numbers the states with each property's default first; Java numbers them in the
+        # property's own order. The server says which state a block is in, so the "default" here is
+        # only what makes both count the same way: Java's first value.
+        decl["default_state"] = {p[0]: p[1] for p in props}
     decl["properties"] = {k: b[k] for k in ("hardness", "explosion_resistance", "light", "requires_tool", "friction", "map_color", "occludes") if k in b}
-    if b.get("sounds"):
+    if str(b.get("sounds", "")).startswith("minecraft:"):  # Fusion takes a vanilla block's sounds
         decl["properties"]["sounds"] = b["sounds"]
     # light that changes with the state (a lamp that turns on) comes from the template for now
     if not b.get("same_outline_as_template", False):
@@ -229,7 +233,9 @@ def make_content(log=print):
     by_ns = {}
     for b in data["blocks"]:
         by_ns.setdefault(b["id"].split(":")[0], {"blocks": [], "items": []})["blocks"].append(b)
-    block_ids = {b["id"] for b in data["blocks"]}
+    # Fusion gives a block the item of its template: a template without one (water) cannot take the mod's item,
+    # which is then declared on its own
+    block_ids = {b["id"] for b in data["blocks"] if b.get("template_item") != "minecraft:air"}
     for i in data["items"]:
         by_ns.setdefault(i["id"].split(":")[0], {"blocks": [], "items": []})["items"].append(i)
     jars = {mid: Path(j["path"]) for mid, j in data["jars"].items() if mid not in ("minecraft", "fabricloader", "java", "fcbridge")}
@@ -251,7 +257,7 @@ def make_content(log=print):
             decl = {"template": "minecraft:stick", "max_stack_size": i["max_stack_size"]}
             if i.get("rarity") and i["rarity"] != "common":
                 decl["rarity"] = i["rarity"]
-            if i.get("block"):
+            if i.get("block") and i["block"] in block_ids:
                 decl["block"] = i["block"]
             (d / "data" / ns / "horizon" / "item" / f"{path}.json").write_text(json.dumps(decl, indent=1))
         for b in entries["blocks"]:  # a block whose item has its own id keeps "item": false

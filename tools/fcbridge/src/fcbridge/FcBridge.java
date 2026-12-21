@@ -128,15 +128,29 @@ public class FcBridge implements ModInitializer {
         return a;
     }
 
-    static Optional<String> sounds(Block b) {
+    static Optional<Object> soundSet(Block b) {
         try {
             Field f = BlockBehaviour.class.getDeclaredField("blockSoundSet");
             f.setAccessible(true);
-            Optional<?> key = (Optional<?>) f.get(b);
-            return key.map(k -> ((ResourceKey<?>) k).identifier().toString());
+            return ((Optional<?>) f.get(b)).map(k -> (Object) k);
         } catch (ReflectiveOperationException e) {
             return Optional.empty();
         }
+    }
+
+    /** Fusion takes a block's sounds from a vanilla block: the one with the same sound set (named like the set if there is one). */
+    static Optional<String> sounds(Block b) {
+        Optional<Object> set = soundSet(b);
+        if (set.isEmpty()) return Optional.empty();
+        String name = ((ResourceKey<?>) set.get()).identifier().getPath();
+        String found = null;
+        for (Block v : BuiltInRegistries.BLOCK) {
+            Identifier id = BuiltInRegistries.BLOCK.getKey(v);
+            if (!vanilla(id) || !soundSet(v).equals(set)) continue;
+            if (id.getPath().equals(name)) return Optional.of(id.toString());
+            if (found == null) found = id.toString();
+        }
+        return Optional.ofNullable(found);
     }
 
     /** The vanilla block with the same states, of the nearest class: its behaviour, shapes and states are the start. */
@@ -184,6 +198,7 @@ public class FcBridge implements ModInitializer {
             o.add("default_state", stateMap(b.defaultBlockState()));
             Block t = template(b);
             o.addProperty("template", t == null ? null : BuiltInRegistries.BLOCK.getKey(t).toString());
+            if (t != null) o.addProperty("template_item", BuiltInRegistries.ITEM.getKey(t.asItem()).toString());
             BlockState d = b.defaultBlockState();
             o.addProperty("hardness", d.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
             o.addProperty("explosion_resistance", b.getExplosionResistance());
@@ -193,6 +208,7 @@ public class FcBridge implements ModInitializer {
             o.addProperty("map_color", d.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).id);
             o.addProperty("occludes", d.canOcclude());
             sounds(b).ifPresent(s -> o.addProperty("sounds", s));
+            soundSet(b).ifPresent(k -> o.addProperty("sound_set", ((ResourceKey<?>) k).identifier().toString()));
             JsonArray outline = new JsonArray(), collision = new JsonArray(), light = new JsonArray(), maps = new JsonArray();
             for (BlockState s : states) {
                 maps.add(stateMap(s));

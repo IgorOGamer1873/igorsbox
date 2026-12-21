@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "fcbridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "name": "FC Bridge",
   "description": "Fusion Compatibility, server side: puts the mods' blocks and items in Fusion's order and describes them for Igor's Box.",
   "license": "GPL-3.0-or-later",
