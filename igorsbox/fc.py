@@ -404,6 +404,21 @@ def _boxes(rows, props, states):
     return {"properties": names, "values": {",".join(st[n] for n in names): row for st, row in zip(states, rows)}}
 
 
+def state_light(b):
+    """Fusion's `state_light` for a block whose light changes with its state (a lamp that turns on), from the light of
+    each state FC Bridge exported; None when every state has the same light (`properties.light` says it)."""
+    props, states, lights = b.get("properties") or [], b.get("states") or [], b.get("state_light") or []
+    if not props or len(states) != len(lights) or len(set(lights)) < 2:
+        return None
+    names = [p[0] for p in props]
+    default = max(set(lights), key=lights.count)
+    values = {}
+    for st, light in zip(states, lights):
+        if light != default and all(n in st for n in names):
+            values[",".join(str(st[n]) for n in names)] = int(light)
+    return {"properties": names, "values": values, "default": int(default)}
+
+
 def block_declaration(b):
     """A Fusion block declaration from what FC Bridge exported. None = it can not be made yet (the reason is logged)."""
     props = b["properties"]
@@ -422,7 +437,9 @@ def block_declaration(b):
     decl["properties"] = {k: b[k] for k in ("hardness", "explosion_resistance", "light", "requires_tool", "friction", "map_color", "occludes") if k in b}
     if str(b.get("sounds", "")).startswith("minecraft:"):  # Fusion takes a vanilla block's sounds
         decl["properties"]["sounds"] = b["sounds"]
-    # light that changes with the state (a lamp that turns on) comes from the template for now
+    sl = state_light(b)
+    if sl:
+        decl["state_light"] = sl
     if not b.get("same_outline_as_template", False):
         decl["shapes"] = _boxes(b["outline"], props, b["states"])
     if not b.get("same_collision_as_template", False):

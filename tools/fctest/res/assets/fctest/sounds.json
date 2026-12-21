@@ -1,0 +1,8 @@
+{
+  "ping": {
+    "subtitle": "subtitles.fctest.ping",
+    "sounds": [
+      "fctest:ping"
+    ]
+  }
+}

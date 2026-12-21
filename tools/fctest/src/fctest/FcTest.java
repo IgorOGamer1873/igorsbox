@@ -24,12 +24,17 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
 /** FC test mod. 0.1: a command, a recipe and a wand that sparks (server only).
- * 0.2: a gem, a glowing block and a pillar with an axis, registered on purpose out of alphabetical order. */
+ * 0.2: a gem, a glowing block and a pillar with an axis, registered on purpose out of alphabetical order.
+ * 0.3: a lamp that gives light 9 only when lit (per-state light), a sound and a particle of its own (/fcfx). */
 public class FcTest implements ModInitializer {
     static final String NS = "fctest";
 
@@ -56,11 +61,29 @@ public class FcTest implements ModInitializer {
         block("anim_block", Block::new, BlockBehaviour.Properties.of().strength(1f, 3f).lightLevel(s -> 8)
             .sound(BlockSoundSets.AMETHYST_BLOCK).mapColor(MapColor.COLOR_PURPLE));
         Registry.register(BuiltInRegistries.ITEM, itemKey("anim_item"), new Item(new Item.Properties().setId(itemKey("anim_item")).rarity(Rarity.RARE)));
-        CommandRegistrationCallback.EVENT.register((dispatcher, ctx, selection) ->
+        // 0.3: light 9 when lit (the vanilla redstone lamp gives 15), so the light Fusion shows comes from the mod's own number
+        block("fc_lamp", RedstoneLampBlock::new, BlockBehaviour.Properties.of().strength(0.3f)
+            .lightLevel(s -> s.getValue(RedstoneLampBlock.LIT) ? 9 : 0).sound(BlockSoundSets.GLASS).mapColor(MapColor.COLOR_PURPLE));
+        Identifier pingId = Identifier.fromNamespaceAndPath(NS, "ping");
+        SoundEvent ping = Registry.register(BuiltInRegistries.SOUND_EVENT, pingId, SoundEvent.createVariableRangeEvent(pingId));
+        SimpleParticleType spark = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(NS, "spark"), FabricParticleTypes.simple());
+        CommandRegistrationCallback.EVENT.register((dispatcher, ctx, selection) -> {
             dispatcher.register(Commands.literal("fc").executes(c -> {
                 c.getSource().sendSuccess(() -> Component.literal("§aFC funcionando! §7Servidor Fabric + cliente Fusion."), false);
                 return 1;
-            })));
+            }));
+            // the mod's own sound at the player and its own particle in front of them
+            dispatcher.register(Commands.literal("fcfx").executes(c -> {
+                var src = c.getSource();
+                var player = src.getPlayerOrException();
+                var look = player.getLookAngle();
+                double x = player.getX() + look.x * 2, y = player.getEyeY() + look.y * 2, z = player.getZ() + look.z * 2;
+                src.getLevel().sendParticles(spark, x, y, z, 40, 0.4, 0.4, 0.4, 0.0);
+                src.getLevel().playSound(null, player.getX(), player.getY(), player.getZ(), ping, SoundSource.PLAYERS, 1.0f, 1.0f);
+                src.sendSuccess(() -> Component.literal("fcfx"), false);
+                return 1;
+            }));
+        });
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
             handler.getPlayer().sendSystemMessage(Component.literal("§6[FC] §fMod de teste carregado. Digite §e/fc§f.")));

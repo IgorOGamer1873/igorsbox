@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "fctest:block/fc_lamp"
+    },
+    "lit=true": {
+      "model": "fctest:block/fc_lamp_on"
+    }
+  }
+}
