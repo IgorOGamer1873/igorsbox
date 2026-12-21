@@ -264,6 +264,10 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - Tests: the `fusion` step of `tests/test_ui_real.py` (fake release). Run for real: install from the real v0.1.0 release, prepare with the system JDK 25 (57 s) and with the JRE Igor's Box downloads (19 s), title screen offline and with a session on stdin (hidden screen). NOT tested: a real Microsoft account joining a server, Windows.
 - Known old failure (also in 3.5.1): `test_ui_v30.py` step "search" (the anvil search).
 
+## 4.1.1
+- `ui_fusion.FCModsDialog` = `ModsDialog` for FC (a fake instance: mc 26.4.1, fabric, game_dir = FC mods folder, folder "."), Modrinth only (CurseForge later), `skip` = Fabric API's Modrinth id (`P7dR8mSH`) so it is never installed as a dependency. `server_side == "unsupported"` = client-only, marked.
+- GitHub's API allows 60 questions an hour per address without an account, then answers 403. `core.limited(e)` + `core.github_latest(repo)` (github.com/REPO/releases/latest redirects to the tag; the tag page's `<title>Release NAME · …` is the title): `updates.latest` and `fusion.latest` use them when the API is limited; files come from `releases/download/TAG/NAME`. Tested for real with the limit at 0. Releases must keep the names `fusion-VERSION-linux-x86_64.tar.gz`, `SHA256SUMS` and the five Igor's Box packages.
+
 ## 4.1.0 - W Compatibility: FC (Fusion Compatibility)
 - Released with Fusion 0.2.0. `fc.FUSION_NEEDED`: playing with mods updates an older Fusion first. Sources of FC Bridge in `tools/fcbridge`, of the test mod in `tools/fctest` (compiled against the 26.4.1 server, Fabric API and loader jars).
 - 0.1: `fc.py` runs a hidden Fabric 26.4.1 server (127.0.0.1, offline mode, EULA asked first) with Fabric API and the person's mods; Fusion joins with `--server`; the server stops when Fusion closes and is saved when Igor's Box quits.

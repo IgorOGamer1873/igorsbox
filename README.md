@@ -52,7 +52,7 @@ No Minecraft file ever comes from Fusion's release. Linux x86_64 only for now.
 **FC (Fusion Compatibility)** plays Fabric mods with Fusion: *Play with mods (FC)* runs a hidden Fabric server of 26.4.1 in your computer (127.0.0.1 only,
 offline mode, the Minecraft EULA asked first) with Fabric API and the mods of the *FC mods folder*, and Fusion joins it. The mods run in Java on the server;
 FC Bridge, a small server mod that comes with Igor's Box, puts their blocks and items in Fusion's order and describes them, and Igor's Box turns that into
-Fusion content mods (textures, models and animations come from the mods' own jars). Worlds are chosen in a list, each with its own game mode, difficulty and commands.
+Fusion content mods (textures, models and animations come from the mods' own jars). Worlds are chosen in a list, each with its own game mode, difficulty and commands. *Download mods* gets Fabric mods from Modrinth straight into the FC mods folder.
 Works: mods that only the server needs, and blocks and items (tested with Biomes O' Plenty). Not yet: new mobs, chests and machines that draw things, mod screens,
 particles, mod sounds and liquids. Needs Fusion 0.2.0 or newer (updated by itself).
 
@@ -90,6 +90,15 @@ Newest first. Click to open.
 
 <details>
 <summary><b>4.X.X</b></summary>
+
+<details>
+<summary><b>4.1.1</b></summary>
+
+- **Download mods for FC:** a *Download mods* button in the Fusion window searches Modrinth for Fabric mods of 26.4.1 and puts them in the FC mods folder, with what they need (Fabric API is left out: Igor's Box already puts its own in the server). Mods that only run in the client are marked. CurseForge comes later.
+- **GitHub's limit:** without an account, GitHub's API answers only 60 questions an hour per internet connection, and after that it answered "403 Client Error" when looking for a new Igor's Box or Fusion. Now Igor's Box then asks github.com's normal pages, which have no such limit.
+- *Open folder*, *FC mods folder* and *Remove Fusion* moved to the *More* menu of the Fusion window.
+
+</details>
 
 <details>
 <summary><b>4.1.0 - W Compatibility</b></summary>

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .i18n import _tr
 from . import __version__, paths
-from .core import S, download
+from .core import S, download, github_latest, limited
 
 REPO = "IgorOGamer1873/igorsbox"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -39,8 +39,22 @@ def parse(data):
 
 def latest():
     r = S.get(API, timeout=15, headers={"Accept": "application/vnd.github+json"})
-    r.raise_for_status()
+    try:
+        r.raise_for_status()
+    except Exception as e:  # noqa: BLE001
+        if not limited(e):
+            raise
+        return from_site()
     return parse(r.json())
+
+
+def from_site():
+    """The same as `parse`, from github.com's pages, for when the API limits this connection. Without the notes."""
+    tag, title = github_latest(REPO)
+    base, name = f"https://github.com/{REPO}/releases/download/{tag}", asset_name()
+    return {"version": tag.lstrip("v"), "title": title[:80], "url": f"https://github.com/{REPO}/releases/tag/{tag}",
+            "notes": _tr("GitHub is limiting questions from this connection for a while, so the notes did not come. They are on the release page."),
+            "asset": {"name": name, "url": f"{base}/{name}", "size": None} if name else None, "sha256": "", "sums_url": f"{base}/SHA256SUMS"}
 
 
 def is_newer(info, current=__version__):

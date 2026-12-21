@@ -465,6 +465,41 @@ def fc_mods_download_test():
         modrinth.search, modrinth.install_project, U.run_async = real_search, real_install, real_async
     fd.close()
 step("fc: download mods from Modrinth", fc_mods_download_test)
+
+
+def github_limit_test():
+    """GitHub's API answers 403 (60 questions an hour): the newest versions come from github.com's pages."""
+    import requests
+    from igorsbox import core, updates, fusion as fu
+    class R:
+        def __init__(self, code, text="", headers=None, url=""):
+            self.status_code, self.text, self.headers, self.url = code, text, headers or {}, url
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise requests.HTTPError(f"{self.status_code} Client Error", response=self)
+        def json(self): return {}
+    pages = {"https://github.com/IgorOGamer1873/igorsbox/releases/latest": R(302, headers={"Location": "https://github.com/IgorOGamer1873/igorsbox/releases/tag/v9.9.9"}),
+             "https://github.com/IgorOGamer1873/igorsbox/releases/tag/v9.9.9": R(200, "<title>Release 9.9.9 - Big &amp; New · IgorOGamer1873/igorsbox · GitHub</title>"),
+             "https://github.com/IgorOGamer1873/fusion/releases/latest": R(302, headers={"Location": "https://github.com/IgorOGamer1873/fusion/releases/tag/v0.9.0"}),
+             "https://github.com/IgorOGamer1873/fusion/releases/tag/v0.9.0": R(200, "<title>Release Fusion 0.9.0 · x</title>")}
+    asked, real = [], core.S.get
+    def fake(url, *a, **k):
+        asked.append(url)
+        return R(403) if url.startswith("https://api.github.com/") else pages[url]
+    core.S.get = fake
+    try:
+        i = updates.latest()
+        assert (i["version"], i["title"]) == ("9.9.9", "9.9.9 - Big & New") and updates.is_newer(i, "4.1.1"), i
+        assert i["asset"]["url"] == f"https://github.com/IgorOGamer1873/igorsbox/releases/download/v9.9.9/{updates.asset_name()}" and i["sums_url"].endswith("/v9.9.9/SHA256SUMS"), i
+        assert fu.latest() == ("0.9.0", "https://github.com/IgorOGamer1873/fusion/releases/download/v0.9.0/fusion-0.9.0-linux-x86_64.tar.gz",
+                               "https://github.com/IgorOGamer1873/fusion/releases/download/v0.9.0/SHA256SUMS")
+        # any other error is still an error
+        core.S.get = lambda url, *a, **k: R(500)
+        try: updates.latest(); raise AssertionError("500 passed")
+        except requests.HTTPError: pass
+    finally:
+        core.S.get = real
+step("github: the API limit (403) falls back to github.com", github_limit_test)
 def games_test():
     import shutil, stat
     from igorsbox import games as gm

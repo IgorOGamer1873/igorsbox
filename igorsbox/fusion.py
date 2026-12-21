@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .i18n import _tr
 from . import paths, java as javamod
-from .core import S, NO_WINDOW, download, rule_ok
+from .core import S, NO_WINDOW, download, github_latest, limited, rule_ok
 
 REPO = "IgorOGamer1873/fusion"
 MC = "26.4.1"
@@ -58,7 +58,15 @@ def installed():
 def latest():
     """(version, archive url, SHA256SUMS url) of the newest release."""
     r = S.get(f"https://api.github.com/repos/{REPO}/releases/latest", timeout=20)
-    r.raise_for_status()
+    try:
+        r.raise_for_status()
+    except Exception as e:  # noqa: BLE001
+        if not limited(e):
+            raise
+        # the API limits this connection for a while: github.com's own pages, and the file names every release uses
+        tag = github_latest(REPO)[0]
+        version, base = tag.lstrip("v"), f"https://github.com/{REPO}/releases/download/{tag}"
+        return version, f"{base}/fusion-{version}-{ASSET}", f"{base}/SHA256SUMS"
     rel = r.json()
     assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
     arc = next((n for n in assets if n.endswith(ASSET)), None)

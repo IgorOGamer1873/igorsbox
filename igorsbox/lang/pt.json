@@ -4157,5 +4157,7 @@
  "Fabric mods for Minecraft {} from Modrinth, into the FC mods folder": "Mods de Fabric para o Minecraft {} do Modrinth, direto na pasta de mods do FC",
  "Download mods for FC": "Baixar mods para o FC",
  "This mod only runs in the game (the client), and FC does not run client mods: it would be left out.": "Este mod só roda no jogo (no cliente), e o FC não roda mods de cliente: ele ficaria de fora.",
- "Fabric mods for FC from Modrinth. What they need comes along. CurseForge comes later.": "Mods de Fabric para o FC, do Modrinth. O que eles precisam vem junto. O CurseForge vem depois."
+ "Fabric mods for FC from Modrinth. What they need comes along. CurseForge comes later.": "Mods de Fabric para o FC, do Modrinth. O que eles precisam vem junto. O CurseForge vem depois.",
+ "GitHub did not say which version is the newest. Try again later.": "O GitHub não disse qual é a versão mais nova. Tente de novo mais tarde.",
+ "GitHub is limiting questions from this connection for a while, so the notes did not come. They are on the release page.": "O GitHub está limitando as perguntas desta conexão por um tempo, então as notas não vieram. Elas estão na página da release."
 }

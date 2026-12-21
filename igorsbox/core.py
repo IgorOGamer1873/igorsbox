@@ -17,6 +17,32 @@ from . import paths
 UA = "IgorsBox/2.0 (Minecraft toolbox)"
 S = requests.Session()
 S.headers["User-Agent"] = UA
+
+
+def limited(e):
+    """Whether an error is GitHub's API saying "too many questions from this address" (60 an hour without an account)."""
+    r = getattr(e, "response", None)
+    return isinstance(e, requests.HTTPError) and r is not None and r.status_code in (403, 429)
+
+
+def github_latest(repo):
+    """(tag, title) of a repository's newest release, from github.com itself and not from its API (which has that limit):
+    /releases/latest redirects to the release's own page, whose <title> names it."""
+    import html as _html
+    import re as _re
+    from urllib.parse import unquote
+    r = S.get(f"https://github.com/{repo}/releases/latest", timeout=15, allow_redirects=False)
+    m = _re.search(r"/releases/tag/([^/?#]+)$", r.headers.get("Location", ""))
+    if r.status_code not in (301, 302, 303, 307, 308) or not m:
+        raise RuntimeError(_tr("GitHub did not say which version is the newest. Try again later."))
+    tag, title = unquote(m.group(1)), ""
+    try:
+        page = S.get(r.headers["Location"], timeout=15)
+        t = _re.search(r"<title>Release (.*?) · ", page.text)
+        title = _html.unescape(t.group(1)) if t else ""
+    except requests.RequestException:
+        pass
+    return tag, title
 ARM = platform.machine().lower() in ("aarch64", "arm64")
 OS_NAME = "windows" if paths.IS_WIN else ("osx" if sys.platform == "darwin" else "linux")
 CP_SEP = ";" if paths.IS_WIN else ":"  # classpath separator
