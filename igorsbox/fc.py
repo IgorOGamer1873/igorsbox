@@ -1,21 +1,27 @@
-"""FC (Fusion Compatibility) 0.1: Fabric mods with Fusion. No Qt.
+"""FC (Fusion Compatibility) 0.2: Fabric mods with Fusion. No Qt.
 
 A Fabric server of Minecraft 26.4.1 runs hidden in this computer (127.0.0.1 only) with the mods, and Fusion
 joins it. The mods run in Java on the server; Fusion draws what the server sends. FC 0.1 runs mods that only
-the server needs (commands, recipes, game rules, things made of vanilla blocks and items). Mods that bring new
-blocks, items or screens need the client too: that is FC 0.2 and later.
+the server needs (commands, recipes, game rules, things made of vanilla blocks and items).
+FC 0.2 adds blocks and items: FC Bridge (a server mod that comes with Igor's Box) puts them in Fusion's order and
+writes fc-content.json; `make_content` turns that into Fusion content mods (a vanilla template per block, the
+mod's own textures and models from its jar); Fusion takes Fabric's registry sync (FUSION_FC=1) and checks the ids.
+Mods with their own screens, entities or drawing code still need the client part in Java: later versions.
 
 Folders: DATA/fusion/fc/server (the server and its world) and DATA/fusion/fc/mods (the person's mods)."""
+import hashlib
 import json
 import random
 import shutil
 import zipfile
+from pathlib import Path
 
 from .i18n import _tr
 from . import fusion, java as javamod, servers, sources
 from .core import S, download, get_json
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
+BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.2.0.jar"
 MC = fusion.MC
 API = "fabric-api"  # Modrinth project; every mod of FC needs it
 
@@ -126,6 +132,8 @@ def install(settings, prog):
     for old in (d / "mods").glob("*.jar"):
         if not old.name.startswith("fabric-api-"):
             old.unlink()
+    shutil.copy2(BRIDGE, d / "mods" / BRIDGE.name)
+    (d / "fc-content.json").unlink(missing_ok=True)
     for jar, _mid, _name, _note, used in mods():
         if used:
             shutil.copy2(jar, d / "mods" / jar.name)
@@ -156,3 +164,115 @@ def server_command(java, max_mem=3072):
 def is_ready(line):
     """The server line that says it accepts players."""
     return "]: Done (" in line or line.startswith("Done (")
+
+
+# ---------- FC 0.2: content mods for Fusion ----------
+
+def content_dir():
+    return home() / "content"
+
+
+def _sha512(path):
+    h = hashlib.sha512()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def _asset_namespaces(jar):
+    with zipfile.ZipFile(jar) as z:
+        return sorted({n.split("/")[1] for n in z.namelist() if n.startswith("assets/") and n.count("/") >= 2 and n.split("/")[1]})
+
+
+def _boxes(rows, props, states):
+    """Shapes per state as Fusion's `shapes` (keyed by every property), or a single default."""
+    if all(r == rows[0] for r in rows):
+        return {"default": rows[0]}
+    names = [p[0] for p in props]
+    return {"properties": names, "values": {",".join(st[n] for n in names): row for st, row in zip(states, rows)}}
+
+
+def block_declaration(b):
+    """A Fusion block declaration from what FC Bridge exported. None = it can not be made yet (the reason is logged)."""
+    props = b["properties"]
+    decl = {"item": False}
+    if b.get("template"):
+        decl["template"] = b["template"]  # same properties and values, in the same order: the states match one to one
+    else:
+        # no vanilla block has these states: stone (no properties) and the block's own, in Java's order
+        decl["template"] = "minecraft:stone"
+        decl["state_properties"] = {p[0]: {"type": "enum", "values": p[1:]} for p in props}
+        decl["default_state"] = b["default_state"]
+    decl["properties"] = {k: b[k] for k in ("hardness", "explosion_resistance", "light", "requires_tool", "friction", "map_color", "occludes") if k in b}
+    if b.get("sounds"):
+        decl["properties"]["sounds"] = b["sounds"]
+    # light that changes with the state (a lamp that turns on) comes from the template for now
+    if not b.get("same_outline_as_template", False):
+        decl["shapes"] = _boxes(b["outline"], props, b["states"])
+    if not b.get("same_collision_as_template", False):
+        decl["collision_shapes"] = _boxes(b["collision"], props, b["states"])
+    return decl
+
+
+def make_content(log=print):
+    """fc-content.json (written by FC Bridge when the server starts) -> one Fusion content mod per namespace,
+    in content_dir(); the mods' jars are staged in Fusion's jar store. -> list of content mod folders."""
+    data = json.loads((server_dir() / "fc-content.json").read_text())
+    if data.get("format") != 1:
+        raise RuntimeError(_tr("FC Bridge wrote a format this Igor's Box does not know. Update Igor's Box."))
+    out = content_dir()
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    store = fusion.game() / "jars"
+    store.mkdir(parents=True, exist_ok=True)
+    by_ns = {}
+    for b in data["blocks"]:
+        by_ns.setdefault(b["id"].split(":")[0], {"blocks": [], "items": []})["blocks"].append(b)
+    block_ids = {b["id"] for b in data["blocks"]}
+    for i in data["items"]:
+        by_ns.setdefault(i["id"].split(":")[0], {"blocks": [], "items": []})["items"].append(i)
+    jars = {mid: Path(j["path"]) for mid, j in data["jars"].items() if mid not in ("minecraft", "fabricloader", "java", "fcbridge")}
+    folders = []
+    for ns, entries in sorted(by_ns.items()):
+        d = out / ns
+        (d / "data" / ns / "horizon" / "block").mkdir(parents=True)
+        (d / "data" / ns / "horizon" / "item").mkdir(parents=True)
+        block_items = set()
+        for b in entries["blocks"]:
+            decl = block_declaration(b)
+            path = b["id"].split(":", 1)[1]
+            (d / "data" / ns / "horizon" / "block" / f"{path}.json").write_text(json.dumps(decl, indent=1))
+        for i in entries["items"]:
+            path = i["id"].split(":", 1)[1]
+            if i.get("block") == i["id"] and i["id"] in block_ids:
+                block_items.add(i["id"])
+                continue
+            decl = {"template": "minecraft:stick", "max_stack_size": i["max_stack_size"]}
+            if i.get("rarity") and i["rarity"] != "common":
+                decl["rarity"] = i["rarity"]
+            if i.get("block"):
+                decl["block"] = i["block"]
+            (d / "data" / ns / "horizon" / "item" / f"{path}.json").write_text(json.dumps(decl, indent=1))
+        for b in entries["blocks"]:  # a block whose item has its own id keeps "item": false
+            if b["id"] in block_items:
+                f = d / "data" / ns / "horizon" / "block" / f"{b['id'].split(':', 1)[1]}.json"
+                decl = json.loads(f.read_text()); decl["item"] = True; f.write_text(json.dumps(decl, indent=1))
+        # the jar with this namespace's assets: the Fabric mod with that id, else the first that has assets/<ns>
+        jar = jars.get(ns) or next((p for p in jars.values() if p.is_file() and ns in _asset_namespaces(p)), None)
+        lines = [f'id = "{ns}"', f'name = "{ns} (FC)"', 'version = "0.0.0"', 'api = "0.2"', 'side = "both"', 'capabilities = ["registries"]']
+        if jar and jar.is_file():
+            sha = _sha512(jar)
+            if not (store / f"{sha}.jar").exists():
+                shutil.copy2(jar, store / f"{sha}.jar")
+            mid = next((m for m, p in jars.items() if p == jar), ns)
+            take = [f"assets/{n}" for n in _asset_namespaces(jar)]
+            lines += ["", "[[jar]]", f'id = "{mid}"', f'version = "{data["jars"][mid]["version"]}"', f'sha512 = "{sha}"']
+            if take:
+                lines.append("take = [" + ", ".join(json.dumps(t) for t in take) + "]")
+        else:
+            log(f"[FC] {ns}: no jar with its textures was found; its blocks will have no model")
+        (d / "horizon-mod.toml").write_text("\n".join(lines) + "\n")
+        folders.append(d)
+        log(f"[FC] {ns}: {len(entries['blocks'])} blocks, {len(entries['items'])} items for Fusion")
+    return folders

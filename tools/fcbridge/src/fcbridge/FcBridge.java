@@ -1,0 +1,246 @@
+package fcbridge;
+
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.impl.registry.sync.RemappableRegistry;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * FC Bridge (Fusion Compatibility), server side.
+ * 1. Puts the mods' blocks and items in Fusion's order: after vanilla, blocks by (namespace, path), items by full id.
+ *    Fusion numbers a content mod's entries that way, so both sides agree on every block-state and item id.
+ * 2. Writes fc-content.json: what Igor's Box needs to make a Fusion content mod for each Fabric mod.
+ */
+public class FcBridge implements ModInitializer {
+    static final Logger LOG = LoggerFactory.getLogger("fcbridge");
+    static final int FORMAT = 1;
+
+    @Override
+    public void onInitialize() {
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            try {
+                int blocks = reorder(BuiltInRegistries.BLOCK, Comparator.comparing((Identifier id) -> id.getNamespace()).thenComparing(Identifier::getPath));
+                int items = reorder(BuiltInRegistries.ITEM, Comparator.comparing(Identifier::toString));
+                Path out = FabricLoader.getInstance().getGameDir().resolve("fc-content.json");
+                Files.writeString(out, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(export()));
+                LOG.info("FC Bridge: {} mod blocks and {} mod items in Fusion's order; wrote {}", blocks, items, out.getFileName());
+            } catch (Exception e) {
+                throw new RuntimeException("FC Bridge could not prepare the server for Fusion", e);
+            }
+        });
+    }
+
+    static boolean vanilla(Identifier id) {
+        return id.getNamespace().equals("minecraft");
+    }
+
+    /** Vanilla keeps its ids (it registers first); the rest follow in the given order. -> how many were mod entries */
+    static <T> int reorder(Registry<T> registry, Comparator<Identifier> order) throws Exception {
+        List<Identifier> ids = new ArrayList<>(registry.keySet());
+        ids.sort(Comparator.comparingInt(id -> registry.getId(registry.getValue(id))));
+        List<Identifier> mods = new ArrayList<>();
+        Object2IntMap<Identifier> map = new Object2IntLinkedOpenHashMap<>();
+        int next = 0;
+        for (Identifier id : ids) {
+            if (vanilla(id)) {
+                if (registry.getId(registry.getValue(id)) != next) {
+                    throw new IllegalStateException("a vanilla entry is not where vanilla puts it: " + id);
+                }
+                map.put(id, next++);
+            } else {
+                mods.add(id);
+            }
+        }
+        mods.sort(order);
+        for (Identifier id : mods) map.put(id, next++);
+        if (!mods.isEmpty()) ((RemappableRegistry) registry).remap(map, RemappableRegistry.RemapMode.AUTHORITATIVE);
+        for (Identifier id : mods) {
+            if (registry.getId(registry.getValue(id)) != map.getInt(id)) throw new IllegalStateException("remap did not take: " + id);
+        }
+        return mods.size();
+    }
+
+    // ---------- export ----------
+
+    static List<List<String>> signature(Block b) {
+        List<List<String>> out = new ArrayList<>();
+        List<Property<?>> props = new ArrayList<>(b.getStateDefinition().getProperties());
+        props.sort(Comparator.comparing(Property::getName));
+        for (Property<?> p : props) {
+            List<String> v = new ArrayList<>();
+            v.add(p.getName());
+            for (Object value : p.getPossibleValues()) v.add(name(p, value));
+            out.add(v);
+        }
+        return out;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static String name(Property p, Object value) {
+        return p.getName((Comparable) value);
+    }
+
+    static JsonObject stateMap(BlockState s) {
+        JsonObject o = new JsonObject();
+        List<Property<?>> props = new ArrayList<>(s.getProperties());
+        props.sort(Comparator.comparing(Property::getName));
+        for (Property<?> p : props) o.addProperty(p.getName(), name(p, s.getValue(p)));
+        return o;
+    }
+
+    static JsonArray boxes(VoxelShape shape) {
+        JsonArray a = new JsonArray();
+        for (AABB box : shape.toAabbs()) {
+            JsonArray b = new JsonArray();
+            for (double d : new double[] {box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ}) b.add(Math.round(d * 1e6) / 1e6);
+            a.add(b);
+        }
+        return a;
+    }
+
+    static Optional<String> sounds(Block b) {
+        try {
+            Field f = BlockBehaviour.class.getDeclaredField("blockSoundSet");
+            f.setAccessible(true);
+            Optional<?> key = (Optional<?>) f.get(b);
+            return key.map(k -> ((ResourceKey<?>) k).identifier().toString());
+        } catch (ReflectiveOperationException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** The vanilla block with the same states, of the nearest class: its behaviour, shapes and states are the start. */
+    static Block template(Block b) {
+        List<List<String>> sig = signature(b);
+        Block best = null;
+        int bestScore = -1;
+        for (Block v : BuiltInRegistries.BLOCK) {
+            if (!vanilla(BuiltInRegistries.BLOCK.getKey(v)) || !signature(v).equals(sig)) continue;
+            int score = 0;
+            if (v.getClass() == b.getClass()) score += 100;
+            else if (v.getClass().isAssignableFrom(b.getClass())) score += 50;
+            BlockState vs = v.defaultBlockState(), bs = b.defaultBlockState();
+            if (vs.getRenderShape() == bs.getRenderShape()) score += 10;
+            if (boxes(vs.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)).equals(boxes(bs.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)))) score += 5;
+            if (vs.canOcclude() == bs.canOcclude()) score += 2;
+            if (score > bestScore) { best = v; bestScore = score; }
+        }
+        return best;
+    }
+
+    static JsonObject export() {
+        JsonObject root = new JsonObject();
+        root.addProperty("format", FORMAT);
+        root.addProperty("minecraft", net.minecraft.SharedConstants.getCurrentVersion().name());
+        JsonArray blocks = new JsonArray(), items = new JsonArray();
+        JsonObject jars = new JsonObject();
+        for (Block b : BuiltInRegistries.BLOCK) {
+            Identifier id = BuiltInRegistries.BLOCK.getKey(b);
+            if (vanilla(id)) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("id", id.toString());
+            o.addProperty("network_id", BuiltInRegistries.BLOCK.getId(b));
+            o.addProperty("class", b.getClass().getName());
+            List<BlockState> states = b.getStateDefinition().getPossibleStates();
+            o.addProperty("first_state", Block.BLOCK_STATE_REGISTRY.getId(states.get(0)));
+            o.addProperty("state_count", states.size());
+            JsonArray props = new JsonArray();
+            for (List<String> p : signature(b)) {
+                JsonArray a = new JsonArray();
+                p.forEach(a::add);
+                props.add(a);
+            }
+            o.add("properties", props);
+            o.add("default_state", stateMap(b.defaultBlockState()));
+            Block t = template(b);
+            o.addProperty("template", t == null ? null : BuiltInRegistries.BLOCK.getKey(t).toString());
+            BlockState d = b.defaultBlockState();
+            o.addProperty("hardness", d.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+            o.addProperty("explosion_resistance", b.getExplosionResistance());
+            o.addProperty("light", d.getLightEmission());
+            o.addProperty("requires_tool", d.requiresCorrectToolForDrops());
+            o.addProperty("friction", b.getFriction());
+            o.addProperty("map_color", d.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).id);
+            o.addProperty("occludes", d.canOcclude());
+            sounds(b).ifPresent(s -> o.addProperty("sounds", s));
+            JsonArray outline = new JsonArray(), collision = new JsonArray(), light = new JsonArray(), maps = new JsonArray();
+            for (BlockState s : states) {
+                maps.add(stateMap(s));
+                outline.add(boxes(s.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)));
+                collision.add(boxes(s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)));
+                light.add(s.getLightEmission());
+            }
+            o.add("states", maps);
+            o.add("outline", outline);
+            o.add("collision", collision);
+            o.add("state_light", light);
+            if (t != null) {
+                JsonArray tOutline = new JsonArray(), tCollision = new JsonArray();
+                for (BlockState s : t.getStateDefinition().getPossibleStates()) {
+                    tOutline.add(boxes(s.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)));
+                    tCollision.add(boxes(s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)));
+                }
+                o.addProperty("same_outline_as_template", tOutline.equals(outline));
+                o.addProperty("same_collision_as_template", tCollision.equals(collision));
+            }
+            blocks.add(o);
+        }
+        for (Item i : BuiltInRegistries.ITEM) {
+            Identifier id = BuiltInRegistries.ITEM.getKey(i);
+            if (vanilla(id)) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("id", id.toString());
+            o.addProperty("network_id", BuiltInRegistries.ITEM.getId(i));
+            o.addProperty("class", i.getClass().getName());
+            o.addProperty("max_stack_size", i.getDefaultMaxStackSize());
+            Rarity r = i.components().get(DataComponents.RARITY);
+            if (r != null) o.addProperty("rarity", r.getSerializedName());
+            if (i instanceof BlockItem bi) o.addProperty("block", BuiltInRegistries.BLOCK.getKey(bi.getBlock()).toString());
+            items.add(o);
+        }
+        for (var mod : FabricLoader.getInstance().getAllMods()) {
+            var paths = mod.getOrigin().getKind() == net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH ? mod.getOrigin().getPaths() : List.<Path>of();
+            if (paths.size() == 1 && paths.get(0).toString().endsWith(".jar")) {
+                JsonObject j = new JsonObject();
+                j.addProperty("version", mod.getMetadata().getVersion().getFriendlyString());
+                j.addProperty("name", mod.getMetadata().getName());
+                j.addProperty("path", paths.get(0).toAbsolutePath().toString());
+                jars.add(mod.getMetadata().getId(), j);
+            }
+        }
+        root.add("blocks", blocks);
+        root.add("items", items);
+        root.add("jars", jars);
+        return root;
+    }
+}

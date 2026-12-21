@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "fcbridge",
+  "version": "0.2.0",
+  "name": "FC Bridge",
+  "description": "Fusion Compatibility, server side: puts the mods' blocks and items in Fusion's order and describes them for Igor's Box.",
+  "license": "GPL-3.0-or-later",
+  "environment": "server",
+  "entrypoints": { "main": ["fcbridge.FcBridge"] },
+  "depends": { "fabricloader": ">=0.17", "minecraft": "26.4.1", "fabric-api": "*" }
+}

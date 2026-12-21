@@ -12,13 +12,46 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
 
-/** FC test mod: only the server needs it. A command, a recipe (in data/) and a wand that sparks. */
+/** FC test mod. 0.1: a command, a recipe and a wand that sparks (server only).
+ * 0.2: a gem, a glowing block and a pillar with an axis, registered on purpose out of alphabetical order. */
 public class FcTest implements ModInitializer {
+    static final String NS = "fctest";
+
+    static ResourceKey<Item> itemKey(String path) {
+        return ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(NS, path));
+    }
+
+    static Block block(String path, java.util.function.Function<BlockBehaviour.Properties, Block> make, BlockBehaviour.Properties props) {
+        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(NS, path));
+        Block b = Registry.register(BuiltInRegistries.BLOCK, key, make.apply(props.setId(key)));
+        Registry.register(BuiltInRegistries.ITEM, itemKey(path), new BlockItem(b, new Item.Properties().setId(itemKey(path)).useBlockDescriptionPrefix()));
+        return b;
+    }
+
     @Override
     public void onInitialize() {
+        // the order is not alphabetical on purpose: Fusion numbers them alphabetically, FC Bridge reorders the server
+        Registry.register(BuiltInRegistries.ITEM, itemKey("fc_gem"), new Item(new Item.Properties().setId(itemKey("fc_gem")).rarity(Rarity.UNCOMMON)));
+        block("zz_glow_block", Block::new, BlockBehaviour.Properties.of().strength(1.5f, 6f).lightLevel(s -> 12)
+            .sound(BlockSoundSets.AMETHYST_BLOCK).mapColor(MapColor.COLOR_PURPLE).requiresCorrectToolForDrops());
+        block("aa_pillar", RotatedPillarBlock::new, BlockBehaviour.Properties.of().strength(2f, 6f).mapColor(MapColor.COLOR_PURPLE)
+            .requiresCorrectToolForDrops());
         CommandRegistrationCallback.EVENT.register((dispatcher, ctx, selection) ->
             dispatcher.register(Commands.literal("fc").executes(c -> {
                 c.getSource().sendSuccess(() -> Component.literal("§aFC funcionando! §7Servidor Fabric + cliente Fusion."), false);

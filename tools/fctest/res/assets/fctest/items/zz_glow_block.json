@@ -1,0 +1,6 @@
+{
+ "model": {
+  "type": "minecraft:model",
+  "model": "fctest:block/zz_glow_block"
+ }
+}

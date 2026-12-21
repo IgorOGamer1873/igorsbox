@@ -1,11 +1,19 @@
 {
   "schemaVersion": 1,
   "id": "fctest",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "FC Test",
-  "description": "Test mod for FC (Fusion Compatibility): a command, a recipe and a wand that sparks. Server only.",
+  "description": "Test mod for FC (Fusion Compatibility): a command, a recipe, a wand that sparks, a gem, a glowing block and a pillar.",
   "license": "GPL-3.0-or-later",
   "environment": "*",
-  "entrypoints": { "main": ["fctest.FcTest"] },
-  "depends": { "fabricloader": ">=0.17", "minecraft": "26.4.1", "fabric-api": "*" }
+  "entrypoints": {
+    "main": [
+      "fctest.FcTest"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.17",
+    "minecraft": "26.4.1",
+    "fabric-api": "*"
+  }
 }

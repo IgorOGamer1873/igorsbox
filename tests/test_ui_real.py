@@ -318,7 +318,36 @@ def fc_test():
     from igorsbox.ui_fusion import FusionDialog
     d = FusionDialog(w); d.show(); app.processEvents()
     assert d.fc_btn.isVisible() and not w.fc_running(); d.close()
-step("fc: mods, eula, server settings", fc_test)
+    # 0.2: what FC Bridge exports becomes a Fusion content mod
+    jar = md / "gem.jar"
+    with zipfile.ZipFile(jar, "w") as z:
+        z.writestr("fabric.mod.json", js.dumps({"id": "gem"})); z.writestr("assets/gem/lang/en_us.json", "{}"); z.writestr("assets/minecraft/atlases/blocks.json", "{}")
+    boxes = [[[0, 0, 0, 1, 1, 1]]]
+    export = {"format": 1, "blocks": [
+        {"id": "gem:lamp", "properties": [["lit", "true", "false"]], "default_state": {"lit": "false"}, "template": "minecraft:redstone_lamp", "hardness": 0.3,
+         "explosion_resistance": 0.3, "light": 0, "requires_tool": False, "friction": 0.6, "map_color": 1, "occludes": True, "sounds": "minecraft:glass",
+         "states": [{"lit": "true"}, {"lit": "false"}], "outline": boxes * 2, "collision": boxes * 2, "state_light": [15, 0], "same_outline_as_template": True, "same_collision_as_template": True},
+        {"id": "gem:odd", "properties": [["size", "tiny", "big"]], "default_state": {"size": "big"}, "template": None, "hardness": 1, "explosion_resistance": 1,
+         "light": 0, "requires_tool": False, "friction": 0.6, "map_color": 1, "occludes": False, "states": [{"size": "tiny"}, {"size": "big"}],
+         "outline": [[[0, 0, 0, 1, 0.5, 1]], [[0, 0, 0, 1, 1, 1]]], "collision": [[], []], "state_light": [0, 0]}],
+        "items": [{"id": "gem:lamp", "max_stack_size": 64, "rarity": "common", "block": "gem:lamp"}, {"id": "gem:ruby", "max_stack_size": 16, "rarity": "rare"},
+                  {"id": "gem:odd_seed", "max_stack_size": 64, "block": "gem:odd"}],
+        "jars": {"gem": {"version": "1.0", "name": "Gem", "path": str(jar)}, "minecraft": {"version": "26.4.1", "path": "/x"}}}
+    (fc.server_dir() / "fc-content.json").write_text(js.dumps(export))
+    folders = fc.make_content(lambda t: None)
+    assert [f.name for f in folders] == ["gem"], folders
+    g = folders[0]; man = (g / "horizon-mod.toml").read_text()
+    assert 'id = "gem"' in man and 'take = ["assets/gem", "assets/minecraft"]' in man and 'api = "0.2"' in man, man
+    sha = man.split('sha512 = "')[1][:128]; assert (fusion_game := __import__("igorsbox.fusion", fromlist=["x"]).game() / "jars" / f"{sha}.jar").exists()
+    lamp = js.loads((g / "data/gem/horizon/block/lamp.json").read_text())
+    assert lamp["template"] == "minecraft:redstone_lamp" and lamp["item"] is True and "shapes" not in lamp and lamp["properties"]["sounds"] == "minecraft:glass", lamp
+    odd = js.loads((g / "data/gem/horizon/block/odd.json").read_text())
+    assert odd["template"] == "minecraft:stone" and odd["state_properties"] == {"size": {"type": "enum", "values": ["tiny", "big"]}} and odd["item"] is False, odd
+    assert odd["shapes"] == {"properties": ["size"], "values": {"tiny": [[0, 0, 0, 1, 0.5, 1]], "big": [[0, 0, 0, 1, 1, 1]]}} and odd["collision_shapes"] == {"default": []}, odd
+    ruby = js.loads((g / "data/gem/horizon/item/ruby.json").read_text()); seed = js.loads((g / "data/gem/horizon/item/odd_seed.json").read_text())
+    assert ruby == {"template": "minecraft:stick", "max_stack_size": 16, "rarity": "rare"} and seed["block"] == "gem:odd", (ruby, seed)
+    assert not (g / "data/gem/horizon/item/lamp.json").exists()
+step("fc: mods, eula, server settings, content for Fusion", fc_test)
 def games_test():
     import shutil, stat
     from igorsbox import games as gm

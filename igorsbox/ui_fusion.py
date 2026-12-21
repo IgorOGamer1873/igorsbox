@@ -158,7 +158,13 @@ class FusionDialog(EscDialog):
                 state["tail"] = (state["tail"] + [line])[-12:]
                 if not state["ready"] and fc.is_ready(line):
                     state["ready"] = True
-                    self.start(cmd + ["--server", f"127.0.0.1:{port}"], stdin, lines, on_end=stop)
+                    extra = []
+                    try:
+                        for folder in fc.make_content(lambda t: con.add(t + "\n")):
+                            extra += ["--dev-mod", str(folder)]
+                    except Exception as e:  # noqa: BLE001  (without them the mods' blocks are missing; the game says so when it joins)
+                        con.add("[FC] " + err_text(e) + "\n")
+                    self.start(cmd + extra + ["--server", f"127.0.0.1:{port}"], stdin, lines, on_end=stop, env_add={"FUSION_FC": "1"})
 
         def stop():
             if proc.state() != QProcess.NotRunning:
@@ -183,7 +189,7 @@ class FusionDialog(EscDialog):
             con.show()
         self.win.statusBar().showMessage(_tr("Starting the FC server…"), 8000)
 
-    def start(self, cmd, stdin, lines, on_end=None):
+    def start(self, cmd, stdin, lines, on_end=None, env_add=None):
         con = ConsoleWindow("Fusion", self.win.settings)
         for line in lines[-40:]:
             con.add(line + "\n")
@@ -197,7 +203,7 @@ class FusionDialog(EscDialog):
             before, add = tune.wrap(self.win.settings["pc_tune"] or {}, cmd[0])
         except Exception as e:  # noqa: BLE001  (a game that opens slower is better than one that does not open)
             con.add("[Igor's Box] " + err_text(e) + "\n")
-        for k, v in add.items():
+        for k, v in {**add, **(env_add or {})}.items():
             env.insert(k, v)
         proc.setProcessEnvironment(env)
         proc.readyReadStandardOutput.connect(lambda: con.add(bytes(proc.readAllStandardOutput()).decode(errors="replace")))

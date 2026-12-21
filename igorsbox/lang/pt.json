@@ -4124,5 +4124,6 @@
  "FC runs a Minecraft server in this computer, and a server needs you to agree to the Minecraft EULA:": "O FC roda um servidor de Minecraft neste computador, e um servidor precisa que você concorde com o EULA do Minecraft:",
  "[Igor's Box] Fusion closed: stopping the FC server…": "[Igor's Box] O Fusion fechou: parando o servidor do FC…",
  "\n[Igor's Box] Server exited with code {}": "\n[Igor's Box] O servidor fechou com o código {}",
- "The FC server stopped before it was ready:": "O servidor do FC parou antes de ficar pronto:"
+ "The FC server stopped before it was ready:": "O servidor do FC parou antes de ficar pronto:",
+ "FC Bridge wrote a format this Igor's Box does not know. Update Igor's Box.": "O FC Bridge escreveu num formato que este Igor's Box não conhece. Atualize o Igor's Box."
 }
