@@ -1,10 +1,10 @@
 """The Fusion window: install, update, play (with the account of Igor's Box) and remove Fusion."""
-from PySide6.QtCore import QProcess, QProcessEnvironment, QUrl
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
 from .i18n import _tr
-from . import accounts as accmod, fusion, tune
+from . import accounts as accmod, fc, fusion, servers, tune
 from .core import Cancelled
 from .ui import ConsoleWindow, EscDialog, err_text, hide_console, run_async
 from .ui_extras import run_job
@@ -36,8 +36,14 @@ class FusionDialog(EscDialog):
         self.remove_btn = QPushButton(_tr("Remove Fusion"))
         self.remove_btn.setToolTip(_tr("Takes away the program and its prepared files. Your worlds stay."))
         self.remove_btn.clicked.connect(self.take_away)
+        self.fc_btn = QPushButton(_tr("Play with mods (FC)"))
+        self.fc_btn.setToolTip(_tr("FC {}: Fabric mods run in a hidden server in this computer, and Fusion joins it. For now only mods that the server alone needs.").format(fc.VERSION))
+        self.fc_btn.clicked.connect(lambda: self.play(mods=True))
+        self.fc_mods_btn = QPushButton(_tr("FC mods folder"))
+        self.fc_mods_btn.setToolTip(_tr("Put Fabric mods for Minecraft {} here").format(fusion.MC))
+        self.fc_mods_btn.clicked.connect(self.open_fc_mods)
         row = QHBoxLayout()
-        for b in (self.play_btn, self.update_btn, self.folder_btn):
+        for b in (self.play_btn, self.fc_btn, self.update_btn, self.folder_btn, self.fc_mods_btn):
             row.addWidget(b)
         row.addStretch(1)
         row.addWidget(self.remove_btn)
@@ -50,7 +56,7 @@ class FusionDialog(EscDialog):
 
     def show_state(self):
         why, have = fusion.why_not(), fusion.installed()
-        running = self.win.fusion_running()
+        running = self.win.fusion_running() or self.win.fc_running()
         if why:
             text = why
         elif running:
@@ -63,6 +69,7 @@ class FusionDialog(EscDialog):
             text = _tr("Fusion is not installed yet. “Play Fusion” downloads it.")
         self.state.setText(text)
         self.play_btn.setEnabled(not why and not running)
+        self.fc_btn.setEnabled(not why and not running)
         self.update_btn.setVisible(bool(have and self.newest and self.newest != have))
         self.update_btn.setEnabled(not running)
         self.remove_btn.setEnabled(bool(have) and not running)
@@ -78,13 +85,25 @@ class FusionDialog(EscDialog):
     def open_folder(self):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(fusion.game())))
 
+    def open_fc_mods(self):
+        fc.mods_dir().mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(fc.mods_dir())))
+
     def take_away(self):
         if QMessageBox.question(self, _tr("Remove Fusion"), _tr("Take away the program of Fusion and its prepared files? Your worlds and settings stay in its folder.")) != QMessageBox.Yes:
             return
         fusion.remove()
         self.show_state()
 
-    def play(self):
+    def play(self, mods=False):
+        if mods and not fc.eula_ok():
+            box = QMessageBox(QMessageBox.Question, _tr("Minecraft EULA"),
+                              _tr("FC runs a Minecraft server in this computer, and a server needs you to agree to the Minecraft EULA:") + f"<br><a href='{servers.EULA_URL}'>{servers.EULA_URL}</a><br><br>" + _tr("Do you agree?"),
+                              QMessageBox.Yes | QMessageBox.No, self)
+            box.setTextFormat(Qt.RichText)
+            if box.exec() != QMessageBox.Yes:
+                return
+            fc.accept_eula()
         acct = self.win.accounts.selected()
         if not acct:
             if not self.win.ask_account(launching=True):
@@ -96,14 +115,19 @@ class FusionDialog(EscDialog):
             if not fusion.installed():
                 fusion.install(prog)
             fusion.prepare(settings, prog, lines.append)
+            java = fc.install(settings, prog) if mods else None
             if acct.kind == "msa":
                 prog.status(_tr("Checking your account…"))
                 accmod.ensure_fresh(acct, accmod.client_id(settings))
-            return fusion.command(acct)
+            return fusion.command(acct), java
 
         def ok(res):
             self.win.accounts.save()
-            self.start(*res, lines)
+            (cmd, stdin), java = res
+            if java:
+                self.start_server(java, cmd, stdin, lines)
+            else:
+                self.start(cmd, stdin, lines)
             self.show_state()
 
         def fail(e):
@@ -113,7 +137,53 @@ class FusionDialog(EscDialog):
 
         run_job(self, _tr("Preparing Fusion"), work, ok, fail)
 
-    def start(self, cmd, stdin, lines):
+    def start_server(self, java, cmd, stdin, lines):
+        """The FC server first; Fusion joins when it is ready; the server stops when Fusion closes."""
+        port = fc.pick_port()
+        fc.setup(port)
+        con = ConsoleWindow(_tr("FC server"), self.win.settings)
+        for _jar, _mid, name, note, _used in fc.mods():
+            con.add(f"[FC] {name}" + (f": {note}" if note else "") + "\n")
+        proc = QProcess(self.win)
+        proc.setWorkingDirectory(str(fc.server_dir()))
+        hide_console(proc)
+        proc.setProcessChannelMode(QProcess.MergedChannels)
+        state = {"ready": False, "tail": [], "buf": ""}
+
+        def read():
+            state["buf"] += bytes(proc.readAllStandardOutput()).decode(errors="replace")
+            *whole, state["buf"] = state["buf"].split("\n")
+            for line in whole:
+                con.add(line + "\n")
+                state["tail"] = (state["tail"] + [line])[-12:]
+                if not state["ready"] and fc.is_ready(line):
+                    state["ready"] = True
+                    self.start(cmd + ["--server", f"127.0.0.1:{port}"], stdin, lines, on_end=stop)
+
+        def stop():
+            if proc.state() != QProcess.NotRunning:
+                con.add(_tr("[Igor's Box] Fusion closed: stopping the FC server…") + "\n")
+                proc.write(b"stop\n")
+
+        def finished(code, _s):
+            self.win.fc_proc = None
+            con.add(_tr("\n[Igor's Box] Server exited with code {}").format(code))
+            if not state["ready"]:
+                QMessageBox.critical(self.win, "FC", _tr("The FC server stopped before it was ready:") + "\n" + "\n".join(state["tail"][-8:]))
+            if self.isVisible():
+                self.show_state()
+
+        proc.readyReadStandardOutput.connect(read)
+        proc.finished.connect(finished)
+        con.kill.clicked.connect(proc.kill)
+        proc.start(java, fc.server_command(java)[1:])
+        self.win.fc_proc = proc
+        self.win.consoles.append((con, proc))
+        if self.win.settings["show_console"]:
+            con.show()
+        self.win.statusBar().showMessage(_tr("Starting the FC server…"), 8000)
+
+    def start(self, cmd, stdin, lines, on_end=None):
         con = ConsoleWindow("Fusion", self.win.settings)
         for line in lines[-40:]:
             con.add(line + "\n")
@@ -135,6 +205,8 @@ class FusionDialog(EscDialog):
         def finished(code, _s):
             con.add(_tr("\n[Igor's Box] Game exited with code {}").format(code))
             self.win.fusion_proc = None
+            if on_end:
+                on_end()
             self.win.statusBar().showMessage(_tr('{} closed (code {})').format("Fusion", code), 8000)
             if self.isVisible():
                 self.show_state()

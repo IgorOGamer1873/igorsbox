@@ -1113,7 +1113,7 @@ class MainWindow(QMainWindow):
         self.settings, self.accounts = Settings(), accmod.Accounts()
         self.instances, self.consoles, self.servers, self.instance_windows = [], [], [], []
         self.tray, self.quitting, self.running = None, False, {}
-        self.fusion_proc = None
+        self.fusion_proc = self.fc_proc = None
         self.hunts = {}  # instance id -> window that is looking for the guilty mod
         self.before_play = {}  # instance id -> world totals when the game started (for the diary)
         apply_proxy(self.settings)
@@ -1423,6 +1423,11 @@ class MainWindow(QMainWindow):
         else:
             if hasattr(self, "dp"):
                 self.dp.live_bar.stop()
+            if self.fc_running():  # the world of FC is saved before the server ends
+                if self.fusion_running():
+                    self.fusion_proc.kill()
+                self.fc_proc.write(b"stop\n")
+                self.fc_proc.waitForFinished(30000)
             if tune.POWER.exists():  # the games close with this window
                 tune.power_back()
             super().closeEvent(e)
@@ -1444,7 +1449,7 @@ class MainWindow(QMainWindow):
             self.run_updater(f)
 
     def busy_with_games(self):
-        return any(p.state() != QProcess.NotRunning for p in self.running.values()) or self.fusion_running() or any(r.running() for r in self.sv.runners.values())
+        return any(p.state() != QProcess.NotRunning for p in self.running.values()) or self.fusion_running() or self.fc_running() or any(r.running() for r in self.sv.runners.values())
 
     def look_for_update(self, quiet=False):
         """Ask GitHub for the newest release. quiet = at startup: only speak when there is something new."""
@@ -1791,6 +1796,9 @@ class MainWindow(QMainWindow):
 
     def fusion_running(self):
         return self.fusion_proc is not None and self.fusion_proc.state() != QProcess.NotRunning
+
+    def fc_running(self):
+        return self.fc_proc is not None and self.fc_proc.state() != QProcess.NotRunning
 
     def open_fusion(self):
         from .ui_fusion import FusionDialog

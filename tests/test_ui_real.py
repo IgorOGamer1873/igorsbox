@@ -295,6 +295,30 @@ def fusion_test():
     from igorsbox.ui_versions import VersionsDialog
     v = VersionsDialog(w); v.show(); v.close()
 step("fusion: install, checksum, account, remove", fusion_test)
+def fc_test():
+    import json as js
+    from igorsbox import fc, servers as sv
+    md = fc.mods_dir(); md.mkdir(parents=True, exist_ok=True)
+    def mod(name, data):
+        with zipfile.ZipFile(md / name, "w") as z:
+            if data is not None: z.writestr("fabric.mod.json", js.dumps(data))
+    mod("server.jar", {"id": "srv", "name": "Server mod", "entrypoints": {"main": ["a.B"]}})
+    mod("both.jar", {"id": "both", "entrypoints": {"main": ["a.B"], "client": ["a.C"]}})
+    mod("hud.jar", {"id": "hud", "environment": "client"})
+    mod("api.jar", {"id": "fabric-api"})
+    mod("forge.jar", None)
+    got = {m[1]: (m[3], m[4]) for m in fc.mods()}
+    assert got["srv"] == ("", True) and got["both"][1] and got["both"][0], got
+    assert not got["hud"][1] and not got["fabric-api"][1] and not got["forge"][1], got
+    assert not fc.eula_ok(); fc.accept_eula(); assert fc.eula_ok()
+    fc.setup(31234); pr = sv.read_props(fc.server_dir() / "server.properties")
+    assert pr["server-ip"] == "127.0.0.1" and pr["server-port"] == "31234" and pr["online-mode"] == "false", pr
+    assert fc.is_ready("[22:01:02] [Server thread/INFO]: Done (3.2s)! For help, type \"help\"") and not fc.is_ready("<Igor> Done (fake)")
+    assert fc.server_command("java")[-3:] == ["-jar", "fabric-server-launch.jar", "nogui"]
+    from igorsbox.ui_fusion import FusionDialog
+    d = FusionDialog(w); d.show(); app.processEvents()
+    assert d.fc_btn.isVisible() and not w.fc_running(); d.close()
+step("fc: mods, eula, server settings", fc_test)
 def games_test():
     import shutil, stat
     from igorsbox import games as gm

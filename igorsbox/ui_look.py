@@ -9,10 +9,10 @@ from .i18n import T, _tr
 
 ICON_OF = {
     "trash-2": "Delete|Remove|Remove Fusion|Delete from library|Remove selected|Uninstall|Delete file|Delete downloaded test servers|Remove what is ticked|Remove from library|Delete profile|Remove row|Clear|Clear finished|Remove Igor's Box's launcher|Remove launcher from Igor's Box|Remove the Igor's Box launcher|Remove selected build",
-    "folder-open": "Open folder|Show in folder|Open logs folder|Open settings folder|Open Igor's Box data folder|Browse|Steam folder|Open|Add files|Use existing|Choose .json|Choose|Add from file|Add .zip|Show folder",
+    "folder-open": "Open folder|FC mods folder|Show in folder|Open logs folder|Open settings folder|Open Igor's Box data folder|Browse|Steam folder|Open|Add files|Use existing|Choose .json|Choose|Add from file|Add .zip|Show folder",
     "refresh-cw": "Reload|Refresh|Refresh Steam|Scan again|Look again|Check for updates|Run /reload|Update|Update all|Update now|Restart",
     "copy": "Copy|Copy image|Copy command|Copy code|Copy summary|Duplicate|Copy file name|Copy address for this computer|Copy address for my network|Copy selected →",
-    "play": "Do it now|Play|Launch|Launch the test|Play this world|Start|Resume|Run the test|Run command with output|Listen|Continue the search|Run .exe|Play Fusion",
+    "play": "Do it now|Play|Launch|Launch the test|Play this world|Start|Resume|Run the test|Run command with output|Listen|Continue the search|Run .exe|Play Fusion|Play with mods (FC)",
     "square": "Stop|Kill game|Force stop|End process|Force end|End selected", "pause": "Pause",
     "download": "Install what is ticked|Bring|Download|Install|Install AppImage|Install .flatpak / .flatpakref|Download launcher|Download the original textures, sounds and texts|Import world|Install latest build|Save the original as|Import from username|Install from Datapack Editor",
     "upload": "Export .zip|Upload", "save": "Save|Save settings|Save profile|Save a version now|Save my current skin|Keep the mods as they are now",
