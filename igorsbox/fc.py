@@ -8,11 +8,15 @@ writes fc-content.json; `make_content` turns that into Fusion content mods (a va
 mod's own textures and models from its jar); Fusion takes Fabric's registry sync (FUSION_FC=1) and checks the ids.
 Mods with their own screens, entities or drawing code still need the client part in Java: later versions.
 
-Folders: DATA/fusion/fc/server (the server and its world) and DATA/fusion/fc/mods (the person's mods)."""
+Folders: DATA/fusion/fc/server (the server), DATA/fusion/fc/worlds (one folder per world, its settings in
+igorsbox-fc.json) and DATA/fusion/fc/mods (the person's mods). The world made before worlds existed stays in
+server/world and is listed like the others."""
 import hashlib
 import json
 import random
+import re
 import shutil
+import time
 import zipfile
 from pathlib import Path
 
@@ -20,7 +24,7 @@ from .i18n import _tr
 from . import fusion, java as javamod, servers, sources
 from .core import S, download, get_json
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.2.1.jar"
 MC = fusion.MC
 API = "fabric-api"  # Modrinth project; every mod of FC needs it
@@ -148,22 +152,142 @@ def pick_port():
     raise RuntimeError(_tr("No free port for the FC server."))
 
 
-def setup(port):
-    """server.properties: only this computer can join, and Fusion joins as the person (offline mode, 127.0.0.1)."""
+def setup(port, world=None):
+    """server.properties: only this computer can join, and Fusion joins as the person (offline mode, 127.0.0.1).
+    With a world: its game mode, difficulty and, for a new one, how it is made (seed, type, structures)."""
     props = server_dir() / "server.properties"
     if not props.exists():
         servers.write_props(props, {**servers.DEFAULT_PROPS, "motd": "FC"})
-    servers.write_props(props, {"server-ip": "127.0.0.1", "server-port": port, "online-mode": "false", "enforce-secure-profile": "false",
-                                "white-list": "false", "enable-rcon": "false", "enable-query": "false"})
+    keys = {"server-ip": "127.0.0.1", "server-port": port, "online-mode": "false", "enforce-secure-profile": "false",
+            "white-list": "false", "enable-rcon": "false", "enable-query": "false"}
+    if world is not None:
+        w = settings(world)
+        keys.update({"level-name": world.name, "gamemode": w["gamemode"], "force-gamemode": "false", "difficulty": w["difficulty"],
+                     "hardcore": str(bool(w["hardcore"])).lower(), "level-seed": w["seed"], "level-type": w["level_type"].replace(":", "\\:"),
+                     "generate-structures": str(bool(w["structures"])).lower()})
+    servers.write_props(props, keys)
 
 
-def server_command(java, max_mem=3072):
-    return [java, f"-Xms{min(1024, max_mem)}M", f"-Xmx{max_mem}M", "-jar", "fabric-server-launch.jar", "nogui"]
+def server_command(java, max_mem=3072, world=None):
+    cmd = [java, f"-Xms{min(1024, max_mem)}M", f"-Xmx{max_mem}M", "-jar", "fabric-server-launch.jar", "nogui"]
+    if world is not None:
+        cmd += ["--universe", str(world.parent), "--world", world.name]
+    return cmd
 
 
 def is_ready(line):
     """The server line that says it accepts players."""
     return "]: Done (" in line or line.startswith("Done (")
+
+
+# ---------- worlds ----------
+
+META = "igorsbox-fc.json"
+MODES = ("survival", "creative", "adventure", "spectator")
+DIFFICULTIES = ("peaceful", "easy", "normal", "hard")
+TYPES = ("minecraft:normal", "minecraft:flat", "minecraft:large_biomes", "minecraft:amplified")
+_DEFAULTS = {"name": "", "gamemode": "survival", "difficulty": "normal", "cheats": False, "hardcore": False, "seed": "",
+             "level_type": "minecraft:normal", "structures": True, "created": 0, "last_played": 0}
+
+
+def worlds_dir():
+    return home() / "worlds"
+
+
+def old_world():
+    """The world FC 0.1 and 0.2 made, before there was a list."""
+    return server_dir() / "world"
+
+
+def settings(world):
+    """A world's settings, with the defaults for what is missing."""
+    try:
+        data = json.loads((Path(world) / META).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    out = {**_DEFAULTS, **{k: v for k, v in data.items() if k in _DEFAULTS or k == "mode_changed"}}
+    out["name"] = str(out["name"] or Path(world).name)[:64]
+    if out["gamemode"] not in MODES:
+        out["gamemode"] = "survival"
+    if out["difficulty"] not in DIFFICULTIES:
+        out["difficulty"] = "normal"
+    if out["level_type"] not in TYPES:
+        out["level_type"] = "minecraft:normal"
+    return out
+
+
+def save_settings(world, data):
+    Path(world).mkdir(parents=True, exist_ok=True)
+    (Path(world) / META).write_text(json.dumps({**settings(world), **data}, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+def worlds():
+    """[path] of the FC worlds, the last played first. The old world gets its settings file the first time
+    (what the server used for it: survival, easy, commands off)."""
+    found = []
+    old = old_world()
+    if old.is_dir():
+        if not (old / META).exists():
+            level = old / "level.dat"
+            save_settings(old, {"name": _tr("FC world"), "difficulty": "easy", "created": old.stat().st_mtime,
+                                "last_played": level.stat().st_mtime if level.exists() else 0})
+        found.append(old)
+    if worlds_dir().is_dir():
+        found += [p for p in worlds_dir().iterdir() if p.is_dir() and ((p / META).exists() or (p / "level.dat").exists())]
+    return sorted(found, key=lambda p: (-float(settings(p)["last_played"] or 0), settings(p)["name"].lower()))
+
+
+def create_world(name, **opts):
+    """A new world's folder with its settings; the server makes the world the first time it is played."""
+    name = " ".join(str(name).split())[:64]
+    if not name:
+        raise ValueError(_tr("Give the world a name."))
+    base = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-")[:40] or "world"
+    worlds_dir().mkdir(parents=True, exist_ok=True)
+    folder, n = worlds_dir() / base, 2
+    while folder.exists():
+        folder, n = worlds_dir() / f"{base}-{n}", n + 1
+    folder.mkdir()
+    data = {k: v for k, v in opts.items() if k in _DEFAULTS}
+    save_settings(folder, {**data, "name": name, "created": time.time(), "last_played": 0})
+    return folder
+
+
+def edit_world(world, **opts):
+    """Name, game mode, difficulty and commands of a world. A new game mode is given to the player when they join."""
+    old = settings(world)
+    data = {k: v for k, v in opts.items() if k in ("name", "gamemode", "difficulty", "cheats")}
+    if "name" in data:
+        data["name"] = " ".join(str(data["name"]).split())[:64]
+        if not data["name"]:
+            raise ValueError(_tr("Give the world a name."))
+    if data.get("gamemode", old["gamemode"]) != old["gamemode"]:
+        data["mode_changed"] = True
+    save_settings(world, data)
+
+
+def delete_world(world):
+    """Only a folder of the FC world list, after the person confirmed."""
+    world = Path(world)
+    if world != old_world() and world.parent != worlds_dir():
+        raise ValueError(_tr("This folder is not an FC world."))
+    shutil.rmtree(world)
+
+
+def played(world):
+    save_settings(world, {"last_played": time.time()})
+
+
+def on_join(world, name):
+    """Server commands for a player who joined this world: operator or not (commands), and a new game mode."""
+    w = settings(world)
+    out = [f"op {name}" if w["cheats"] else f"deop {name}"]
+    if w.get("mode_changed"):
+        out.append(f"gamemode {w['gamemode']} {name}")
+        data = json.loads((Path(world) / META).read_text(encoding="utf-8"))
+        data.pop("mode_changed", None)
+        (Path(world) / META).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    return out
 
 
 # ---------- FC 0.2: content mods for Fusion ----------

@@ -356,6 +356,68 @@ def fc_test():
     goo_item = js.loads((g / "data/gem/horizon/item/goo.json").read_text()); goo = js.loads((g / "data/gem/horizon/block/goo.json").read_text())
     assert goo_item == {"template": "minecraft:stick", "max_stack_size": 64} and goo["item"] is False, (goo_item, goo)
 step("fc: mods, eula, server settings, content for Fusion", fc_test)
+
+
+def fc_worlds_test():
+    import json as js
+    from igorsbox import fc, servers as sv, ui_fcworlds
+    # the world from before the list: found where it is, with what the server used (easy, no commands)
+    old = fc.old_world(); old.mkdir(parents=True, exist_ok=True); (old / "level.dat").write_bytes(b"x")
+    assert fc.worlds() == [old] and fc.settings(old)["name"] == _tr("FC world") and fc.settings(old)["difficulty"] == "easy", fc.settings(old)
+    assert (old / "level.dat").read_bytes() == b"x"  # never touched
+    made = fc.create_world("  My  creative/world ", gamemode="creative", difficulty="peaceful", cheats=True, seed="123", level_type="minecraft:flat", structures=False, bogus=1)
+    assert made.parent == fc.worlds_dir() and made.name == "My-creative-world", made
+    ws = fc.settings(made)
+    assert (ws["name"], ws["gamemode"], ws["difficulty"], ws["cheats"], ws["seed"], ws["level_type"], ws["structures"]) == ("My creative/world", "creative", "peaceful", True, "123", "minecraft:flat", False), ws
+    assert "bogus" not in js.loads((made / fc.META).read_text())
+    assert fc.create_world("My creative world").name == "My-creative-world-2"
+    try: fc.create_world("   "); raise AssertionError("empty name")
+    except ValueError: pass
+    fc.played(made); assert fc.worlds()[0] == made
+    fc.setup(31235, made); pr = sv.read_props(fc.server_dir() / "server.properties")
+    assert (pr["gamemode"], pr["difficulty"], pr["level-seed"], pr["generate-structures"], pr["level-name"], pr["hardcore"]) == ("creative", "peaceful", "123", "false", made.name, "false"), pr
+    assert pr["level-type"] in ("minecraft:flat", "minecraft\\:flat"), pr["level-type"]
+    assert fc.server_command("java", world=made)[-4:] == ["--universe", str(fc.worlds_dir()), "--world", made.name]
+    assert fc.server_command("java", world=old)[-4:] == ["--universe", str(fc.server_dir()), "--world", "world"]
+    # commands and a new game mode reach the player when they join; the mode only once
+    assert fc.on_join(made, "Igor") == ["op Igor"]
+    fc.edit_world(made, cheats=False, gamemode="survival", name="Renamed")
+    assert fc.on_join(made, "Igor") == ["deop Igor", "gamemode survival Igor"] and fc.on_join(made, "Igor") == ["deop Igor"]
+    assert fc.settings(made)["name"] == "Renamed" and fc.settings(made)["seed"] == "123"
+    fc.edit_world(made, gamemode="survival"); assert fc.on_join(made, "Igor") == ["deop Igor"]  # same mode: nothing to give
+    # delete only inside the list
+    for bad in (fc.server_dir(), fc.home(), fc.mods_dir()):
+        try: fc.delete_world(bad); raise AssertionError(bad)
+        except ValueError: pass
+    # the windows
+    from igorsbox.ui_fusion import FusionDialog
+    fd = FusionDialog(w); played = []
+    d = ui_fcworlds.FCWorldsDialog(fd, played.append); d.show(); app.processEvents()
+    names = [d.list.item(i).text().split("\n")[0] for i in range(d.list.count())]
+    assert names[0] == "Renamed" and _tr("FC world") in names and len(names) == 3, names
+    assert d.list.currentRow() == 0 and d.play_btn.isEnabled()
+    assert ("\n" + _tr("not played yet")) not in d.list.item(0).text()
+    new = ui_fcworlds.FCWorldDialog(d); new.show(); app.processEvents()
+    assert new.seed.isVisible() and new.kind.isVisible()
+    new.hardcore.setChecked(True); assert new.difficulty.currentData() == "hard" and not new.mode.isEnabled()
+    new.name.setText("Hard one"); v = new.values(); assert v["hardcore"] and v["difficulty"] == "hard", v; new.close()
+    ed = ui_fcworlds.FCWorldDialog(d, made); ed.show(); app.processEvents()
+    assert not ed.seed.isVisible() and ed.name.text() == "Renamed" and not ed.cheats.isChecked(); ed.close()
+    from audit import audit
+    probs = audit(d); assert not probs, probs
+    d.play_chosen(); assert played == [made], played
+    assert not d.isVisible()
+    d2 = ui_fcworlds.FCWorldsDialog(fd, played.append); d2.list.setCurrentRow(0)
+    asked = []; warn = QMessageBox.warning
+    QMessageBox.warning = staticmethod(lambda *a, **k: asked.append(a[2]) or QMessageBox.No)
+    d2.delete_chosen(); assert made.exists() and len(asked) == 1, asked  # "No" keeps it
+    QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Yes)
+    try: d2.list.setCurrentRow(0); d2.delete_chosen()
+    finally: QMessageBox.warning = warn
+    assert not made.exists() and old.exists()
+    assert [d2.list.item(i).text().split("\n")[0] for i in range(d2.list.count())] == [_tr("FC world"), "My creative world"] or d2.list.count() == 2
+    d2.close(); fd.close()
+step("fc: worlds (list, create, edit, op, delete)", fc_worlds_test)
 def games_test():
     import shutil, stat
     from igorsbox import games as gm

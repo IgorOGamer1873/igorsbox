@@ -4,7 +4,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
 from .i18n import _tr
-from . import accounts as accmod, fc, fusion, servers, tune
+from . import accounts as accmod, dplive, fc, fusion, servers, tune
 from .core import Cancelled
 from .ui import ConsoleWindow, EscDialog, err_text, hide_console, run_async
 from .ui_extras import run_job
@@ -37,8 +37,8 @@ class FusionDialog(EscDialog):
         self.remove_btn.setToolTip(_tr("Takes away the program and its prepared files. Your worlds stay."))
         self.remove_btn.clicked.connect(self.take_away)
         self.fc_btn = QPushButton(_tr("Play with mods (FC)"))
-        self.fc_btn.setToolTip(_tr("FC {}: Fabric mods run in a hidden server in this computer, and Fusion joins it. For now only mods that the server alone needs.").format(fc.VERSION))
-        self.fc_btn.clicked.connect(lambda: self.play(mods=True))
+        self.fc_btn.setToolTip(_tr("FC {}: Fabric mods run in a hidden server in this computer, and Fusion joins it. Choose or create a world first.").format(fc.VERSION))
+        self.fc_btn.clicked.connect(self.choose_world)
         self.fc_mods_btn = QPushButton(_tr("FC mods folder"))
         self.fc_mods_btn.setToolTip(_tr("Put Fabric mods for Minecraft {} here").format(fusion.MC))
         self.fc_mods_btn.clicked.connect(self.open_fc_mods)
@@ -95,7 +95,11 @@ class FusionDialog(EscDialog):
         fusion.remove()
         self.show_state()
 
-    def play(self, mods=False):
+    def choose_world(self):
+        from .ui_fcworlds import FCWorldsDialog
+        FCWorldsDialog(self, lambda world: self.play(mods=True, world=world)).exec()
+
+    def play(self, mods=False, world=None):
         if mods and not fc.eula_ok():
             box = QMessageBox(QMessageBox.Question, _tr("Minecraft EULA"),
                               _tr("FC runs a Minecraft server in this computer, and a server needs you to agree to the Minecraft EULA:") + f"<br><a href='{servers.EULA_URL}'>{servers.EULA_URL}</a><br><br>" + _tr("Do you agree?"),
@@ -125,7 +129,7 @@ class FusionDialog(EscDialog):
             self.win.accounts.save()
             (cmd, stdin), java = res
             if java:
-                self.start_server(java, cmd, stdin, lines)
+                self.start_server(java, cmd, stdin, lines, world)
             else:
                 self.start(cmd, stdin, lines)
             self.show_state()
@@ -137,10 +141,12 @@ class FusionDialog(EscDialog):
 
         run_job(self, _tr("Preparing Fusion"), work, ok, fail)
 
-    def start_server(self, java, cmd, stdin, lines):
-        """The FC server first; Fusion joins when it is ready; the server stops when Fusion closes."""
+    def start_server(self, java, cmd, stdin, lines, world=None):
+        """The FC server first, with the chosen world; Fusion joins when it is ready; the server stops when Fusion closes."""
         port = fc.pick_port()
-        fc.setup(port)
+        fc.setup(port, world)
+        if world is not None:
+            fc.played(world)
         con = ConsoleWindow(_tr("FC server"), self.win.settings)
         for _jar, _mid, name, note, _used in fc.mods():
             con.add(f"[FC] {name}" + (f": {note}" if note else "") + "\n")
@@ -156,6 +162,13 @@ class FusionDialog(EscDialog):
             for line in whole:
                 con.add(line + "\n")
                 state["tail"] = (state["tail"] + [line])[-12:]
+                joined = dplive.JOINED.match(line)
+                if joined and joined.group(2) == "joined" and world is not None:
+                    try:  # commands on or off, and a game mode changed in the list
+                        for c in fc.on_join(world, joined.group(1)):
+                            proc.write((c + "\n").encode())
+                    except (OSError, ValueError) as e:
+                        con.add("[FC] " + err_text(e) + "\n")
                 if not state["ready"] and fc.is_ready(line):
                     state["ready"] = True
                     extra = []
@@ -182,7 +195,7 @@ class FusionDialog(EscDialog):
         proc.readyReadStandardOutput.connect(read)
         proc.finished.connect(finished)
         con.kill.clicked.connect(proc.kill)
-        proc.start(java, fc.server_command(java)[1:])
+        proc.start(java, fc.server_command(java, world=world)[1:])
         self.win.fc_proc = proc
         self.win.consoles.append((con, proc))
         if self.win.settings["show_console"]:
