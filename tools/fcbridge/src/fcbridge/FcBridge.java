@@ -88,6 +88,32 @@ public class FcBridge implements ModInitializer {
                         skipped.add(o);
                     }
                 }
+                // 0.5: a menu that needs the server's data (Fabric's ExtendedMenuType: a block position, a backpack...)
+                // is made the way the server opens it, from its block's block entity. The entity is never placed in
+                // the world: it only gets the level to read from, and its menu is laid out, then dropped.
+                java.util.Set<String> done = new java.util.HashSet<>();
+                for (var m : menus) done.add(m.getAsJsonObject().get("id").getAsString());
+                for (Block block : BuiltInRegistries.BLOCK) {
+                    if (!(block instanceof net.minecraft.world.level.block.EntityBlock eb) || vanilla(BuiltInRegistries.BLOCK.getKey(block))) continue;
+                    try {
+                        var be = eb.newBlockEntity(BlockPos.ZERO, block.defaultBlockState());
+                        if (!(be instanceof net.minecraft.world.MenuProvider provider)) continue;
+                        be.setLevel(server.overworld());
+                        var m = provider.createMenu(0, player.getInventory(), player);
+                        if (m == null) continue;
+                        Identifier id = BuiltInRegistries.MENU.getKey(m.getType());
+                        if (id == null || vanilla(id) || !done.add(id.toString())) continue;
+                        JsonObject o = menu(m);
+                        o.addProperty("id", id.toString());
+                        o.addProperty("from", BuiltInRegistries.BLOCK.getKey(block).toString());
+                        menus.add(o);
+                    } catch (Throwable t) {
+                        LOG.debug("FC Bridge: no menu from {}: {}", BuiltInRegistries.BLOCK.getKey(block), t.toString());
+                    }
+                }
+                JsonArray still = new JsonArray();
+                for (var s : skipped) if (!done.contains(s.getAsJsonObject().get("id").getAsString())) still.add(s);
+                skipped = still;
                 root.add("menus", menus);
                 root.add("skipped", skipped);
                 Path out = FabricLoader.getInstance().getGameDir().resolve("fc-menus.json");

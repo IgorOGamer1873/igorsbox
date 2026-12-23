@@ -25,7 +25,7 @@ from . import fusion, java as javamod, servers, sources
 from .core import S, download, get_json
 
 VERSION = "0.4.0"
-BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.4.0.jar"
+BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.5.0.jar"
 MC = fusion.MC
 API = "fabric-api"  # Modrinth project; every mod of FC needs it
 FUSION_NEEDED = "0.2.0"  # the first Fusion that takes Fabric's registry sync
