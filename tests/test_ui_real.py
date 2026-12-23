@@ -379,6 +379,19 @@ def fc_test():
     press = js.loads((g / "data/gem/horizon/menu/press.json").read_text())
     assert press == {"slots": 2, "data_slots": 2, "screen": {"width": 176, "height": 166, "slots": [[44, 20], [116, 38]], "inventory": [8, 84]}, "results": [1]}, press
     assert not (g / "data/gem/horizon/menu/odd_menu.json").exists()
+    # the panel's picture is the mod's texture named after the menu (or its block), if it is big enough
+    import struct
+    def png(w, h):
+        return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", w, h) + b"\x08\x06\x00\x00\x00"
+    pics = Path(tempfile.mkdtemp()) / "pics.jar"
+    with zipfile.ZipFile(pics, "w") as z:
+        z.writestr("assets/gem/textures/gui/container/press.png", png(256, 256))
+        z.writestr("assets/gem/textures/gui/small.png", png(64, 64))
+        z.writestr("assets/gem/textures/gui/oven.png", png(176, 166))
+    menu = {"id": "gem:press", "slots": [[44, 20], [116, 38]], "player": inv}
+    assert fc.menu_declaration(menu, pics)[0]["screen"]["background"] == "gem:gui/container/press"
+    assert "background" not in fc.menu_declaration(dict(menu, id="gem:small"), pics)[0]["screen"]
+    assert fc.menu_declaration(dict(menu, id="gem:stove", **{"from": "gem:oven"}), pics)[0]["screen"]["background"] == "gem:gui/oven"
 step("fc: mods, eula, server settings, content for Fusion", fc_test)
 
 

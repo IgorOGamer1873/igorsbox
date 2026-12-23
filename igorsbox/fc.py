@@ -491,10 +491,33 @@ def fluid_declaration(f, jar=None):
     return decl
 
 
-def menu_declaration(m):
+def _menu_background(jar, names, width, height):
+    """The texture a mod's menu screen most likely draws (its client code names it): textures/gui/container/<name>.png
+    or textures/gui/<name>.png for the menu's or its block's name, and at least as big as the panel. None = a plain panel."""
+    try:
+        with zipfile.ZipFile(jar) as z:
+            have = set(z.namelist())
+            for ident in names:
+                ns, path = ident.split(":", 1)
+                for folder in ("gui/container", "gui"):
+                    f = f"assets/{ns}/textures/{folder}/{path}.png"
+                    if f not in have:
+                        continue
+                    head = z.open(f).read(24)
+                    if head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+                        continue
+                    w, h = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+                    if w >= width and h >= height:
+                        return f"{ns}:{folder}/{path}"
+    except (OSError, zipfile.BadZipFile, KeyError):
+        pass
+    return None
+
+
+def menu_declaration(m, jar=None):
     """Fusion's `menu/` declaration with a `screen` for a mod menu FC Bridge made on the server: its container slots
     where the mod's menu puts them, then the player's 36 in vanilla's grid. None when Fusion can not lay it out that way
-    (the reason is returned instead, as a text)."""
+    (the reason is returned instead, as a text). With the mod's jar, the screen gets the mod's own panel texture."""
     slots, player = m.get("slots") or [], m.get("player") or []
     if not 1 <= len(slots) <= 256:
         return None, f"{len(slots)} container slots"
@@ -512,6 +535,11 @@ def menu_declaration(m):
     results = [r for r in m.get("results") or [] if 0 <= r < len(slots)]
     if results:
         decl["results"] = sorted(set(results))
+    if jar:
+        screen = decl["screen"]
+        picture = _menu_background(jar, [m["id"]] + ([m["from"]] if m.get("from") else []), screen["width"], screen["height"])
+        if picture:
+            screen["background"] = picture
     return decl, None
 
 
@@ -568,7 +596,8 @@ def make_content(log=print):
         by_ns.setdefault(f["id"].split(":")[0], {"blocks": [], "items": []})
     menus = {}
     for m in (wait_menus() or {}).get("menus", []):
-        decl, why = menu_declaration(m)
+        jar = jar_of(m["id"].split(":")[0])
+        decl, why = menu_declaration(m, jar if jar and jar.is_file() else None)
         if decl is None:
             log(f"[FC] {m['id']}: its screen can not be shown yet ({why})")
             continue
