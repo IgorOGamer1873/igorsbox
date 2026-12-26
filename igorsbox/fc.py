@@ -25,7 +25,7 @@ from . import fusion, java as javamod, servers, sources
 from .core import S, download, get_json
 
 VERSION = "0.4.0"
-BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.5.0.jar"
+BRIDGE = Path(__file__).parent / "assets" / "fc" / "fcbridge-0.6.0.jar"
 MC = fusion.MC
 API = "fabric-api"  # Modrinth project; every mod of FC needs it
 FUSION_NEEDED = "0.2.0"  # the first Fusion that takes Fabric's registry sync
@@ -543,6 +543,34 @@ def menu_declaration(m, jar=None):
     return decl, None
 
 
+def entity_declaration(e):
+    """Fusion's `entity_type/` declaration for a mod's living mob FC Bridge listed: a copy of the vanilla mob that moves
+    most like it (one that flies, one that swims, a monster, an animal), with the mod's box, life and speed. None for
+    what Fusion can only copy as a thrown thing (arrows, boats, effects): those stay unknown to Fusion."""
+    if not e.get("living") or not e.get("mob"):
+        return None
+    if e.get("flying"):
+        template = "minecraft:parrot"
+    elif e.get("swimming"):
+        template = "minecraft:drowned"
+    elif e.get("category") == "monster":
+        template = "minecraft:zombie"
+    else:
+        template = "minecraft:wolf"
+    decl = {"template": template}
+    w, h = e.get("width"), e.get("height")
+    if isinstance(w, (int, float)) and isinstance(h, (int, float)) and 0 < w <= 16 and 0 < h <= 16:
+        decl["width"], decl["height"] = round(float(w), 4), round(float(h), 4)
+    attributes = {}
+    if isinstance(e.get("max_health"), (int, float)) and 0 < e["max_health"] <= 1024:
+        attributes["minecraft:max_health"] = float(e["max_health"])
+    if isinstance(e.get("speed"), (int, float)) and 0 <= e["speed"] <= 1024:
+        attributes["minecraft:movement_speed"] = float(e["speed"])
+    if attributes:
+        decl["attributes"] = attributes
+    return decl
+
+
 def wait_menus(seconds=15):
     """fc-menus.json, which FC Bridge writes just after the server says it is ready (its menus need a level). None if
     it did not come."""
@@ -594,8 +622,14 @@ def make_content(log=print):
         if decl["world"].get("bucket", True):
             fluid_items.add(decl.get("bucket_item", f["id"] + "_bucket"))
         by_ns.setdefault(f["id"].split(":")[0], {"blocks": [], "items": []})
-    menus = {}
-    for m in (wait_menus() or {}).get("menus", []):
+    menus, mobs = {}, {}
+    late = wait_menus() or {}
+    for e in late.get("entities", []):
+        decl = entity_declaration(e)
+        if decl is not None:
+            mobs[e["id"]] = decl
+            by_ns.setdefault(e["id"].split(":")[0], {"blocks": [], "items": []})
+    for m in late.get("menus", []):
         jar = jar_of(m["id"].split(":")[0])
         decl, why = menu_declaration(m, jar if jar and jar.is_file() else None)
         if decl is None:
@@ -615,6 +649,10 @@ def make_content(log=print):
             if mid.split(":")[0] == ns:
                 (d / "data" / ns / "horizon" / "menu").mkdir(parents=True, exist_ok=True)
                 (d / "data" / ns / "horizon" / "menu" / f"{mid.split(':', 1)[1]}.json").write_text(json.dumps(decl, indent=1))
+        for eid, decl in mobs.items():
+            if eid.split(":")[0] == ns:
+                (d / "data" / ns / "horizon" / "entity_type").mkdir(parents=True, exist_ok=True)
+                (d / "data" / ns / "horizon" / "entity_type" / f"{eid.split(':', 1)[1]}.json").write_text(json.dumps(decl, indent=1))
         for fid, decl in fluids.items():
             if fid.split(":")[0] == ns:
                 (d / "data" / ns / "horizon" / "fluid").mkdir(parents=True, exist_ok=True)
@@ -655,6 +693,7 @@ def make_content(log=print):
         folders.append(d)
         nf = sum(1 for fid in fluids if fid.split(":")[0] == ns)
         nm = sum(1 for mid in menus if mid.split(":")[0] == ns)
+        nb = sum(1 for eid in mobs if eid.split(":")[0] == ns)
         log(f"[FC] {ns}: {len(entries['blocks'])} blocks, {len(entries['items'])} items" + (f", {nf} fluids" if nf else "")
-            + (f", {nm} menus" if nm else "") + " for Fusion")
+            + (f", {nm} menus" if nm else "") + (f", {nb} mobs" if nb else "") + " for Fusion")
     return folders

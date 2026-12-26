@@ -116,6 +116,7 @@ public class FcBridge implements ModInitializer {
                 skipped = still;
                 root.add("menus", menus);
                 root.add("skipped", skipped);
+                root.add("entities", entities(server.overworld()));
                 Path out = FabricLoader.getInstance().getGameDir().resolve("fc-menus.json");
                 Path tmp = out.resolveSibling("fc-menus.json.tmp");
                 Files.writeString(tmp, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root));
@@ -125,6 +126,54 @@ public class FcBridge implements ModInitializer {
                 LOG.error("FC Bridge could not write the mods' menus", e);
             }
         });
+    }
+
+    /**
+     * 0.6: the mods' entity types, for Fusion to declare them (a vanilla mob as template, the mod's model drawn over
+     * it). Each is made once without being added to the world, only to see what it is; one that cannot be made that
+     * way is still listed, with what its type says.
+     */
+    static JsonArray entities(net.minecraft.server.level.ServerLevel level) {
+        JsonArray out = new JsonArray();
+        for (var type : BuiltInRegistries.ENTITY_TYPE) {
+            Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+            if (vanilla(id)) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("id", id.toString());
+            o.addProperty("category", type.getCategory().getName());
+            o.addProperty("width", type.getWidth());
+            o.addProperty("height", type.getHeight());
+            try {
+                var e = type.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
+                if (e != null) {
+                    o.addProperty("class", e.getClass().getName());
+                    o.addProperty("living", e instanceof net.minecraft.world.entity.LivingEntity);
+                    o.addProperty("mob", e instanceof net.minecraft.world.entity.Mob);
+                    if (e instanceof net.minecraft.world.entity.Mob mob) {
+                        var nav = mob.getNavigation();
+                        o.addProperty("flying", nav instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation);
+                        o.addProperty("swimming", nav instanceof net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation);
+                    }
+                    e.discard();
+                }
+            } catch (Throwable t) {
+                o.addProperty("why", String.valueOf(t));
+            }
+            try {
+                if (net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(type)) {
+                    @SuppressWarnings("unchecked")
+                    var supplier = net.minecraft.world.entity.ai.attributes.DefaultAttributes.getSupplier(
+                            (net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.LivingEntity>) type);
+                    if (supplier.hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH))
+                        o.addProperty("max_health", supplier.getBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH));
+                    if (supplier.hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED))
+                        o.addProperty("speed", supplier.getBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED));
+                }
+            } catch (Throwable ignored) {
+            }
+            out.add(o);
+        }
+        return out;
     }
 
     /** A menu's slots as the screen places them: the container's first, then the player's 36 (main rows, hotbar). */

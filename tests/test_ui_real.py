@@ -392,6 +392,13 @@ def fc_test():
     assert fc.menu_declaration(menu, pics)[0]["screen"]["background"] == "gem:gui/container/press"
     assert "background" not in fc.menu_declaration(dict(menu, id="gem:small"), pics)[0]["screen"]
     assert fc.menu_declaration(dict(menu, id="gem:stove", **{"from": "gem:oven"}), pics)[0]["screen"]["background"] == "gem:gui/oven"
+    # 0.6: a mod's living mob is a copy of the vanilla mob that moves most like it; a thrown thing is left out
+    duck = {"id": "gem:duck", "category": "creature", "width": 0.6, "height": 0.6, "living": True, "mob": True, "flying": False, "swimming": False, "max_health": 7.0, "speed": 0.2}
+    assert fc.entity_declaration(duck) == {"template": "minecraft:wolf", "width": 0.6, "height": 0.6, "attributes": {"minecraft:max_health": 7.0, "minecraft:movement_speed": 0.2}}
+    assert fc.entity_declaration(dict(duck, flying=True))["template"] == "minecraft:parrot"
+    assert fc.entity_declaration(dict(duck, category="monster"))["template"] == "minecraft:zombie"
+    assert fc.entity_declaration(dict(duck, width=99)).get("width") is None
+    assert fc.entity_declaration({"id": "gem:egg", "living": False, "mob": False}) is None
 step("fc: mods, eula, server settings, content for Fusion", fc_test)
 
 
