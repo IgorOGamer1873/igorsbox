@@ -399,6 +399,21 @@ def fc_test():
     assert fc.entity_declaration(dict(duck, category="monster"))["template"] == "minecraft:zombie"
     assert fc.entity_declaration(dict(duck, width=99)).get("width") is None
     assert fc.entity_declaration({"id": "gem:egg", "living": False, "mob": False}) is None
+    # a GeckoLib model becomes Fusion's own model: vanilla's frame (x mirrored, y down from 24), pivots relative
+    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"texture_width": 64, "texture_height": 32},
+           "bones": [{"name": "body", "pivot": [0, 4, 0], "cubes": [{"origin": [-3, 2, -5], "size": [6, 5, 8], "uv": [0, 0]}]},
+                     {"name": "head", "parent": "body", "pivot": [1, 7, -2], "rotation": [10, 0, 0],
+                      "cubes": [{"origin": [-2, 7, -6], "size": [4, 4, 4], "uv": {"north": {"uv": [20, 0], "uv_size": [4, 4]}}}]}]}]}
+    part = fc.geo_part(geo)
+    body = part["children"]["body"]
+    assert body["pose"][:3] == [-0.0, 20.0, 0.0] and len(body["polygons"]) == 6, body["pose"]
+    xs = sorted({v[0] for poly in body["polygons"] for v in poly}); ys = sorted({v[1] for poly in body["polygons"] for v in poly})
+    assert xs == [-3.0, 3.0] and ys == [-3.0, 2.0], (xs, ys)
+    head = body["children"]["head"]
+    assert head["pose"][:3] == [-1.0, -3.0, -2.0] and abs(head["pose"][3] + 0.17453) < 1e-4 and len(head["polygons"]) == 1, head["pose"]
+    north = head["polygons"][0]
+    assert {v[2] for v in north} == {-4.0} and {(v[3], v[4]) for v in north} == {(20 / 64, 0.0), (24 / 64, 0.0), (20 / 64, 4 / 32), (24 / 64, 4 / 32)}
+    assert fc.geo_part({"bones": []}) is None and fc.geo_part(geo, limit=3) is None
 step("fc: mods, eula, server settings, content for Fusion", fc_test)
 
 

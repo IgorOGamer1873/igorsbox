@@ -13,6 +13,7 @@ igorsbox-fc.json) and DATA/fusion/fc/mods (the person's mods). The world made be
 server/world and is listed like the others."""
 import hashlib
 import json
+import math
 import random
 import re
 import shutil
@@ -571,6 +572,151 @@ def entity_declaration(e):
     return decl
 
 
+# A cube's faces as vanilla's ModelPart.Cube makes them (the corners: which of x, y, z take the max; the
+# normal), in box-UV order: up, down, -x, north, +x, south. Same table as Fusion's CEM reader.
+_CORNER = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]
+_FACES = [([5, 4, 0, 1], [0, -1, 0]), ([2, 3, 7, 6], [0, 1, 0]), ([0, 4, 7, 3], [-1, 0, 0]),
+          ([1, 0, 3, 2], [0, 0, -1]), ([5, 1, 2, 6], [1, 0, 0]), ([4, 5, 6, 7], [0, 0, 1])]
+# Bedrock's face names for those, in vanilla's frame: Bedrock's x is vanilla's mirrored, so its east (+x) is -x
+_GEO_FACES = ["up", "down", "east", "north", "west", "south"]
+
+
+def _box_rects(u, v, w, h, d):
+    """ModelPart.Cube's box UV: each face's [u1, v1, u2, v2] in _FACES order."""
+    return [[u + d, v, u + d + w, v + d], [u + d + w, v + d, u + d + w + w, v], [u, v + d, u + d, v + d + h],
+            [u + d, v + d, u + d + w, v + d + h], [u + d + w, v + d, u + d + w + d, v + d + h],
+            [u + d + w + d, v + d, u + 2 * (d + w), v + d + h]]
+
+
+def _java_point(p):
+    """A Bedrock model point (pixels, y up, x to the model's left) in vanilla's model frame (y down, feet at 24)."""
+    return [-float(p[0]), 24.0 - float(p[1]), float(p[2])]
+
+
+def geo_part(geo, limit=4096):
+    """A GeckoLib/Bedrock `.geo.json` (format 1.12+) -> Fusion's model part (`entity-models.json`'s shape: pose,
+    polygons of four [x, y, z, u, v], normals, children by name). None when it is not such a model or is too big."""
+    try:
+        g = (geo.get("minecraft:geometry") or [])[0]
+        desc = g.get("description") or {}
+        tw, th = float(desc.get("texture_width", 64)), float(desc.get("texture_height", 64))
+        bones = g["bones"]
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return None
+    if tw <= 0 or th <= 0 or not isinstance(bones, list):
+        return None
+    left = [limit]
+
+    def num3(v, default=0.0):
+        try:
+            return [float(v[0]), float(v[1]), float(v[2])]
+        except (TypeError, IndexError, ValueError):
+            return [default] * 3
+
+    def pose(at, rot):
+        r = num3(rot)
+        return [at[0], at[1], at[2], -math.radians(r[0]), -math.radians(r[1]), math.radians(r[2]), 1.0, 1.0, 1.0]
+
+    def cube(c, pivot_j, mirror):
+        o, sz, grow = num3(c.get("origin")), num3(c.get("size")), float(c.get("inflate") or 0)
+        mirror = bool(c.get("mirror", mirror))
+        lo = [-(o[0] + sz[0] + grow), 24.0 - (o[1] + sz[1] + grow), o[2] - grow]
+        hi = [-(o[0] - grow), 24.0 - (o[1] - grow), o[2] + sz[2] + grow]
+        lo = [lo[i] - pivot_j[i] for i in range(3)]
+        hi = [hi[i] - pivot_j[i] for i in range(3)]
+        uv = c.get("uv")
+        if isinstance(uv, list) and len(uv) >= 2:
+            rects = _box_rects(float(uv[0]), float(uv[1]), sz[0], sz[1], sz[2])
+            boxed = True
+        elif isinstance(uv, dict):
+            rects, boxed = [], False
+            for name in _GEO_FACES:
+                f = uv.get(name)
+                if not isinstance(f, dict) or "uv" not in f:
+                    rects.append(None)
+                    continue
+                u0, v0 = float(f["uv"][0]), float(f["uv"][1])
+                w, h = (float(f["uv_size"][0]), float(f["uv_size"][1])) if "uv_size" in f else (0.0, 0.0)
+                rects.append([u0, v0, u0 + w, v0 + h] if (w or h) else None)
+        else:
+            return [], []
+        if boxed and mirror:
+            lo[0], hi[0] = hi[0], lo[0]
+        polys, normals = [], []
+        for (corners, normal), r in zip(_FACES, rects):
+            if r is None:
+                continue
+            u1, v1, u2, v2 = r
+            uvs = [(u2, v1), (u1, v1), (u1, v2), (u2, v2)]
+            verts = []
+            for k, ci in enumerate(corners):
+                cx = [hi[a] if _CORNER[ci][a] else lo[a] for a in range(3)]
+                verts.append([round(cx[0], 5), round(cx[1], 5), round(cx[2], 5), uvs[k][0] / tw, uvs[k][1] / th])
+            n = list(normal)
+            if boxed and mirror:
+                verts.reverse()
+                n[0] = -n[0]
+            polys.append(verts)
+            normals.append(n)
+        return polys, normals
+
+    by_name = {b.get("name"): b for b in bones if isinstance(b, dict) and isinstance(b.get("name"), str)}
+    kids = {}
+    for b in by_name.values():
+        kids.setdefault(b.get("parent") if b.get("parent") in by_name else None, []).append(b)
+
+    def build(b, parent_pivot_j):
+        left[0] -= 1
+        if left[0] < 0:
+            raise OverflowError
+        pj = _java_point(num3(b.get("pivot")))
+        part = {"pose": pose([pj[i] - parent_pivot_j[i] for i in range(3)], b.get("rotation")),
+                "polygons": [], "normals": [], "children": {}}
+        for i, c in enumerate(b.get("cubes") or []):
+            if not isinstance(c, dict):
+                continue
+            if c.get("rotation"):
+                cj = _java_point(num3(c.get("pivot")))
+                polys, normals = cube(c, cj, b.get("mirror", False))
+                sub = {"pose": pose([cj[k] - pj[k] for k in range(3)], c.get("rotation")),
+                       "polygons": polys, "normals": normals, "children": {}}
+                part["children"][f"{b['name']}#cube{i}"] = sub
+            else:
+                polys, normals = cube(c, pj, b.get("mirror", False))
+                part["polygons"] += polys
+                part["normals"] += normals
+            left[0] -= len(polys) + 1
+            if left[0] < 0:
+                raise OverflowError
+        for child in kids.get(b["name"], []):
+            part["children"][child["name"]] = build(child, pj)
+        return part
+
+    try:
+        children = {b["name"]: build(b, [0.0, 0.0, 0.0]) for b in kids.get(None, [])}
+    except (OverflowError, RecursionError, TypeError, ValueError, KeyError):
+        return None
+    return {"pose": [0, 0, 0, 0, 0, 0, 1, 1, 1], "polygons": [], "normals": [], "children": children}
+
+
+def geckolib_model(jar, entity_id):
+    """A mod mob's GeckoLib model as Fusion's own model (`{"part", "texture"}`): its `.geo.json` and texture named after
+    the entity (its client code names them; this is where GeckoLib's mods put them). None when the jar has neither."""
+    ns, path = entity_id.split(":", 1)
+    try:
+        with zipfile.ZipFile(jar) as z:
+            names = set(z.namelist())
+            geo = next((f for f in (f"assets/{ns}/geckolib/models/entity/{path}.geo.json", f"assets/{ns}/geo/entity/{path}.geo.json",
+                                    f"assets/{ns}/geo/{path}.geo.json", f"assets/{ns}/geckolib/models/{path}.geo.json") if f in names), None)
+            tex = next((t for t in (f"entity/{path}", f"entity/{path}/{path}") if f"assets/{ns}/textures/{t}.png" in names), None)
+            if not geo or not tex or z.getinfo(geo).file_size > 4 << 20:
+                return None
+            part = geo_part(json.loads(z.read(geo)))
+    except (OSError, zipfile.BadZipFile, KeyError, ValueError):
+        return None
+    return {"part": part, "texture": f"{ns}:{tex}"} if part else None
+
+
 def wait_menus(seconds=15):
     """fc-menus.json, which FC Bridge writes just after the server says it is ready (its menus need a level). None if
     it did not come."""
@@ -627,6 +773,10 @@ def make_content(log=print):
     for e in late.get("entities", []):
         decl = entity_declaration(e)
         if decl is not None:
+            jar = jar_of(e["id"].split(":")[0])
+            model = geckolib_model(jar, e["id"]) if jar and jar.is_file() else None
+            if model:
+                decl["model"] = model
             mobs[e["id"]] = decl
             by_ns.setdefault(e["id"].split(":")[0], {"blocks": [], "items": []})
     for m in late.get("menus", []):
