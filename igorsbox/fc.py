@@ -699,6 +699,175 @@ def geo_part(geo, limit=4096):
     return {"pose": [0, 0, 0, 0, 0, 0, 1, 1, 1], "polygons": [], "normals": [], "children": children}
 
 
+class _Molang:
+    """The bit of Molang GeckoLib animations write in keyframes: numbers, + - * /, parentheses, math.sin/cos (degrees),
+    math.abs and query.anim_time (q.anim_time, query.life_time). Anything else raises ValueError: that channel is left
+    out rather than guessed."""
+    TOKEN = re.compile(r"\s*(?:(\d+\.?\d*|\.\d+)|([A-Za-z_][A-Za-z_0-9.]*)|(.))")
+
+    def __init__(self, text):
+        self.tokens = [m.groups() for m in self.TOKEN.finditer(text.strip().rstrip(";")) if any(m.groups())]
+        if len(self.tokens) > 256:
+            raise ValueError("too long")
+        self.at = 0
+        self.tree = self.sum()
+        if self.at != len(self.tokens):
+            raise ValueError("left over")
+
+    def peek(self):
+        return self.tokens[self.at] if self.at < len(self.tokens) else (None, None, None)
+
+    def take(self):
+        t = self.peek()
+        self.at += 1
+        return t
+
+    def sum(self):
+        node = self.product()
+        while self.peek()[2] in ("+", "-"):
+            op = self.take()[2]
+            node = (op, node, self.product())
+        return node
+
+    def product(self):
+        node = self.unary()
+        while self.peek()[2] in ("*", "/"):
+            op = self.take()[2]
+            node = (op, node, self.unary())
+        return node
+
+    def unary(self):
+        if self.peek()[2] == "-":
+            self.take()
+            return ("neg", self.unary())
+        return self.atom()
+
+    def atom(self):
+        number, name, sym = self.take()
+        if number is not None:
+            return ("num", float(number))
+        if sym == "(":
+            node = self.sum()
+            if self.take()[2] != ")":
+                raise ValueError("no )")
+            return node
+        if name is not None:
+            name = name.lower()
+            if name in ("query.anim_time", "q.anim_time", "query.life_time", "q.life_time"):
+                return ("time",)
+            if name == "math.pi":
+                return ("num", math.pi)
+            if name in ("math.sin", "math.cos", "math.abs"):
+                if self.take()[2] != "(":
+                    raise ValueError("no (")
+                arg = self.sum()
+                if self.take()[2] != ")":
+                    raise ValueError("no )")
+                return (name, arg)
+        raise ValueError(f"unknown {name or sym}")
+
+    def value(self, t, node=None):
+        node = self.tree if node is None else node
+        kind = node[0]
+        if kind == "num":
+            return node[1]
+        if kind == "time":
+            return t
+        if kind == "neg":
+            return -self.value(t, node[1])
+        if kind == "math.sin":
+            return math.sin(math.radians(self.value(t, node[1])))
+        if kind == "math.cos":
+            return math.cos(math.radians(self.value(t, node[1])))
+        if kind == "math.abs":
+            return abs(self.value(t, node[1]))
+        a, b = self.value(t, node[1]), self.value(t, node[2])
+        if kind == "/":
+            return a / b if b else 0.0
+        return {"+": a + b, "-": a - b, "*": a * b}[kind]
+
+
+def _geo_channel(channel, length, kind):
+    """A Bedrock animation channel -> [[seconds, x, y, z], ...] in vanilla's frame (rotation radians with x and y
+    negated, position pixels with x and y negated, scale as it is). None when it holds something unknown."""
+    def vec(v):
+        for _ in range(2):  # {"post"/"pre": ...}, and GeckoLib's {"vector": [...], "easing": ...}
+            if isinstance(v, dict):
+                v = v.get("post", v.get("pre", v.get("vector")))
+        if isinstance(v, (int, float, str)):
+            v = [v, v, v]
+        if not isinstance(v, list) or len(v) < 3:
+            raise ValueError("not a vector")
+        return [x if isinstance(x, (int, float)) else _Molang(str(x)) for x in v[:3]]
+
+    def at(v, t):
+        return [x.value(t) if isinstance(x, _Molang) else float(x) for x in v]
+
+    try:
+        if isinstance(channel, dict) and not ({"post", "pre", "vector"} & set(channel)):
+            keys = sorted((float(k), vec(v)) for k, v in channel.items())[:512]
+        else:
+            keys = [(0.0, vec(channel))]
+        sampled = []
+        if any(isinstance(x, _Molang) for _t, v in keys for x in v):
+            # a formula: sampled over the clip (20 a second, at most 64), between its keyframes
+            n = max(2, min(64, int(max(length, 0.05) * 20) + 1))
+            for i in range(n):
+                t = max(length, 0.05) * i / (n - 1)
+                v = next((v for kt, v in reversed(keys) if kt <= t), keys[0][1])
+                sampled.append((t, at(v, t)))
+        else:
+            sampled = [(t, at(v, t)) for t, v in keys]
+    except (ValueError, TypeError, ZeroDivisionError, OverflowError, RecursionError):
+        return None
+    out = []
+    for t, (x, y, z) in sampled:
+        if kind == "rotation":
+            x, y, z = -math.radians(x), -math.radians(y), math.radians(z)
+        elif kind == "position":
+            x, y = -x, -y
+        if not all(math.isfinite(c) for c in (t, x, y, z)):
+            return None
+        out.append([round(t, 4), round(x, 5), round(y, 5), round(z, 5)])
+    return out
+
+
+def geo_animations(data):
+    """A GeckoLib `.animation.json` -> the `walk` and `idle` clips Fusion plays (each `{length, loop, bones}`), by the
+    animation whose name ends in walk / idle. {} when it has neither."""
+    anims = (data or {}).get("animations") if isinstance(data, dict) else None
+    if not isinstance(anims, dict):
+        return {}
+    out = {}
+    for want in ("walk", "idle"):
+        name = next((n for n in anims if n.lower().rsplit(".", 1)[-1] == want), None) or \
+            next((n for n in anims if want in n.lower()), None)
+        a = anims.get(name) if name else None
+        if not isinstance(a, dict) or not isinstance(a.get("bones"), dict):
+            continue
+        try:
+            length = float(a.get("animation_length") or 0)
+        except (TypeError, ValueError):
+            length = 0.0
+        bones = {}
+        for bone, channels in list(a["bones"].items())[:512]:
+            if not isinstance(channels, dict):
+                continue
+            ch = {}
+            for kind in ("rotation", "position", "scale"):
+                if kind in channels:
+                    keys = _geo_channel(channels[kind], length, kind)
+                    if keys:
+                        ch[kind] = keys
+            if ch:
+                bones[bone] = ch
+        if not length:
+            length = max([k[0] for ch in bones.values() for keys in ch.values() for k in keys] + [0.0])
+        loop = a.get("loop", False)
+        out[want] = {"length": length, "loop": loop is True or loop == "loop", "bones": bones}
+    return out
+
+
 def geckolib_model(jar, entity_id):
     """A mod mob's GeckoLib model as Fusion's own model (`{"part", "texture"}`): its `.geo.json` and texture named after
     the entity (its client code names them; this is where GeckoLib's mods put them). None when the jar has neither."""
@@ -712,9 +881,18 @@ def geckolib_model(jar, entity_id):
             if not geo or not tex or z.getinfo(geo).file_size > 4 << 20:
                 return None
             part = geo_part(json.loads(z.read(geo)))
+            anim = next((f for f in (f"assets/{ns}/geckolib/animations/entity/{path}.animation.json",
+                                     f"assets/{ns}/animations/entity/{path}.animation.json",
+                                     f"assets/{ns}/animations/{path}.animation.json") if f in names), None)
+            clips = geo_animations(json.loads(z.read(anim))) if anim and z.getinfo(anim).file_size <= 4 << 20 else {}
     except (OSError, zipfile.BadZipFile, KeyError, ValueError):
         return None
-    return {"part": part, "texture": f"{ns}:{tex}"} if part else None
+    if not part:
+        return None
+    model = {"part": part, "texture": f"{ns}:{tex}"}
+    if clips:
+        model["animations"] = clips
+    return model
 
 
 def wait_menus(seconds=15):

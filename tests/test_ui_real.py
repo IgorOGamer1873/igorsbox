@@ -299,6 +299,7 @@ def fusion_test():
 step("fusion: install, checksum, account, remove", fusion_test)
 def fc_test():
     import json as js
+    import math
     from igorsbox import fc, servers as sv
     md = fc.mods_dir(); md.mkdir(parents=True, exist_ok=True)
     def mod(name, data):
@@ -414,6 +415,17 @@ def fc_test():
     north = head["polygons"][0]
     assert {v[2] for v in north} == {-4.0} and {(v[3], v[4]) for v in north} == {(20 / 64, 0.0), (24 / 64, 0.0), (20 / 64, 4 / 32), (24 / 64, 4 / 32)}
     assert fc.geo_part({"bones": []}) is None and fc.geo_part(geo, limit=3) is None
+    # its walk/idle clips: GeckoLib's {"vector"} keyframes and Molang, in vanilla's frame (x and y rotation negated)
+    clips = fc.geo_animations({"animations": {"animation.duck.walk": {"loop": True, "animation_length": 1.0, "bones": {
+        "leg": {"rotation": {"0.0": {"vector": [0, 0, 0]}, "0.5": {"vector": [90, 0, 30]}}, "position": [0, 1, 0]},
+        "tail": {"rotation": ["math.sin(query.anim_time * 360) * 10", 0, 0]}, "bad": {"rotation": ["query.unknown", 0, 0]}}},
+        "animation.duck.idle": {"loop": True, "bones": {"head": {"rotation": {"0.0": [0, 45, 0], "2.0": [0, 0, 0]}}}}}})
+    walk = clips["walk"]
+    assert walk["loop"] and walk["length"] == 1.0 and set(walk["bones"]) == {"leg", "tail"}, walk
+    assert walk["bones"]["leg"]["rotation"][1] == [0.5, round(-math.pi / 2, 5), -0.0, round(math.pi / 6, 5)], walk["bones"]["leg"]
+    assert walk["bones"]["leg"]["position"] == [[0.0, -0.0, -1.0, 0.0]]
+    assert len(walk["bones"]["tail"]["rotation"]) > 2 and clips["idle"]["length"] == 2.0
+    assert fc.geo_animations({"animations": {"animation.x.fly": {"bones": {}}}}) == {}
 step("fc: mods, eula, server settings, content for Fusion", fc_test)
 
 
