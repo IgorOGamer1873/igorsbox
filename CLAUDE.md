@@ -311,3 +311,4 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 
 ## 4.3.1
 - `skin3d.build_textures` flips bottom faces vertically: vanilla's ModelPart.Cube puts the top row of a bottom texture at the back of the box, `box_faces` starts at the front. Test in `tests/test_new1.py` (the SKIN3D step).
+- `instances.list_instances` takes the id from the folder's name, not from `instance.json`: a folder renamed or copied by hand used to share the old folder with the original (seen with the user's data). `save()` then writes the folder's name as the id.

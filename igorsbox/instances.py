@@ -82,6 +82,9 @@ def list_instances():
         for d in sorted(paths.INSTANCES.iterdir()):
             try:
                 data = json.loads((d / "instance.json").read_text())
+                # the folder is the instance: one renamed or copied by hand keeps its own files (the id saved
+                # inside would point both at the old folder); save() writes the folder's name back as the id
+                data["id"] = d.name
                 out.append(Instance(**{k: v for k, v in data.items() if k in names}))
             except Exception:  # noqa: BLE001
                 continue

@@ -163,4 +163,18 @@ except OSError:
     pass
 assert not (_zd / "bad.zip").exists() and not (_zd / "bad.zip.part").exists()
 print("NEW ZIP OK")
+
+# an instance folder renamed or copied by hand keeps its own folder (the id comes from the folder, not instance.json)
+import shutil
+_a = instances.Instance.create("Same Id", "26.4.1", "fabric", "")
+shutil.copytree(_a.dir, paths.INSTANCES / "same-id-renamed")
+(_a.game_dir / "mine.txt").write_text("a")
+_two = {i.id: i for i in instances.list_instances() if i.name == "Same Id"}
+assert set(_two) == {"same-id", "same-id-renamed"}, _two
+assert _two["same-id-renamed"].game_dir == paths.INSTANCES / "same-id-renamed" / "minecraft"
+assert not (_two["same-id-renamed"].game_dir / "mine.txt").exists()
+_two["same-id-renamed"].save()
+assert json.loads((paths.INSTANCES / "same-id-renamed" / "instance.json").read_text())["id"] == "same-id-renamed"
+assert json.loads((paths.INSTANCES / "same-id" / "instance.json").read_text())["id"] == "same-id"
+print("RENAMED INSTANCE OK")
 print("NEW LOGIC OK")
