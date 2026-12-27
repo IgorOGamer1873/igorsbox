@@ -99,6 +99,18 @@ Newest first. Click to open.
 <summary><b>4.X.X</b></summary>
 
 <details>
+<summary><b>4.3.0 - Coffee with Milk</b></summary>
+
+- **Mods' mobs in Fusion (FC 0.5.0):** mobs of Fabric mods now exist in Fusion. Mobs made with GeckoLib are drawn with the mod's own model and texture and play its walk and idle animations (tested with Untitled Duck Mod); other mobs look like a similar vanilla mob for now.
+- **Mods' menus:** blocks of mods with a menu open in Fusion, with the mod's own picture when it has one (tested with the cooking pot of Farmer's Delight). Mods that ask the client which version it has (like Traveler's Backpack) can now be joined.
+- **Sounds, particles, fluids and light of mods:** mod blocks give the light of each state, and mods' sounds, particles and fluids work in Fusion (tested with the blood of Biomes O' Plenty).
+- **Java mods:** they can draw icons and items on the HUD (tested with Crosshair Indicator), and one mod that fails no longer stops the others.
+- **Export:** a modpack, world or datapack is written under a temporary name and only gets its real name when it is whole. Importing a half-written file gave "File is not a zip file"; now it says what happened.
+- Needs Fusion 0.4.0, which Igor's Box downloads by itself.
+
+</details>
+
+<details>
 <summary><b>4.2.0 - Rust & Coffee</b></summary>
 
 - **Fusion tab with instances:** the launcher now has the tabs *Minecraft* and *Fusion*. Create as many Fusion instances as you want, each with its own worlds, settings and FC mods, like normal instances. What you had before 4.2.0 becomes the first instance, without moving any file.

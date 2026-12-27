@@ -145,18 +145,18 @@ inst = fusioninst.get(inst.id)
 check("language: the instance's game language", jb.game_lang(inst) == "pt_br")
 
 # ---- what Fusion gets ----
-fusion.installed = lambda: "0.2.0"
+fusion.installed = lambda: "0.3.0"
 try:
     jb.env(inst, "java", Progress())
     check("env: an old Fusion is refused with a reason", False)
 except RuntimeError as e:
-    check("env: an old Fusion is refused with a reason", "0.3.0" in str(e))
+    check("env: an old Fusion is refused with a reason", "0.4.0" in str(e))
 fusioninst.edit(inst, java_mods="off")
 check("env: off gives nothing", jb.env(inst, "java", Progress()) == {})
 fusioninst.edit(inst, java_mods="live")
 for p in inst.java_dir.glob("*.jar"):
     p.unlink()
-fusion.installed = lambda: "0.3.0"
+fusion.installed = lambda: "0.4.0"
 check("env: no mods gives nothing", jb.env(inst, "java", Progress()) == {})
 
 shutil.rmtree(TMP, ignore_errors=True)

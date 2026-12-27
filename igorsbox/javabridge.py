@@ -26,7 +26,7 @@ from . import fusion
 from .core import Cancelled, download
 
 MODES = ("off", "ahead", "live")
-JAVA_NEEDED = "0.3.0"  # the first Fusion with the java_bridge built-in mod (not released yet)
+JAVA_NEEDED = "0.4.0"  # the first Fusion whose java_bridge draws sprites and items on the HUD
 ASSETS = Path(__file__).parent / "assets" / "javabridge"
 FACADE = ("game", "fabric-api", "configlib", "runtime")
 STAND_INS = ("fabric-api", "configlib")  # facade jars that are mods of their own (fabric.mod.json)

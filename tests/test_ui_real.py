@@ -495,7 +495,7 @@ def fc_worlds_test():
     had = {n: (app_dir / n).read_bytes() for n in ("fusion", "version.txt") if (app_dir / n).exists()}
     try:
         (app_dir / "fusion").write_bytes(b"x")
-        for v, good in (("0.1.0", False), ("0.2.0", True), ("0.10.0", True), ("1.0.0", True), ("oops", False)):
+        for v, good in (("0.1.0", False), ("0.3.0", False), ("0.4.0", True), ("0.10.0", True), ("1.0.0", True), ("oops", False)):
             (app_dir / "version.txt").write_text(v + "\n"); assert fc.fusion_ok() == good, v
     finally:
         for n in ("fusion", "version.txt"):
