@@ -99,6 +99,13 @@ Newest first. Click to open.
 <summary><b>4.X.X</b></summary>
 
 <details>
+<summary><b>4.3.1</b></summary>
+
+- **Skin preview:** the underside of the head (and of the hands and feet) was drawn upside down in the 3D skin preview. It now matches the game.
+
+</details>
+
+<details>
 <summary><b>4.3.0 - Coffee with Milk</b></summary>
 
 - **Mods' mobs in Fusion (FC 0.5.0):** mobs of Fabric mods now exist in Fusion. Mobs made with GeckoLib are drawn with the mod's own model and texture and play its walk and idle animations (tested with Untitled Duck Mod); other mobs look like a similar vanilla mob for now.
