@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Igor's Box</title>
-<meta name="description" content="Launcher de Minecraft Java, editor de datapacks e gerenciador de servidores num app só, para Linux e Windows.">
+<meta name="description" content="Minecraft Java launcher, datapack editor and server manager in one app, for Linux and Windows.">
 <meta property="og:title" content="Igor's Box">
-<meta property="og:description" content="Launcher, editor de datapacks e servidores de Minecraft num app só, para Linux e Windows.">
+<meta property="og:description" content="Minecraft launcher, datapack editor and servers in one app, for Linux and Windows.">
 <meta property="og:image" content="https://igorogamer1873.github.io/igorsbox/img/editor.webp">
 <meta name="theme-color" content="#c4202e">
 <link rel="icon" href="img/igorsbox.svg">
@@ -30,6 +30,7 @@ a{color:var(--gold)}
 nav{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;padding:16px max(5vw,18px)}
 nav b{margin-right:auto;font:600 24px "Pixelify Sans",Rubik,sans-serif}
 nav a{color:var(--ink);text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline}
+.lang{min-height:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);font:600 15px Rubik,system-ui,sans-serif;cursor:pointer}.lang:hover{background:var(--deep)}
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:32px;padding:24px max(5vw,18px) 56px;max-width:1320px;margin:auto}
 .hero p{font-size:20px}
 .hero svg{width:118%;height:auto;display:block}
@@ -58,14 +59,14 @@ footer{padding:36px max(5vw,18px);font-size:15px}
 </head>
 <body>
 <header class="top">
-<nav aria-label="Principal"><b>Igor's Box</b><a href="#ferramentas">Ferramentas</a><a href="#fusion">Fusion</a><a href="#instalar">Linux</a><a href="#windows">Windows</a><a href="https://github.com/IgorOGamer1873/igorsbox">GitHub</a></nav>
+<nav aria-label="Main" data-ta="aria-label:navlabel"><b>Igor's Box</b><a href="#tools" data-t="nav1">Tools</a><a href="#fusion">Fusion</a><a href="#linux">Linux</a><a href="#windows">Windows</a><a href="https://github.com/IgorOGamer1873/igorsbox">GitHub</a><button type="button" class="lang" id="lang" lang="pt-BR">Português</button></nav>
 <div class="hero">
 <div>
-<h1>Teu Minecraft inteiro numa caixa só</h1>
-<p>Igor's Box junta launcher, editor de datapacks e gerenciador de servidores de Minecraft Java num app para Linux e Windows, em português e inglês.</p>
-<div class="go"><a href="#instalar">Instalar no Linux</a><a href="#windows">Instalar no Windows</a></div>
+<h1 data-t="h1">Your whole Minecraft in one box</h1>
+<p data-t="hero">Igor's Box brings a Minecraft Java launcher, a datapack editor and a server manager together in one app for Linux and Windows, in English and Portuguese.</p>
+<div class="go"><a href="#linux" data-t="go1">Install on Linux</a><a href="#windows" data-t="go2">Install on Windows</a></div>
 </div>
-<svg viewBox="30 10 226 226" role="img" aria-label="Uma caixa vermelha aberta, com a letra I na frente e uma luz dourada dentro">
+<svg viewBox="30 10 226 226" role="img" aria-label="An open red box, with the letter I on the front and a golden light inside" data-ta="aria-label:logo">
 <defs>
 <linearGradient id="t" x2="1" y2="1"><stop stop-color="#ff9c9c"/><stop offset="1" stop-color="#f25757"/></linearGradient>
 <linearGradient id="l" x2="0" y2="1"><stop stop-color="#e8404b"/><stop offset="1" stop-color="#a81523"/></linearGradient>
@@ -84,71 +85,157 @@ footer{padding:36px max(5vw,18px);font-size:15px}
 </div>
 </header>
 <main>
-<section class="band" id="ferramentas"><div class="in">
-<div class="row"><div><h2>Cada mundo com a sua versão</h2><p>Crie instâncias separadas de Vanilla, Fabric, Quilt, Forge ou NeoForge, das versões antigas às mais novas. Instale mods do Modrinth e do CurseForge (com a tua chave), importe modpacks .mrpack e instâncias do Prism, e veja tua skin em 3D.</p></div><img src="img/launcher.webp?7" width="1100" height="640" alt="Launcher com quatro instâncias de Minecraft e o painel da escolhida"></div>
-<div class="row"><div><h2>Mais FPS com um botão</h2><p>A página Otimizar instala os mods de desempenho certos para a tua versão, ajusta o vídeo, a memória e o Java, e conta o que fez. Não gostou? Um botão desfaz tudo.</p><p>E antes de abrir o jogo, o app confere se os mods funcionam juntos e conserta o que estiver errado.</p></div><img src="img/otimizar.webp" width="1100" height="640" loading="lazy" alt="Página Otimizar com os mods de desempenho já ligados"></div>
-<div class="row"><div><h2>Datapacks com ajuda de verdade</h2><p>O editor sugere comandos, blocos e itens da versão escolhida, explica cada um quando você passa o mouse e aponta erros. No teste ao vivo, cada vez que salva, um Minecraft de verdade diz se funcionou.</p><p>Crie itens, bosses, encantamentos, trocas de aldeão, estruturas e biomas preenchendo formulários, e leve datapacks antigos para a versão nova.</p></div><img src="img/editor.webp?7" width="1100" height="640" loading="lazy" alt="Editor de datapacks com uma função aberta"></div>
-<div class="row"><div><h2>Servidor no teu PC</h2><p>Vanilla, Paper, Fabric, Forge ou NeoForge, com console ao vivo, jogadores, plugins e backups. Na aba playit, o servidor ganha um endereço que funciona na internet, sem mexer no roteador.</p><p>Convide os amigos com um código: eles colam no Launcher, e a versão, os mods e o endereço ficam prontos. Agende reinícios e backups, e veja se o servidor está com lag.</p></div><img src="img/servidor.webp?7" width="1100" height="640" loading="lazy" alt="Aba playit de um servidor Paper, com o endereço para os amigos"></div>
-<div class="row"><div><h2>Ache o diamante que você perdeu</h2><p>Digite o nome de um item e veja em qual baú, shulker ou jogador ele está, no mundo inteiro. O mapa mostra o mundo de cima, sem abrir o jogo.</p><p>Mude regras, hora, clima e inventário, ou apague chunks para nascerem de novo. Antes de cada mudança é feita uma cópia, e dá para desfazer.</p><p>Veja também o que falta em cada conquista, o ranking do servidor e uma imagem com o resumo do mundo para mandar aos amigos.</p></div><img src="img/mundos.webp?7" width="1100" height="640" loading="lazy" alt="Mapa de um mundo de Minecraft visto de cima, com o spawn marcado"></div>
+<section class="band" id="tools"><div class="in">
+<div class="row"><div data-t="r1"><h2>Every world with its own version</h2><p>Create separate Vanilla, Fabric, Quilt, Forge or NeoForge instances, from old versions to the newest. Install mods from Modrinth and CurseForge (with your own key), import .mrpack modpacks and Prism instances, and see your skin in 3D.</p></div><img src="img/launcher.webp?7" width="1100" height="640" alt="Launcher with four Minecraft instances and the panel of the selected one" data-ta="alt:i1"></div>
+<div class="row"><div data-t="r2"><h2>More FPS with one button</h2><p>The Optimize page installs the right performance mods for your version, tunes video, memory and Java, and tells you what it did. Don't like it? One button undoes everything.</p><p>And before the game opens, the app checks that your mods work together and fixes what is wrong.</p></div><img src="img/otimizar.webp" width="1100" height="640" loading="lazy" alt="Optimize page with the performance mods already on" data-ta="alt:i2"></div>
+<div class="row"><div data-t="r3"><h2>Datapacks with real help</h2><p>The editor suggests commands, blocks and items of the chosen version, explains each one when you hover it and points out errors. In the live test, every time you save, a real Minecraft says whether it worked.</p><p>Make items, bosses, enchantments, villager trades, structures and biomes by filling in forms, and bring old datapacks to the new version.</p></div><img src="img/editor.webp?7" width="1100" height="640" loading="lazy" alt="Datapack editor with a function open" data-ta="alt:i3"></div>
+<div class="row"><div data-t="r4"><h2>A server on your PC</h2><p>Vanilla, Paper, Fabric, Forge or NeoForge, with a live console, players, plugins and backups. In the playit tab the server gets an address that works over the internet, without touching your router.</p><p>Invite friends with a code: they paste it in the Launcher, and the version, the mods and the address are ready. Schedule restarts and backups, and see whether the server is lagging.</p></div><img src="img/servidor.webp?7" width="1100" height="640" loading="lazy" alt="The playit tab of a Paper server, with the address for friends" data-ta="alt:i4"></div>
+<div class="row"><div data-t="r5"><h2>Find the diamond you lost</h2><p>Type the name of an item and see which chest, shulker box or player has it, in the whole world. The map shows the world from above, without opening the game.</p><p>Change game rules, time, weather and inventories, or delete chunks so they generate again. A copy is made before every change, and you can undo it.</p><p>Also see what is missing for each advancement, the server ranking and a picture with a summary of the world to send to your friends.</p></div><img src="img/mundos.webp?7" width="1100" height="640" loading="lazy" alt="Map of a Minecraft world seen from above, with the spawn marked" data-ta="alt:i5"></div>
 </div></section>
 <section class="band fus" id="fusion"><div class="in">
-<h2>Fusion e FC</h2>
-<p>O Fusion é o Minecraft Java 26.4.1 reescrito em Rust: abre rápido e trava menos. É um projeto à parte (<a href="https://github.com/IgorOGamer1873/fusion">IgorOGamer1873/fusion</a>, GPL 3.0, baseado no Horizon), e o Igor's Box é o launcher dele: um clique baixa, prepara os arquivos a partir do teu próprio Minecraft e abre o jogo com a tua conta. Por enquanto só no Linux.</p>
+<h2 data-t="fh">Fusion and FC</h2>
+<p data-t="fp">Fusion is Minecraft Java 26.4.1 rewritten in Rust: it opens fast and stutters less. It is a separate project (<a href="https://github.com/IgorOGamer1873/fusion">IgorOGamer1873/fusion</a>, GPL 3.0, based on Horizon), and Igor's Box is its launcher: one click downloads it, prepares the files from your own Minecraft and opens the game with your account. Linux only for now.</p>
 <div class="cols">
-<div><h3>Instâncias do Fusion</h3><p>Na aba Fusion do Launcher, cada instância tem os seus mundos, configurações e mods. O programa do Fusion é baixado uma vez só e fica compartilhado.</p></div>
-<div><h3>FC: mods de Fabric</h3><p>O FC (Fusion Compatibility) roda os mods de Fabric num servidor escondido no teu PC, e o Fusion entra nele. Blocos, itens, mobs, menus, sons, partículas e líquidos de mods já aparecem (testado com o Biomes O' Plenty, Farmer's Delight e Untitled Duck Mod); mobs feitos com GeckoLib vêm com o modelo e as animações do próprio mod. Cada mundo tem o seu modo de jogo, dificuldade e comandos. Mods se baixam direto do Modrinth. Uma opção ainda coloca Lithium, FerriteCore e ScalableLux no servidor: no nosso teste, terreno novo chegou 56% mais rápido.</p></div>
-<div><h3>Mods Java de cliente (experimental)</h3><p>Mods de Fabric que só rodam no cliente (textos e ícones no HUD, tooltips) funcionam junto com o Fusion, de dois jeitos: em tempo real, com uma máquina Java do lado do jogo (uns 110 MB de memória a mais), ou traduzidos antes para WebAssembly, que o próprio Fusion roda (precisa do clang). Por enquanto pouquíssimos mods funcionam: testado com o Durability Tooltip.</p></div>
-<div><h3>O que ainda falta</h3><p>Blocos de mods que desenham coisas por cima (como baús e máquinas animadas), telas de mods que não são de inventário (como a do Waystones), mochilas que abrem pelo item, o JEI e parecidos. Mobs que não são de GeckoLib ainda aparecem como um mob vanilla parecido. Mods que mexem no desenho do mundo, como o Sodium, não rodam no Fusion. O FC ainda está em teste (versão 0.5.0) e vai chegar na 1.0.0 quando estiver pronto.</p></div>
+<div data-t="f1"><h3>Fusion instances</h3><p>In the Fusion tab of the Launcher, each instance has its own worlds, settings and mods. The Fusion program is downloaded only once and shared.</p></div>
+<div data-t="f2"><h3>FC: Fabric mods</h3><p>FC (Fusion Compatibility) runs Fabric mods on a hidden server on your PC, and Fusion joins it. Blocks, items, mobs, menus, sounds, particles and fluids from mods already show up (tested with Biomes O' Plenty, Farmer's Delight and Untitled Duck Mod); mobs made with GeckoLib come with the mod's own model and animations. Each world has its own game mode, difficulty and commands. Mods download straight from Modrinth. One option also puts Lithium, FerriteCore and ScalableLux on the server: in our test, new land arrived 56% faster.</p></div>
+<div data-t="f3"><h3>Java client mods (experimental)</h3><p>Fabric mods that only run on the client (HUD text and icons, tooltips) work together with Fusion in two ways: live, with a Java machine next to the game (about 110 MB more memory), or translated beforehand to WebAssembly, which Fusion runs itself (needs clang). Very few mods work for now: tested with Durability Tooltip.</p></div>
+<div data-t="f4"><h3>What is still missing</h3><p>Mod blocks that draw things on top (like chests and animated machines), mod screens that are not inventories (like the Waystones one), backpacks opened from the item, JEI and similar mods. Mobs not made with GeckoLib still look like a similar vanilla mob. Mods that change how the world is drawn, like Sodium, don't run on Fusion. FC is still being tested (version 0.5.0) and will reach 1.0.0 when it is ready.</p></div>
 </div>
 </div></section>
 <section class="band two"><div class="in cols">
-
-<div><h2>Jogos e apps</h2><p>Abra teus programas e jogos da Steam, e instale AppImage ou Flatpak. No X11 dá para rodar um app dentro da própria Igor's Box.</p></div>
-<div><h2>Resource packs</h2><p>Troque texturas (dá para pintar ali mesmo), sons e textos do jogo, ou dê um visual novo a um item. Depois instale na instância ou exporte em .zip.</p></div>
-<div><h2>Calculadoras</h2><p>Coordenadas do Nether, ordem mais barata na bigorna, experiência, círculos e esferas, packs e baús.</p></div>
-<div><h2>Mods sem dor de cabeça</h2><p>Crie perfis de mods, atualize pelo Modrinth e CurseForge, e ache o mod que crasha o jogo testando metade de cada vez.</p></div>
-<div><h2>Desper</h2><p>Mostra o que está comendo CPU e memória e sugere o que fechar. Nada é encerrado sem tua confirmação.</p></div>
+<div data-t="t1"><h2>Games and apps</h2><p>Open your programs and Steam games, and install AppImage or Flatpak. On X11 you can run an app inside Igor's Box itself.</p></div>
+<div data-t="t2"><h2>Resource packs</h2><p>Change the game's textures (you can paint right there), sounds and texts, or give an item a new look. Then install it in an instance or export it as a .zip.</p></div>
+<div data-t="t3"><h2>Calculators</h2><p>Nether coordinates, the cheapest anvil order, experience, circles and spheres, stacks and chests.</p></div>
+<div data-t="t4"><h2>Mods without headaches</h2><p>Make mod profiles, update from Modrinth and CurseForge, and find the mod that crashes the game by testing half at a time.</p></div>
+<div data-t="t5"><h2>Desper</h2><p>Shows what is eating CPU and memory and suggests what to close. Nothing is ended without your confirmation.</p></div>
 </div></section>
-<section class="band" id="instalar"><div class="in cols">
-<div><h2>Linux com um clique</h2><p>Baixe o AppImage, dê permissão para executar (botão direito → Propriedades) e abra com dois cliques. Já vem com tudo e se atualiza sozinho quando você deixar.</p>
-<div class="go"><a href="https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/IgorsBox-x86_64.AppImage">Baixar AppImage</a></div><p>Para Ubuntu 22.04, Debian 12, Fedora 36 ou mais novos, de 64 bits.</p></div>
-<div><h2>Instalar no Arch</h2><p>Vira um pacote normal do pacman.</p>
+<section class="band" id="linux"><div class="in cols">
+<div><div data-t="l1"><h2>Linux in one click</h2><p>Download the AppImage, allow it to run (right click → Properties) and open it with a double click. Everything is included, and it updates itself when you let it.</p></div>
+<div class="go"><a href="https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/IgorsBox-x86_64.AppImage" data-t="l1b">Download AppImage</a></div><p data-t="l1c">For Ubuntu 22.04, Debian 12, Fedora 36 or newer, 64-bit.</p></div>
+<div><h2 data-t="l2">Install on Arch</h2><p data-t="l2b">It becomes a normal pacman package.</p>
 <pre>git clone https://github.com/IgorOGamer1873/igorsbox.git
 cd igorsbox
-makepkg -si</pre><p>Para atualizar: <code>git pull</code> e <code>makepkg -si</code> de novo.</p></div>
-<div><h2>Outras distros</h2><p>Instala só para o teu usuário. Precisa de Python 3 com PySide6, requests, psutil e python-xlib.</p>
+makepkg -si</pre><p data-t="l2c">To update: <code>git pull</code> and <code>makepkg -si</code> again.</p></div>
+<div><h2 data-t="l3">Other distros</h2><p data-t="l3b">Installs for your user only. Needs Python 3 with PySide6, requests, psutil and python-xlib.</p>
 <pre>curl -fL https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox.tar.gz | tar xz
-./igorsbox/install.sh</pre><p>Para atualizar, rode de novo. Para remover: <code>igorsbox-uninstall</code>.</p></div>
+./igorsbox/install.sh</pre><p data-t="l3c">To update, run it again. To remove: <code>igorsbox-uninstall</code>.</p></div>
 </div></section>
 <section class="band two" id="windows"><div class="in cols">
-<div><h2>Instalar no Windows</h2><p>Baixe o instalador e dê dois cliques. Já vem com tudo e não pede senha de administrador.</p>
-<div class="go"><a href="https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/IgorsBox-setup.exe">Baixar para Windows</a></div>
-<p>O instalador não tem assinatura paga, então o Windows pode mostrar um aviso azul. Clique em “Mais informações” e depois em “Executar assim mesmo”.</p></div>
-<div><h2>Pelo PowerShell</h2><p>Este jeito usa o Python do PC. Se faltar, o instalador oferece para baixar.</p>
+<div><div data-t="w1"><h2>Install on Windows</h2><p>Download the installer and double-click it. Everything is included, and it does not ask for an administrator password.</p></div>
+<div class="go"><a href="https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/IgorsBox-setup.exe" data-t="w1b">Download for Windows</a></div>
+<p data-t="w1c">The installer has no paid signature, so Windows may show a blue warning. Click “More info” and then “Run anyway”.</p></div>
+<div><div data-t="w2"><h2>With PowerShell</h2><p>This way uses the Python on your PC. If it is missing, the installer offers to download it.</p></div>
 <pre>cd $env:TEMP
 irm https://github.com/IgorOGamer1873/igorsbox/releases/latest/download/igorsbox-windows.zip -OutFile igorsbox.zip
 Expand-Archive igorsbox.zip igorsbox-new -Force
 .\igorsbox-new\igorsbox\install.bat</pre>
 </div>
-<div><h2>Pouco testado</h2><p>O instalador .exe só foi testado no Wine, ainda não num PC com Windows. Se algo falhar, abra <code>igorsbox-console.bat</code> na pasta de instalação para ver o erro.</p></div>
+<div data-t="w3"><h2>Barely tested</h2><p>The .exe installer was only tested in Wine, not yet on a PC with Windows. If something fails, open <code>igorsbox-console.bat</code> in the install folder to see the error.</p></div>
 </div></section>
 <section class="band status"><div class="in cols">
-<div><h2>Ainda em construção</h2><p>É um projeto pessoal, feito com ajuda de IA. Achou um bug? <a href="https://github.com/IgorOGamer1873/igorsbox/issues">Conta no GitHub</a>.</p></div>
-<ul><li>O playit.gg é um serviço de outra empresa, com <a href="https://playit.gg/terms">termos próprios</a>. A Igor's Box não é parceira dele.</li><li>Flatpak e Wine só foram testados com programas falsos.</li><li>Faça backup dos mundos importantes antes de testar.</li></ul>
+<div data-t="s1"><h2>Still under construction</h2><p>It is a personal project, made with the help of AI. Found a bug? <a href="https://github.com/IgorOGamer1873/igorsbox/issues">Tell us on GitHub</a>.</p></div>
+<ul data-t="s2"><li>playit.gg is a service of another company, with <a href="https://playit.gg/terms">its own terms</a>. Igor's Box is not its partner.</li><li>Flatpak and Wine were only tested with fake programs.</li><li>Back up your important worlds before testing.</li></ul>
 </div></section>
 </main>
-<footer><div class="in">Feito por IgorOGamer1873. Código livre sob a <a href="https://github.com/IgorOGamer1873/igorsbox/blob/main/LICENSE">GPLv3</a>. Projeto não oficial, sem ligação com a Mojang ou a Microsoft. Minecraft é marca da Microsoft.</div></footer>
+<footer><div class="in" data-t="foot">Made by IgorOGamer1873. Free software under the <a href="https://github.com/IgorOGamer1873/igorsbox/blob/main/LICENSE">GPLv3</a>. Unofficial project, not affiliated with Mojang or Microsoft. Minecraft is a trademark of Microsoft.</div></footer>
 <script>
+const PT = {
+  navlabel: "Principal",
+  nav1: "Ferramentas",
+  h1: "Teu Minecraft inteiro numa caixa só",
+  hero: "Igor's Box junta launcher, editor de datapacks e gerenciador de servidores de Minecraft Java num app para Linux e Windows, em português e inglês.",
+  go1: "Instalar no Linux",
+  go2: "Instalar no Windows",
+  logo: "Uma caixa vermelha aberta, com a letra I na frente e uma luz dourada dentro",
+  r1: "<h2>Cada mundo com a sua versão</h2><p>Crie instâncias separadas de Vanilla, Fabric, Quilt, Forge ou NeoForge, das versões antigas às mais novas. Instale mods do Modrinth e do CurseForge (com a tua chave), importe modpacks .mrpack e instâncias do Prism, e veja tua skin em 3D.</p>",
+  i1: "Launcher com quatro instâncias de Minecraft e o painel da escolhida",
+  r2: "<h2>Mais FPS com um botão</h2><p>A página Otimizar instala os mods de desempenho certos para a tua versão, ajusta o vídeo, a memória e o Java, e conta o que fez. Não gostou? Um botão desfaz tudo.</p><p>E antes de abrir o jogo, o app confere se os mods funcionam juntos e conserta o que estiver errado.</p>",
+  i2: "Página Otimizar com os mods de desempenho já ligados",
+  r3: "<h2>Datapacks com ajuda de verdade</h2><p>O editor sugere comandos, blocos e itens da versão escolhida, explica cada um quando você passa o mouse e aponta erros. No teste ao vivo, cada vez que salva, um Minecraft de verdade diz se funcionou.</p><p>Crie itens, bosses, encantamentos, trocas de aldeão, estruturas e biomas preenchendo formulários, e leve datapacks antigos para a versão nova.</p>",
+  i3: "Editor de datapacks com uma função aberta",
+  r4: "<h2>Servidor no teu PC</h2><p>Vanilla, Paper, Fabric, Forge ou NeoForge, com console ao vivo, jogadores, plugins e backups. Na aba playit, o servidor ganha um endereço que funciona na internet, sem mexer no roteador.</p><p>Convide os amigos com um código: eles colam no Launcher, e a versão, os mods e o endereço ficam prontos. Agende reinícios e backups, e veja se o servidor está com lag.</p>",
+  i4: "Aba playit de um servidor Paper, com o endereço para os amigos",
+  r5: "<h2>Ache o diamante que você perdeu</h2><p>Digite o nome de um item e veja em qual baú, shulker ou jogador ele está, no mundo inteiro. O mapa mostra o mundo de cima, sem abrir o jogo.</p><p>Mude regras, hora, clima e inventário, ou apague chunks para nascerem de novo. Antes de cada mudança é feita uma cópia, e dá para desfazer.</p><p>Veja também o que falta em cada conquista, o ranking do servidor e uma imagem com o resumo do mundo para mandar aos amigos.</p>",
+  i5: "Mapa de um mundo de Minecraft visto de cima, com o spawn marcado",
+  fh: "Fusion e FC",
+  fp: "O Fusion é o Minecraft Java 26.4.1 reescrito em Rust: abre rápido e trava menos. É um projeto à parte (<a href=\"https://github.com/IgorOGamer1873/fusion\">IgorOGamer1873/fusion</a>, GPL 3.0, baseado no Horizon), e o Igor's Box é o launcher dele: um clique baixa, prepara os arquivos a partir do teu próprio Minecraft e abre o jogo com a tua conta. Por enquanto só no Linux.",
+  f1: "<h3>Instâncias do Fusion</h3><p>Na aba Fusion do Launcher, cada instância tem os seus mundos, configurações e mods. O programa do Fusion é baixado uma vez só e fica compartilhado.</p>",
+  f2: "<h3>FC: mods de Fabric</h3><p>O FC (Fusion Compatibility) roda os mods de Fabric num servidor escondido no teu PC, e o Fusion entra nele. Blocos, itens, mobs, menus, sons, partículas e líquidos de mods já aparecem (testado com o Biomes O' Plenty, Farmer's Delight e Untitled Duck Mod); mobs feitos com GeckoLib vêm com o modelo e as animações do próprio mod. Cada mundo tem o seu modo de jogo, dificuldade e comandos. Mods se baixam direto do Modrinth. Uma opção ainda coloca Lithium, FerriteCore e ScalableLux no servidor: no nosso teste, terreno novo chegou 56% mais rápido.</p>",
+  f3: "<h3>Mods Java de cliente (experimental)</h3><p>Mods de Fabric que só rodam no cliente (textos e ícones no HUD, tooltips) funcionam junto com o Fusion, de dois jeitos: em tempo real, com uma máquina Java do lado do jogo (uns 110 MB de memória a mais), ou traduzidos antes para WebAssembly, que o próprio Fusion roda (precisa do clang). Por enquanto pouquíssimos mods funcionam: testado com o Durability Tooltip.</p>",
+  f4: "<h3>O que ainda falta</h3><p>Blocos de mods que desenham coisas por cima (como baús e máquinas animadas), telas de mods que não são de inventário (como a do Waystones), mochilas que abrem pelo item, o JEI e parecidos. Mobs que não são de GeckoLib ainda aparecem como um mob vanilla parecido. Mods que mexem no desenho do mundo, como o Sodium, não rodam no Fusion. O FC ainda está em teste (versão 0.5.0) e vai chegar na 1.0.0 quando estiver pronto.</p>",
+  t1: "<h2>Jogos e apps</h2><p>Abra teus programas e jogos da Steam, e instale AppImage ou Flatpak. No X11 dá para rodar um app dentro da própria Igor's Box.</p>",
+  t2: "<h2>Resource packs</h2><p>Troque texturas (dá para pintar ali mesmo), sons e textos do jogo, ou dê um visual novo a um item. Depois instale na instância ou exporte em .zip.</p>",
+  t3: "<h2>Calculadoras</h2><p>Coordenadas do Nether, ordem mais barata na bigorna, experiência, círculos e esferas, packs e baús.</p>",
+  t4: "<h2>Mods sem dor de cabeça</h2><p>Crie perfis de mods, atualize pelo Modrinth e CurseForge, e ache o mod que crasha o jogo testando metade de cada vez.</p>",
+  t5: "<h2>Desper</h2><p>Mostra o que está comendo CPU e memória e sugere o que fechar. Nada é encerrado sem tua confirmação.</p>",
+  l1: "<h2>Linux com um clique</h2><p>Baixe o AppImage, dê permissão para executar (botão direito → Propriedades) e abra com dois cliques. Já vem com tudo e se atualiza sozinho quando você deixar.</p>",
+  l1b: "Baixar AppImage",
+  l1c: "Para Ubuntu 22.04, Debian 12, Fedora 36 ou mais novos, de 64 bits.",
+  l2: "Instalar no Arch",
+  l2b: "Vira um pacote normal do pacman.",
+  l2c: "Para atualizar: <code>git pull</code> e <code>makepkg -si</code> de novo.",
+  l3: "Outras distros",
+  l3b: "Instala só para o teu usuário. Precisa de Python 3 com PySide6, requests, psutil e python-xlib.",
+  l3c: "Para atualizar, rode de novo. Para remover: <code>igorsbox-uninstall</code>.",
+  w1: "<h2>Instalar no Windows</h2><p>Baixe o instalador e dê dois cliques. Já vem com tudo e não pede senha de administrador.</p>",
+  w1b: "Baixar para Windows",
+  w1c: "O instalador não tem assinatura paga, então o Windows pode mostrar um aviso azul. Clique em “Mais informações” e depois em “Executar assim mesmo”.",
+  w2: "<h2>Pelo PowerShell</h2><p>Este jeito usa o Python do PC. Se faltar, o instalador oferece para baixar.</p>",
+  w3: "<h2>Pouco testado</h2><p>O instalador .exe só foi testado no Wine, ainda não num PC com Windows. Se algo falhar, abra <code>igorsbox-console.bat</code> na pasta de instalação para ver o erro.</p>",
+  s1: "<h2>Ainda em construção</h2><p>É um projeto pessoal, feito com ajuda de IA. Achou um bug? <a href=\"https://github.com/IgorOGamer1873/igorsbox/issues\">Conta no GitHub</a>.</p>",
+  s2: "<li>O playit.gg é um serviço de outra empresa, com <a href=\"https://playit.gg/terms\">termos próprios</a>. A Igor's Box não é parceira dele.</li><li>Flatpak e Wine só foram testados com programas falsos.</li><li>Faça backup dos mundos importantes antes de testar.</li>",
+  foot: "Feito por IgorOGamer1873. Código livre sob a <a href=\"https://github.com/IgorOGamer1873/igorsbox/blob/main/LICENSE\">GPLv3</a>. Projeto não oficial, sem ligação com a Mojang ou a Microsoft. Minecraft é marca da Microsoft.",
+  desc: "Launcher de Minecraft Java, editor de datapacks e gerenciador de servidores num app só, para Linux e Windows.",
+};
+const WORDS = {
+  en: { copy: "Copy", copied: "Copied!", selected: "Selected, use Ctrl+C", other: "Português", otherLang: "pt-BR", switchTo: "Mudar o site para português" },
+  pt: { copy: "Copiar", copied: "Copiado!", selected: "Selecionado, use Ctrl+C", other: "English", otherLang: "en", switchTo: "Switch the site to English" },
+};
+const EN = {};
+const descTag = document.querySelector('meta[name="description"]');
+EN.desc = descTag.content;
+let lang = "en";
+
+function setLang(l) {
+  lang = l === "pt" ? "pt" : "en";
+  document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+  for (const el of document.querySelectorAll("[data-t]")) {
+    const k = el.dataset.t;
+    if (!(k in EN)) EN[k] = el.innerHTML;
+    el.innerHTML = lang === "pt" ? PT[k] : EN[k];
+  }
+  for (const el of document.querySelectorAll("[data-ta]")) {
+    const [attr, k] = el.dataset.ta.split(":");
+    if (!(k in EN)) EN[k] = el.getAttribute(attr);
+    el.setAttribute(attr, lang === "pt" ? PT[k] : EN[k]);
+  }
+  descTag.content = lang === "pt" ? PT.desc : EN.desc;
+  const w = WORDS[lang];
+  for (const b of document.querySelectorAll(".copy")) b.textContent = w.copy;
+  const sw = document.getElementById("lang");
+  sw.textContent = w.other;
+  sw.lang = w.otherLang;
+  sw.setAttribute("aria-label", w.switchTo);
+  try { localStorage.setItem("igorsbox-lang", lang); } catch {}
+}
+
 for (const pre of document.querySelectorAll("pre")) {
   const b = document.createElement("button");
-  b.type = "button"; b.className = "copy"; b.textContent = "Copiar";
+  b.type = "button"; b.className = "copy"; b.textContent = WORDS[lang].copy;
   b.onclick = async () => {
-    try { await navigator.clipboard.writeText(pre.textContent + "\n"); b.textContent = "Copiado!"; }
-    catch { getSelection().selectAllChildren(pre); b.textContent = "Selecionado, use Ctrl+C"; }
-    setTimeout(() => { b.textContent = "Copiar"; }, 2500);
+    const w = WORDS[lang];
+    try { await navigator.clipboard.writeText(pre.textContent + "\n"); b.textContent = w.copied; }
+    catch { getSelection().selectAllChildren(pre); b.textContent = w.selected; }
+    setTimeout(() => { b.textContent = WORDS[lang].copy; }, 2500);
   };
   pre.after(b);
 }
+
+document.getElementById("lang").onclick = () => setLang(lang === "pt" ? "en" : "pt");
+let saved = null;
+try { saved = localStorage.getItem("igorsbox-lang"); } catch {}
+if (new URLSearchParams(location.search).get("lang") === "pt") saved = "pt";
+setLang(saved === "pt" ? "pt" : "en");
 </script>
 </body>
 </html>

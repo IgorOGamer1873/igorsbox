@@ -103,7 +103,7 @@ Never delete or overwrite the source; anything replaced at the destination is re
 - Run for real: the 8 server versions 1.20.6 to 26.4.1 and a Fabric server 1.21.1 -> 1.21.4 -> back. NOT tested: boss and items with a player in the game, real crashes, the update button replacing a real install, version change with Paper/Forge/NeoForge, Windows.
 
 ## Repository and site
-- Folder: `~/Projetos/igorsbox`. GitHub: `IgorOGamer1873/igorsbox`. Site: plain HTML in `docs/` (GitHub Pages, branch main, folder /docs), in Portuguese.
+- Folder: `~/Projetos/igorsbox`. GitHub: `IgorOGamer1873/igorsbox`. Site: plain HTML in `docs/` (GitHub Pages, branch main, folder /docs), in English with a "Português" button (user's request, 2026-12-27). The Portuguese texts are in the `PT` table of the page's script: a translated element has `data-t="key"` (its inner HTML), a translated attribute `data-ta="attr:key"`. Every change to the site text needs both languages. The choice is kept in localStorage (`igorsbox-lang`); `?lang=pt` opens in Portuguese.
 - Site screenshots use sample data only: `python3 tools/site_shots.py` rewrites `docs/img/*.webp`. Never use screenshots of the user's real data.
 - Keep the site honest: do not announce something that only passed with fake programs as working.
 
