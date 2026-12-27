@@ -99,6 +99,13 @@ Newest first. Click to open.
 <summary><b>4.X.X</b></summary>
 
 <details>
+<summary><b>4.3.2</b></summary>
+
+- **Instances renamed by hand:** an instance whose folder was renamed or copied in the file manager kept using the original's folder, so two instances shared the same mods and worlds. Each instance now uses its own folder. Nothing is moved or deleted.
+
+</details>
+
+<details>
 <summary><b>4.3.1</b></summary>
 
 - **Skin preview:** the underside of the head (and of the hands and feet) was drawn upside down in the 3D skin preview. It now matches the game.

@@ -309,6 +309,6 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 - Exports (`modpacks.export_mrpack`, `worldfiles.export_world`, `datapacks.export_zip`) go through `core.new_zip`: written to `NAME.part`, renamed when whole, removed on failure. `ui.err_text` explains a `BadZipFile`.
 - Tested for real (hidden screen, scripts kept outside the repo): Traveler's Backpack joins; Farmer's Delight cooking pot opens with its texture; Untitled Duck Mod's duck and goose drawn with their model, texture and walk/idle. NOT tested: Traveler's Backpack and Waystones menus (not done), non-GeckoLib mobs' looks (a vanilla template), mobs flying/swimming/sitting animations, Molang beyond the small set, the user's own data.
 
-## 4.3.1
+## 4.3.1 and 4.3.2
 - `skin3d.build_textures` flips bottom faces vertically: vanilla's ModelPart.Cube puts the top row of a bottom texture at the back of the box, `box_faces` starts at the front. Test in `tests/test_new1.py` (the SKIN3D step).
 - `instances.list_instances` takes the id from the folder's name, not from `instance.json`: a folder renamed or copied by hand used to share the old folder with the original (seen with the user's data). `save()` then writes the folder's name as the id.
