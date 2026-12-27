@@ -122,6 +122,13 @@ _v = skin3d.SkinView3D(); _old.save("/tmp/_t_old.png")
 assert _v.load_skin("/tmp/_t_old.png", False) and _v.plist and _v.grab().width() > 0
 _v.set_walk(True); _v.tick(); _v.set_walk(False); _v.reset_view(); _v.clear_skin(); _v.grab()
 assert not _v.load_skin("/etc/hostname", False)                       # not an image -> cleared, no crash
+# bottom faces like vanilla's ModelPart.Cube: the texture's top row touches the back (the nape), not the face
+_bt = _QI(64, 64, _QI.Format_ARGB32); _bt.fill(_QC("#00ff00"))
+for _x in range(16, 24): _bt.setPixelColor(_x, 0, _QC("#ff0000"))
+_tx = skin3d.build_textures(_bt, _pl)[("head", "bottom")]
+_corners = skin3d.box_faces(_pl[5])["bottom"]                          # drawn: texture row 0 -> corners[0]..[1]
+assert _corners[0][2] > _corners[3][2], "row 0 of the drawn bottom texture is the front edge"
+assert _tx.pixelColor(3, 0).red() < 50 and _tx.pixelColor(3, 7).red() > 50, "head bottom upside down"
 print("SKIN3D OK")
 
 # --- skins dialog with the 3D view ---

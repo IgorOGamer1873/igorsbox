@@ -115,7 +115,10 @@ def build_textures(img, plist):
     for p in plist:
         w, h, d = p["size"]
         for face, (x, y, fw, fh) in face_rects(*p["uv"], w, h, d).items():
-            tex[(p["name"], face)] = shaded(img.copy(x, y, fw, fh), SHADE[face])
+            crop = img.copy(x, y, fw, fh)
+            if face == "bottom":    # vanilla: the bottom texture's top row is at the back, box_faces starts at the front
+                crop = crop.mirrored(False, True)
+            tex[(p["name"], face)] = shaded(crop, SHADE[face])
     return tex
 
 
