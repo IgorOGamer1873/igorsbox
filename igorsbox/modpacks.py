@@ -102,7 +102,8 @@ def export_mrpack(inst, dest, name=None, version="1.0.0", lookup=True):
         listed.append(p)
     index = {"formatVersion": 1, "game": "minecraft", "versionId": version, "name": name or inst.name,
              "files": files, "dependencies": deps}
-    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+    from .core import new_zip
+    with new_zip(dest) as z:
         z.writestr("modrinth.index.json", json.dumps(index, indent=2))
         for p in todo:
             if p not in known:

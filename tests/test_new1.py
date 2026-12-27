@@ -142,4 +142,18 @@ for _it in list(_sk.load()): _sk.remove(_it["id"])
 _d.reload(); assert _d.big.img is None and not _d.apply_btn.isEnabled()
 _d.close()
 print("SKINS DIALOG 3D OK")
+# exports are written to NAME.part and only get their name when whole: a failed one leaves nothing behind
+import tempfile as _tf, zipfile as _zf
+from igorsbox.core import new_zip as _nz
+_zd = Path(_tf.mkdtemp())
+with _nz(_zd / "ok.zip") as _z:
+    _z.writestr("a", "b")
+assert _zf.is_zipfile(_zd / "ok.zip") and not (_zd / "ok.zip.part").exists()
+try:
+    with _nz(_zd / "bad.zip") as _z:
+        _z.writestr("a", "b"); raise OSError("full")
+except OSError:
+    pass
+assert not (_zd / "bad.zip").exists() and not (_zd / "bad.zip.part").exists()
+print("NEW ZIP OK")
 print("NEW LOGIC OK")

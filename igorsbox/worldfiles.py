@@ -123,8 +123,9 @@ def list_worlds(game_dir):
 
 
 def export_world(folder, dest_zip):
+    from .core import new_zip
     folder = Path(folder)
-    with zipfile.ZipFile(dest_zip, "w", zipfile.ZIP_DEFLATED) as z:
+    with new_zip(dest_zip) as z:
         for root, _, files in os.walk(folder):
             for f in files:
                 if f == "session.lock":

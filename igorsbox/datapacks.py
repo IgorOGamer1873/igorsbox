@@ -340,8 +340,9 @@ def install(pack, world):
 
 def export_zip(pack, zip_path, extra=None):
     """Zip a datapack. extra = {name: bytes} adds files that are not in the folder (e.g. pack.png)."""
+    from .core import new_zip
     pack = Path(pack)
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+    with new_zip(zip_path) as z:
         for name, data in (extra or {}).items():
             z.writestr(name, data)
         for f in sorted(pack.rglob("*")):

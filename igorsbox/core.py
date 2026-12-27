@@ -198,3 +198,28 @@ def rule_ok(rules, features=()):
         if m:
             allowed = r.get("action") == "allow"
     return allowed
+
+
+class new_zip:
+    """`with new_zip(dest) as z:` writes a zip to `dest.part` and only names it `dest` once it is whole, so a half-written or
+    failed export never sits under the real name (importing one gave "File is not a zip file")."""
+
+    def __init__(self, dest):
+        import zipfile
+        self.dest = Path(dest)
+        self.tmp = self.dest.with_name(self.dest.name + ".part")
+        self.zip = zipfile.ZipFile(self.tmp, "w", zipfile.ZIP_DEFLATED)
+
+    def __enter__(self):
+        return self.zip
+
+    def __exit__(self, kind, value, tb):
+        try:
+            self.zip.close()
+            if kind is None:
+                os.replace(self.tmp, self.dest)
+        finally:
+            if kind is not None or self.tmp.exists():
+                self.tmp.unlink(missing_ok=True)
+        return False
+

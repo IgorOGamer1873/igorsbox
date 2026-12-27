@@ -4222,5 +4222,6 @@
  "the Fabric Loader stopped": "o Fabric Loader parou",
  "Checking the Java mods (Fabric Loader)…": "Conferindo os mods Java (Fabric Loader)…",
  "None of the Java mods loaded: {}": "Nenhum mod Java carregou: {}",
- "Java mods left out: {}": "Mods Java deixados de fora: {}"
+ "Java mods left out: {}": "Mods Java deixados de fora: {}",
+ "This file is not a whole zip. If it was just exported, wait until the export says it is done (or export it again), then try once more.": "Esse arquivo não é um zip inteiro. Se ele acabou de ser exportado, espere a exportação dizer que terminou (ou exporte de novo) e tente outra vez."
 }

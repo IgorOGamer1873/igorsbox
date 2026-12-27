@@ -130,6 +130,10 @@ def hide_console(proc):
 
 
 def err_text(e):
+    import zipfile
+    if isinstance(e, zipfile.BadZipFile):
+        return _tr("This file is not a whole zip. If it was just exported, wait until the export says it is done "
+                   "(or export it again), then try once more.")
     return str(e) or e.__class__.__name__
 
 
