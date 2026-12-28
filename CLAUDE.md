@@ -312,3 +312,4 @@ New interface (a friend of the user "understood nothing" of the old one) and pla
 ## 4.3.1 and 4.3.2
 - `skin3d.build_textures` flips bottom faces vertically: vanilla's ModelPart.Cube puts the top row of a bottom texture at the back of the box, `box_faces` starts at the front. Test in `tests/test_new1.py` (the SKIN3D step).
 - `instances.list_instances` takes the id from the folder's name, not from `instance.json`: a folder renamed or copied by hand used to share the old folder with the original (seen with the user's data). `save()` then writes the folder's name as the id.
+- Fusion 0.4.1 (2026-12-27): data pack dialogs work in Fusion's own worlds (no FC). No Igor's Box change: `fc.FUSION_NEEDED` stays 0.4.0 (FC worlds were fine), the Fusion tab's *Update* button offers 0.4.1.
